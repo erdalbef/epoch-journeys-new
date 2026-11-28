@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import {
   notFound,
   redirect,
@@ -236,12 +237,7 @@ export default async function AdminCustomRequestDetailPage({
               Back to Requests
             </Link>
 
-            <Link
-              href={`/admin/quotes/new?requestId=${request.id}`}
-              className="rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
-            >
-              Prepare Quote
-            </Link>
+            <PrepareQuoteLink requestId={request.id} />
 
             <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600">Booking conversion follows quotation acceptance and Admin confirmation</span>
           </div>

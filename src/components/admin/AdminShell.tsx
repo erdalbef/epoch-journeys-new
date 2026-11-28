@@ -87,13 +87,8 @@ const navSections: NavSection[] = [
       },
       {
         label: "Quote Requests",
-        href: "/admin/quote-requests",
-        icon: MessageSquareText,
-      },
-      {
-        label: "Custom Requests",
         href: "/admin/custom-requests",
-        icon: Sparkles,
+        icon: MessageSquareText,
       },
     ],
   },

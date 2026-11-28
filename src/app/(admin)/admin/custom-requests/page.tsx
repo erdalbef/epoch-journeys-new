@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { CustomRequestStatus, Role } from "@prisma/client";
@@ -134,12 +135,15 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
                 {requests.map((r) => (
                   <tr key={r.id} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="p-3">
-                      <Link
-                        href={`/admin/custom-requests/${r.id}`}
-                        className="font-medium text-[#8B0000] hover:underline"
-                      >
-                        {r.requestReference}
-                      </Link>
+                      <div className="flex flex-col items-start gap-2">
+                        <Link
+                          href={`/admin/custom-requests/${r.id}`}
+                          className="font-medium text-[#8B0000] hover:underline"
+                        >
+                          {r.requestReference}
+                        </Link>
+                        <PrepareQuoteLink requestId={r.id} />
+                      </div>
                     </td>
 
                     <td className="p-3">

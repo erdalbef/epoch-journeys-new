@@ -2,12 +2,15 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NewQuotePage from "@/app/(admin)/admin/quotes/new/page";
+import AdminQuoteRequests from "@/app/(admin)/admin/custom-requests/page";
+import LegacyQuoteRequests from "@/app/(admin)/admin/quote-requests/page";
+import LegacyRequestDetail from "@/app/(admin)/admin/quote-requests/[id]/page";
 import AgentDashboard from "@/app/(b2b)/b2b/dashboard/page";
 import { POST } from "./route";
 
 const {
   session, loadTours, loadRequest, listAgents, loadAgent, createQuote,
-  dashboardAgent, countRequests, renderQuoteForm,
+  dashboardAgent, countRequests, listRequests, renderQuoteForm,
 } = vi.hoisted(() => ({
   session: vi.fn(),
   loadTours: vi.fn(),
@@ -17,6 +20,7 @@ const {
   createQuote: vi.fn(),
   dashboardAgent: vi.fn(),
   countRequests: vi.fn(),
+  listRequests: vi.fn(),
   renderQuoteForm: vi.fn(() => null),
 }));
 
@@ -26,7 +30,7 @@ vi.mock("@/lib/quote-queries", () => ({ getToursForQuoteForm: loadTours }));
 vi.mock("@/components/quotes/QuoteCreateForm", () => ({ default: renderQuoteForm }));
 vi.mock("@/lib/db", () => ({
   db: {
-    customTourRequest: { findUnique: loadRequest, count: countRequests },
+    customTourRequest: { findUnique: loadRequest, count: countRequests, findMany: listRequests },
     user: { findMany: listAgents, findFirst: loadAgent, findUnique: dashboardAgent },
     booking: { findMany: vi.fn().mockResolvedValue([]) },
     quote: { create: createQuote },
@@ -73,6 +77,23 @@ describe("Admin quote request handoff", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("offers Prepare Quote on both request lists and routes old detail links to the current workflow", async () => {
+    listRequests.mockResolvedValue([{
+      ...sourceRequest, status: "NEW", createdAt: new Date("2026-11-28T20:52:00Z"),
+      user: { email: "agent@example.com" }, selectedQuote: null, quotes: [],
+    }]);
+
+    const currentPage = await AdminQuoteRequests({ searchParams: Promise.resolve({}) });
+    for (const page of [currentPage, await LegacyQuoteRequests()]) {
+      const html = renderToStaticMarkup(page);
+      expect(html).toContain('href="/admin/quotes/new?requestId=request-1"');
+      expect(html).toContain("Prepare Quote");
+    }
+
+    await expect(LegacyRequestDetail({ params: Promise.resolve({ id: "request-1" }) }))
+      .rejects.toMatchObject({ digest: expect.stringContaining("/admin/custom-requests/request-1") });
+  });
 
   it("loads a tailor-made request, retains its dates and group breakdown, and shows its requirements", async () => {
     const html = renderToStaticMarkup(await newQuote({ requestId: "request-1", tourId: "tour-1" }));

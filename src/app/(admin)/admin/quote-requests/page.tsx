@@ -1,4 +1,5 @@
 import Link from "next/link";
+import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import { db } from "@/lib/db";
 
 function formatDate(value: Date | string | null | undefined) {
@@ -202,13 +203,16 @@ export default async function AdminQuoteRequestsPage() {
                   return (
                     <tr key={request.id} className="border-b last:border-0">
                       <td className="px-4 py-3 align-top">
-                        <div className="flex flex-col">
-                          <span className="font-medium">
-                            {request.requestReference}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {requestDisplayName}
-                          </span>
+                        <div className="flex flex-col items-start gap-2">
+                          <div className="flex flex-col">
+                            <Link href={`/admin/custom-requests/${request.id}`} className="font-medium hover:underline">
+                              {request.requestReference}
+                            </Link>
+                            <span className="text-xs text-muted-foreground">
+                              {requestDisplayName}
+                            </span>
+                          </div>
+                          <PrepareQuoteLink requestId={request.id} />
                         </div>
                       </td>
 
@@ -277,7 +281,7 @@ export default async function AdminQuoteRequestsPage() {
                       <td className="px-4 py-3 align-top">
                         <div className="flex flex-wrap gap-2">
                           <Link
-                            href={`/admin/quote-requests/${request.id}`}
+                            href={`/admin/custom-requests/${request.id}`}
                             className="inline-flex rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
                           >
                             View
