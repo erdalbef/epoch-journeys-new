@@ -45,6 +45,8 @@ const namedServices: Record<Exclude<OperationalCostCategory, "ADDITIONAL_SERVICE
 
 const staffCategories = ["TRANSFERMAN", "ASSISTANT", "DRIVER"] as const;
 const vehicle = /\b(?:vehicle|shuttle|van|minivan|sedan|car hire)\b/i;
+const genericTransportService = /^(?:transport(?:ation)?|transfers?)(?:\s*(?:\/|&|and)\s*transfers?)?$/i;
+const localTransfer = /\b(?:airport|hotel|port|station|shuttle|minivan|sedan|taxi|private car|car hire)\b|\btransfers?\b/i;
 
 function standaloneStaffService(name: string) {
   if (namedServices.BUS.test(name) || vehicle.test(name) || /\b(?:with|including)\b/i.test(name)) return undefined;
@@ -54,7 +56,7 @@ function standaloneStaffService(name: string) {
 export function matchesOperationalSupplierService(
   category: OperationalCostCategory,
   service: {type: SupplierServiceType; name: string},
-  rate: {name: string; description?: string | null},
+  rate: {name: string; description?: string | null; unit?: SupplierRateUnit},
 ) {
   if (category === "ADDITIONAL_SERVICE") return service.type !== "ACCOMMODATION";
   if (!operationalSupplierTypes[category].includes(service.type)) return false;
@@ -66,9 +68,15 @@ export function matchesOperationalSupplierService(
       (category === "FERRY" && service.type === "FERRY") ||
       (category === "TRANSFER" && service.type === "RAIL")) return true;
   const name = `${rate.name} ${service.name}`;
+  if (category === "BUS") {
+    const transportDetails = `${rate.name} ${rate.description ?? ""}`;
+    return namedServices.BUS.test(name) || namedServices.BUS.test(transportDetails) ||
+      (service.type === "TRANSPORT" && genericTransportService.test(service.name.trim()) &&
+        rate.unit === "PER_VEHICLE" && !localTransfer.test(transportDetails) && !namedServices.FERRY.test(transportDetails));
+  }
   if (category === "TRANSFER" && service.type === "TRANSPORT") return !namedServices.FERRY.test(name);
   return namedServices[category].test(name) ||
-    (category !== "BUS" && namedServices[category].test(rate.description ?? ""));
+    namedServices[category].test(rate.description ?? "");
 }
 
 const operationalUnits = {

@@ -17,13 +17,14 @@ type Props = {
   currency: string;
   formatMoney: (amount: number, currency?: string) => string;
   onSelect: (rate: ReturnType<typeof applyOperationalSupplierRate>) => void;
+  onManual: (scope: OperationalCostScope) => void;
   onClose: () => void;
 };
 
 const control = "mt-1 block w-full rounded-md border bg-white p-2 text-sm";
 
 export default function OperationalSupplierRatePicker({
-  category, initialScope, changingScope, adding, quoteDates, initialDates, totalTravelers, currency, formatMoney, onSelect, onClose,
+  category, initialScope, changingScope, adding, quoteDates, initialDates, totalTravelers, currency, formatMoney, onSelect, onManual, onClose,
 }: Props) {
   const [scope, setScope] = useState(initialScope);
   const [dates, setDates] = useState(initialDates ?? (initialScope === "CORE" ? quoteDates : {startDate: "", endDate: ""}));
@@ -117,20 +118,26 @@ export default function OperationalSupplierRatePicker({
     {loaded?.services && options.length === 0 && <p className="text-sm text-amber-900">
       No matching active CRM rates with tax included for this service, date range, group size and currency.
     </p>}
-    {options.length > 0 && <div className="flex flex-wrap items-end gap-3">
-      <label className="min-w-64 flex-1 text-sm font-medium">Supplier rate
+    <div className="flex flex-wrap items-end gap-3">
+      {options.length > 0 && <>
+        <label className="min-w-64 flex-1 text-sm font-medium">Supplier rate
         <select className={control} value={selectedId} onChange={event => setSelectedId(event.target.value)}>
           <option value="">Choose a rate</option>
           {options.map(({name, rate}) => <option key={rate.id} value={rate.id}>
             {name} · {formatMoney(rate.amount, rate.currency)} {operationalRateUnitLabel(rate.unit)}
           </option>)}
         </select>
-      </label>
-      <button type="button" disabled={!selection} onClick={() => {if (selection) onSelect(selection);}}
-        className="rounded-md bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-        {adding ? "Add service to quote" : "Use CRM rate"}
+        </label>
+        <button type="button" disabled={!selection} onClick={() => {if (selection) onSelect(selection);}}
+          className="rounded-md bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          {adding ? "Add service to quote" : "Use CRM rate"}
+        </button>
+      </>}
+      <button type="button" onClick={() => onManual(scope)}
+        className="rounded-md border bg-white px-4 py-2 text-sm font-semibold text-[#001F3F]">
+        Enter manual cost
       </button>
-    </div>}
+    </div>
     {selected && selection?.costMode === "DAILY" && <p className="text-xs text-slate-700">
       Starting quantity {selection.numberOfDays}. Set the actual billable quantity in the cost row.
     </p>}

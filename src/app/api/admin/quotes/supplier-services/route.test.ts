@@ -97,6 +97,21 @@ describe("Operational rates from Supplier CRM", () => {
     expect(matchesOperationalSupplierService("DRIVER", {type: "TRANSPORT", name: "Coach with driver"}, {name: "Group charter"})).toBe(false);
   });
 
+  it("offers a tour vehicle contract stored under generic transport in Bus / Coach", async () => {
+    const rate = {...coach.rates[0], id: "tour-vehicle", name: "BALKAN TOUR MAY 2027", unit: "PER_VEHICLE", amount: 10200};
+    findMany.mockResolvedValue([{id: "goya", name: "GOYA TOURS", services: [{
+      ...coach, name: "Transport / Transfers", rates: [
+        rate, {...rate, id: "airport-transfer", name: "Airport transfer"},
+        {...rate, id: "ferry", name: "Vehicle on ferry"},
+      ],
+    }]}]);
+    const response = await GET(request({operationalCategory: "BUS", ...dates, pax: "22", currency: "EUR"}));
+    const {services} = await response.json() as {services: OperationalSupplierService[]};
+    expect(services[0].rates.map(item => item.id)).toEqual(["tour-vehicle"]);
+    expect(applyOperationalSupplierRate(services[0], services[0].rates[0], dates, dates, "CORE"))
+      .toMatchObject({dailyRate: 10200, numberOfDays: 1, pricingBasis: "PER_VEHICLE"});
+  });
+
   it("requires complete operational search dates and preserves the existing service lookup", async () => {
     expect((await GET(request({operationalCategory: "BUS", pax: "22", currency: "EUR"}))).status).toBe(400);
     expect(findMany).not.toHaveBeenCalled();

@@ -27,7 +27,7 @@ import { fetchQuoteBriefItinerary, labeledQuoteBriefItinerary } from "@/lib/quot
 import { mergeItineraryDraftRows, type prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
 import type { HotelProcurementSchedule } from "@/lib/epoch-ai/hotelProcurementSchedule";
 import { supplierHotelSnapshot } from "@/lib/quotes/supplierHotelSelection";
-import { isOperationalCostCategory, operationalDisplayBasis, readOperationalRateSource, type applyOperationalSupplierRate } from "@/lib/quotes/operationalSupplierRates";
+import { isOperationalCostCategory, operationalDisplayBasis, readOperationalRateSource } from "@/lib/quotes/operationalSupplierRates";
 
 import OperationalCostsSection, {
   type OperationalCostCategory,
@@ -3729,10 +3729,10 @@ export default function QuoteCreateForm({
     );
   }
 
-  function addAdditionalOperationalRate(rate: ReturnType<typeof applyOperationalSupplierRate>) {
+  function addAdditionalOperationalService(row: Partial<OperationalCostRow>) {
     setOperationalCostRows(previous => [
       ...previous,
-      {...createEmptyOperationalCostRow(), ...rate, category: "ADDITIONAL_SERVICE"},
+      {...createEmptyOperationalCostRow(), ...row, category: "ADDITIONAL_SERVICE"},
     ]);
   }
 
@@ -5099,7 +5099,7 @@ export default function QuoteCreateForm({
         rows={pricedOperationalCostRows}
         quoteDates={{startDate: group.startDate, endDate: group.endDate}}
         totalTravelers={calculations.totalTravelers}
-        onAddAdditionalRate={addAdditionalOperationalRate}
+        onAddAdditionalService={addAdditionalOperationalService}
         staffHotels={hotels.map((hotel) => ({
           hotelName: hotel.hotelName,
           destination: hotel.destination,

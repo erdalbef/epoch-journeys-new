@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   operationalCategoryLabels, operationalDisplayBasis, operationalRateSnapshotIssue, operationalRateUnitLabel,
-  type applyOperationalSupplierRate, type OperationalCostCategory, type OperationalCostScope,
+  type OperationalCostCategory, type OperationalCostScope,
   type OperationalRateDates, type OperationalRateSource,
 } from "@/lib/quotes/operationalSupplierRates";
 import OperationalSupplierRatePicker from "./OperationalSupplierRatePicker";
@@ -82,7 +82,7 @@ type Props = {
   quoteDates: OperationalRateDates;
 
   onAddRow: () => void;
-  onAddAdditionalRate: (rate: ReturnType<typeof applyOperationalSupplierRate>) => void;
+  onAddAdditionalService: (row: Partial<OperationalCostRow>) => void;
 
   onRemoveRow: (index: number) => void;
 
@@ -247,7 +247,7 @@ export default function OperationalCostsSection({
   totalTravelers,
   quoteDates,
   onAddRow,
-  onAddAdditionalRate,
+  onAddAdditionalService,
   onRemoveRow,
   onUpdateRow,
   rowTotal,
@@ -258,8 +258,20 @@ export default function OperationalCostsSection({
   staffHotels,
 }: Props) {
   const [rateTarget, setRateTarget] = useState<number | "additional" | null>(null);
+  const fieldId = useId();
   const rateSearchProps = {quoteDates, totalTravelers, currency, formatMoney, onClose: () => setRateTarget(null)};
   const quoteDateKey = `${quoteDates.startDate}-${quoteDates.endDate}`;
+
+  function enterManualCost(index: number | "additional", scope: OperationalCostScope) {
+    const adding = index === "additional";
+    if (adding) onAddAdditionalService({scope, label: ""});
+    else if (rows[index].supplierOperationalRate) {
+      onUpdateRow(index, {scope, supplierOperationalRate: undefined, totalContractCost: 0, dailyRate: 0});
+    }
+    setRateTarget(null);
+    const target = adding ? `${fieldId}-label-${rows.length}` : `${fieldId}-cost-${index}`;
+    requestAnimationFrame(() => document.getElementById(target)?.focus());
+  }
   const safePayingPassengers = Math.max(
     Math.floor(toNumber(payingPassengers)),
     1
@@ -518,6 +530,7 @@ export default function OperationalCostsSection({
                     </span>
 
                     <input
+                      id={`${fieldId}-label-${index}`}
                       className="w-full rounded-md border bg-white p-2"
                       value={row.label}
                       onChange={(e) =>
@@ -596,9 +609,9 @@ export default function OperationalCostsSection({
                     {crmRate.supplierName} · {crmRate.rate.name} · {formatMoney(crmRate.rate.amount, crmRate.rate.currency)} {operationalRateUnitLabel(crmRate.rate.unit)}
                     {" · "}{crmRate.dates.startDate}{crmRate.dates.endDate !== crmRate.dates.startDate && ` to ${crmRate.dates.endDate}`}
                   </span>}
-                  {crmRate && row.category !== "ADDITIONAL_SERVICE" && <button type="button"
-                    onClick={() => onUpdateRow(index, {supplierOperationalRate: undefined})}
-                    className="font-medium underline">Use manual cost</button>}
+                  {crmRate && <button type="button"
+                    onClick={() => enterManualCost(index, row.scope)}
+                    className="font-medium underline">Enter manual cost</button>}
                 </div>
                 {rateIssue && <p role="status" className="text-sm text-amber-900">{rateIssue}</p>}
                 {rateTarget === index && <OperationalSupplierRatePicker
@@ -607,6 +620,7 @@ export default function OperationalCostsSection({
                   initialDates={crmRate && crmRate.quoteDates.startDate === quoteDates.startDate &&
                     crmRate.quoteDates.endDate === quoteDates.endDate ? crmRate.dates : undefined}
                   onSelect={rate => {onUpdateRow(index, rate); setRateTarget(null);}}
+                  onManual={scope => enterManualCost(index, scope)}
                 />}
 
                 {/* COST ENTRY */}
@@ -619,6 +633,7 @@ export default function OperationalCostsSection({
                         </span>
 
                         <input
+                          id={`${fieldId}-cost-${index}`}
                           type="number"
                           min="0"
                           step="0.01"
@@ -650,6 +665,7 @@ export default function OperationalCostsSection({
                         </span>
 
                         <input
+                          id={`${fieldId}-cost-${index}`}
                           type="number"
                           min="0"
                           step="0.01"
@@ -986,7 +1002,8 @@ export default function OperationalCostsSection({
         </div>
         {rateTarget === "additional" && <OperationalSupplierRatePicker
           key={quoteDateKey} {...rateSearchProps} category="ADDITIONAL_SERVICE" initialScope="CORE" changingScope adding
-          onSelect={rate => {onAddAdditionalRate(rate); setRateTarget(null);}}
+          onSelect={rate => {onAddAdditionalService(rate); setRateTarget(null);}}
+          onManual={scope => enterManualCost("additional", scope)}
         />}
       </div>
     </section>
