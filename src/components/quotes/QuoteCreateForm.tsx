@@ -5038,7 +5038,7 @@ export default function QuoteCreateForm({
       </section>
 
       {mode === "create" ? (
-        <EpochQuotePreparation key={quotePreparationBasis}
+        <EpochQuotePreparation key={`draft-${quotePreparationBasis}`}
           tour={tours.find(item => item.id === tourId)}
           startDate={group.startDate} endDate={group.endDate}
           groupSize={calculations.totalTravelers} currency={currency}
@@ -5052,7 +5052,7 @@ export default function QuoteCreateForm({
       ) : null}
 
       <HotelsSection
-        key={quotePreparationBasis}
+        key={`hotels-${quotePreparationBasis}`}
         tourId={tourId}
         groupSize={calculations.totalTravelers}
         hotels={hotels}
