@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { pendingQuoteRequests } from "@/lib/quotes/quoteRequestHandoff";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { redirect } from "next/navigation";
@@ -78,14 +79,15 @@ export default async function B2BDashboardPage() {
   const isGroupLeader = user.partnerType === "GROUP_LEADER";
   const earningsLabel = isGroupLeader ? "Payout" : "Commission";
 
-  const allBookings = await db.booking.findMany({
-    where: {
-      userId: user.id,
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
+  const [allBookings, pendingRequests] = await Promise.all([
+    db.booking.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+    }),
+    db.customTourRequest.count({
+      where: { ...pendingQuoteRequests, userId: user.id },
+    }),
+  ]);
 
   const recentBookings = allBookings.slice(0, 5);
 
@@ -193,6 +195,22 @@ export default async function B2BDashboardPage() {
           </Link>
         </div>
       </section>
+
+      {pendingRequests > 0 && (
+        <section aria-labelledby="agent-quote-requests" className="rounded-2xl border border-amber-300 bg-amber-50 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 id="agent-quote-requests" className="font-semibold text-slate-900">
+                {pendingRequests} quote request{pendingRequests === 1 ? "" : "s"} awaiting a quotation
+              </h2>
+              <p className="mt-1 text-sm text-slate-700">We received your request. You can track its progress in My Requests.</p>
+            </div>
+            <Link href="/b2b/custom-requests" className="inline-flex items-center gap-2 text-sm font-semibold text-[#8B0000]">
+              My Requests <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       {outstandingBookings.length > 0 ? (
         <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">

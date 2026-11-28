@@ -43,6 +43,7 @@ type QuoteItemInput = {
 
 type QuotePayload = {
   templateId?: string | null;
+  requestId?: string | null;
 
   purpose?: string;
 
@@ -266,9 +267,24 @@ export async function POST(
     const body =
       (await req.json()) as QuotePayload;
 
-    const agentId =
-      body.agentId?.trim() ||
-      null;
+    const requestId = body.requestId?.trim() || null;
+    const sourceRequest = requestId
+      ? await db.customTourRequest.findUnique({
+          where: { id: requestId },
+          select: { id: true, userId: true },
+        })
+      : null;
+
+    if (requestId && !sourceRequest) {
+      return NextResponse.json({ ok: false, error: "Quote request not found." }, { status: 404 });
+    }
+
+    const selectedAgentId = body.agentId?.trim();
+    if (sourceRequest && selectedAgentId && selectedAgentId !== sourceRequest.userId) {
+      return NextResponse.json({ ok: false, error: "Choose the agent who submitted this request." }, { status: 400 });
+    }
+
+    const agentId = sourceRequest?.userId || selectedAgentId || null;
 
     const agentMaster = agentId
       ? await db.user.findFirst({
@@ -276,6 +292,7 @@ export async function POST(
             id: agentId,
             role: "AGENT",
             status: "ACTIVE",
+            ...(sourceRequest ? { approved: true } : {}),
           },
           select: {
             id: true,
@@ -611,6 +628,7 @@ export async function POST(
       await db.quote.create({
         data: {
           quoteNumber,
+          requestId: sourceRequest?.id,
 
           quoteReference:
             `Q-${quoteNumber}`,
@@ -620,7 +638,7 @@ export async function POST(
             null,
 
           purpose:
-            body.purpose ===
+            !sourceRequest && body.purpose ===
             "TOUR_SETUP"
               ? QuotePurpose.TOUR_SETUP
               : QuotePurpose.CUSTOM_REQUEST,

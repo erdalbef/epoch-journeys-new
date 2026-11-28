@@ -5,6 +5,7 @@ import { CustomRequestStatus, Role } from "@prisma/client";
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { pendingQuoteRequests } from "@/lib/quotes/quoteRequestHandoff";
 
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-US", {
@@ -38,7 +39,9 @@ function getStatusClasses(status: CustomRequestStatus) {
 export default async function AdminCustomRequestsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; sort?: string }> }) {
   const filters = await searchParams;
   const q = (filters.q || "").trim().slice(0, 120);
-  const status = filters.status || "all";
+  const requestedStatus = filters.status;
+  const knownStatus = Object.values(CustomRequestStatus).find(value => value === requestedStatus);
+  const status = requestedStatus === "pending" ? "pending" : knownStatus || "all";
   const sort = filters.sort === "oldest" ? "asc" : "desc";
   const session = await getServerSession(authOptions);
 
@@ -48,7 +51,7 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
 
   const requests = await db.customTourRequest.findMany({
     where: {
-      ...(status !== "all" && Object.values(CustomRequestStatus).includes(status as CustomRequestStatus) ? { status: status as CustomRequestStatus } : {}),
+      ...(status === "pending" ? pendingQuoteRequests : knownStatus ? { status: knownStatus } : {}),
       ...(q ? { OR: [
         { requestReference: { contains: q, mode: "insensitive" as const } },
         { title: { contains: q, mode: "insensitive" as const } },
@@ -79,6 +82,7 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
         <input type="search" name="q" defaultValue={q} placeholder="Reference, agent, agency, group, tour..." aria-label="Search requests" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <select name="status" defaultValue={status} aria-label="Filter by status" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
           <option value="all">All statuses</option>
+          <option value="pending">Awaiting quotation</option>
           {Object.values(CustomRequestStatus).map(value => <option key={value} value={value}>{formatLabel(value)}</option>)}
         </select>
         <select name="sort" defaultValue={filters.sort || "newest"} aria-label="Sort requests" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">

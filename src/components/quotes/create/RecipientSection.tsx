@@ -28,6 +28,7 @@ type AgentOption = {
 type Props = {
   agents: AgentOption[];
   agentId: string;
+  agentLocked?: boolean;
   recipientName: string;
   recipientEmail: string;
   agentCompany: string;
@@ -44,6 +45,7 @@ function displayValue(value: string | null | undefined) {
 export default function RecipientSection({
   agents,
   agentId,
+  agentLocked,
   recipientName,
   recipientEmail,
   agentCompany,
@@ -97,6 +99,7 @@ export default function RecipientSection({
             <select
               className="w-full rounded-md border p-2"
               value={agentId}
+              disabled={agentLocked}
               onChange={(event) => onAgentChange(event.target.value)}
             >
               <option value="">Select agent</option>

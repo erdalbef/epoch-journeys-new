@@ -1,13 +1,15 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { getToursForQuoteForm } from "@/lib/quote-queries";
 import QuoteCreateForm from "@/components/quotes/QuoteCreateForm";
+import { buildQuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
 
 export default async function NewQuotePage({searchParams}: {
-  searchParams: Promise<{tourId?: string}>;
+  searchParams: Promise<{ tourId?: string; requestId?: string }>;
 }) {
   const session = await getServerSession(authOptions);
 
@@ -15,8 +17,16 @@ export default async function NewQuotePage({searchParams}: {
     redirect("/admin-login");
   }
 
-  const tours = await getToursForQuoteForm();
-  const {tourId} = await searchParams;
+  const { tourId, requestId } = await searchParams;
+  const [tours, request] = await Promise.all([
+    getToursForQuoteForm(),
+    requestId ? db.customTourRequest.findUnique({ where: { id: requestId } }) : null,
+  ]);
+  if (requestId && !request) notFound();
+
+  const selectedTourId = request ? request.tourId : tourId;
+  const selectedTour = tours.find(tour => tour.id === selectedTourId);
+  const sourceRequest = request ? buildQuoteRequestHandoff(request, selectedTour?.title) : undefined;
 
   /*
    * AGENT MASTER DATA
@@ -93,10 +103,40 @@ export default async function NewQuotePage({searchParams}: {
         </p>
       </div>
 
+      {sourceRequest && (
+        <section className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-label="Source quote request">
+          <h2 className="font-semibold text-[#001F3F]">Quote Request {sourceRequest.reference}</h2>
+          <Link className="mt-1 inline-block text-sm font-medium underline" href={`/admin/custom-requests/${sourceRequest.id}`}>
+            Open original request
+          </Link>
+          {sourceRequest.details.length > 0 && (
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              {sourceRequest.details.map(({ label, value }) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-slate-600">{label}</dt>
+                  <dd className="whitespace-pre-wrap break-words font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {!selectedTour && (
+            <p className="mt-4 text-sm">Select a tour to use the Epoch AI draft, or enter the bespoke itinerary and costs manually.</p>
+          )}
+          {sourceRequest.needsGroupReview && (
+            <p className="mt-3 text-sm font-semibold text-amber-900">Review the paying and complimentary pilgrim counts before quoting.</p>
+          )}
+          {!agents.some(agent => agent.id === sourceRequest.agentId) && (
+            <p className="mt-3 text-sm font-semibold text-amber-900">The requesting agent must be active and approved before this quote can be saved.</p>
+          )}
+        </section>
+      )}
+
       <QuoteCreateForm
+        key={sourceRequest?.id ?? selectedTour?.id ?? "new"}
         tours={tours}
         agents={agents}
-        initialTourId={tours.some(tour => tour.id === tourId) ? tourId : undefined}
+        initialTourId={selectedTour?.id}
+        sourceRequest={sourceRequest}
       />
     </div>
   );

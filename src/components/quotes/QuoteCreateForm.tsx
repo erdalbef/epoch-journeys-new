@@ -1,6 +1,7 @@
 "use client";
 
 import { calculateNetGroupPricing } from "@/lib/quotes/netGroupPricing";
+import type { QuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
 import { buildGroupFinancialSummary } from "@/lib/quotes/groupFinancialSummary";
 import { validateMealQuantities } from "@/lib/quotes/mealQuantityValidation";
 import { calculateComplimentaryExpenses, type CompExpenseSettings } from "@/lib/quotes/complimentaryCosts";
@@ -368,6 +369,7 @@ type Props = {
 
   mode?: "create" | "edit";
   initialTourId?: string;
+  sourceRequest?: QuoteRequestHandoff;
 };
 
 type GeneratedQuoteItemType =
@@ -1398,6 +1400,7 @@ export default function QuoteCreateForm({
   initialData,
   mode = "create",
   initialTourId,
+  sourceRequest,
 }: Props) {
   const router =
     useRouter();
@@ -1409,7 +1412,8 @@ export default function QuoteCreateForm({
   const priorTermsDraft = useRef({includes: "", excludes: ""});
   const priorServiceDraft = useRef<{ fixed: FixedCostRow[]; operational: OperationalCostRow[] }>({ fixed: [], operational: [] });
   const initialTour = tours.find(tour => tour.id === initialTourId);
-  const [initialSuggestedDates] = useState(() => initialTour ? suggestedItineraryQuoteDates(initialTour) : null);
+  const requestingAgent = agents.find(agent => agent.id === sourceRequest?.agentId);
+  const [initialSuggestedDates] = useState(() => !sourceRequest && initialTour ? suggestedItineraryQuoteDates(initialTour) : null);
   const suggestedQuoteDates = useRef(initialSuggestedDates);
 
   const [
@@ -1436,37 +1440,40 @@ export default function QuoteCreateForm({
     agentId,
     setAgentId,
   ] =
-    useState("");
+    useState(sourceRequest?.agentId ?? "");
 
   const [
     agentCompany,
     setAgentCompany,
   ] =
-    useState("");
+    useState(requestingAgent?.billingCompanyName || requestingAgent?.travelAgency || "");
 
   const [
     title,
     setTitle,
   ] =
-    useState("");
+    useState(sourceRequest?.title ?? "");
 
   const [
     recipientName,
     setRecipientName,
   ] =
-    useState("");
+    useState(requestingAgent?.billingContactName || requestingAgent?.fullName || "");
 
   const [
     recipientEmail,
     setRecipientEmail,
   ] =
-    useState("");
+    useState(requestingAgent?.billingEmail || requestingAgent?.email || "");
 
   const [
     internalNotes,
     setInternalNotes,
   ] =
-    useState("");
+    useState(() => sourceRequest ? [
+      `Quote Request ${sourceRequest.reference}`,
+      ...sourceRequest.details.map(({ label, value }) => `${label}: ${value}`),
+    ].join("\n") : "");
 
   const [
     termsAndNotes,
@@ -1511,7 +1518,7 @@ export default function QuoteCreateForm({
     clientDocumentTitle,
     setClientDocumentTitle,
   ] =
-    useState("");
+    useState(sourceRequest?.title ?? "");
 
   const [
     briefItinerary,
@@ -1586,13 +1593,13 @@ export default function QuoteCreateForm({
     setGroup,
   ] =
     useState<GroupSetup>({
-      totalPassengers: 20,
+      totalPassengers: sourceRequest ? sourceRequest.payingPilgrims ?? 0 : 20,
 
-      freePassengers: 2,
+      freePassengers: sourceRequest ? sourceRequest.complimentaryPlaces : 2,
 
-      startDate: initialSuggestedDates?.startDate ?? "",
+      startDate: sourceRequest?.startDate ?? initialSuggestedDates?.startDate ?? "",
 
-      endDate: initialSuggestedDates?.endDate ?? "",
+      endDate: sourceRequest?.endDate ?? initialSuggestedDates?.endDate ?? "",
     });
 
   const [
@@ -1600,7 +1607,11 @@ export default function QuoteCreateForm({
     setComplimentarySetup,
   ] =
     useState<ComplimentaryConfig>(
-      DEFAULT_COMPLIMENTARY_SETUP
+      sourceRequest ? {
+        ...DEFAULT_COMPLIMENTARY_SETUP,
+        complimentaryMode: "MANUAL",
+        manualComplimentaryPassengers: sourceRequest.complimentaryPlaces,
+      } : DEFAULT_COMPLIMENTARY_SETUP
     );
 
   const [
@@ -3825,6 +3836,11 @@ export default function QuoteCreateForm({
   }
 
   async function onSubmit() {
+    if (sourceRequest && group.totalPassengers < 1) {
+      toast.error("Enter the number of paying pilgrims before saving.");
+      return;
+    }
+
     const mismatchedRate = operationalCostRows.find(row => row.supplierOperationalRate &&
       row.supplierOperationalRate.rate.currency.toUpperCase() !== currency.toUpperCase());
     if (mismatchedRate) {
@@ -4222,6 +4238,7 @@ export default function QuoteCreateForm({
       ];
 
       const payload = {
+        requestId: sourceRequest?.id,
         templateId,
 
         purpose,
@@ -4763,6 +4780,7 @@ export default function QuoteCreateForm({
               <select
                 className="w-full rounded-md border p-2"
                 value={purpose}
+                disabled={Boolean(sourceRequest)}
                 onChange={(e) =>
                   setPurpose(
                     e.target
@@ -4812,7 +4830,7 @@ export default function QuoteCreateForm({
 
                   const selectedTourId = e.target.value;
                   setTourId(selectedTourId);
-                  if (mode === "create") {
+                  if (mode === "create" && !sourceRequest) {
                     const previousDates = suggestedQuoteDates.current;
                     const usingSuggestedDates = previousDates &&
                       previousDates.startDate === group.startDate && previousDates.endDate === group.endDate;
@@ -4881,6 +4899,7 @@ export default function QuoteCreateForm({
       <RecipientSection
         agents={agents}
         agentId={agentId}
+        agentLocked={Boolean(sourceRequest)}
         recipientName={recipientName}
         recipientEmail={recipientEmail}
         agentCompany={agentCompany}

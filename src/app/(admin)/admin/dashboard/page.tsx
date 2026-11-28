@@ -16,7 +16,6 @@ import {
   Landmark,
   PlaneTakeoff,
   ReceiptText,
-  Sparkles,
   TrendingUp,
   UserCheck,
   Users,
@@ -25,6 +24,7 @@ import { OperationStatus } from "@prisma/client";
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { pendingQuoteRequests } from "@/lib/quotes/quoteRequestHandoff";
 
 const money = (
   value: number,
@@ -174,16 +174,7 @@ export default async function AdminDashboardPage() {
       },
     }),
 
-    db.customTourRequest.count({
-      where: {
-        status: {
-          in: [
-            "NEW",
-            "IN_REVIEW",
-          ],
-        },
-      },
-    }),
+    db.customTourRequest.count({ where: pendingQuoteRequests }),
 
     db.supportMessage.count({
       where: {
@@ -319,26 +310,6 @@ export default async function AdminDashboardPage() {
 
     {
       label:
-        "Custom requests",
-
-      count:
-        openRequests,
-
-      href:
-        "/admin/custom-requests",
-
-      detail:
-        "New or currently under review",
-
-      tone:
-        "blue",
-
-      icon:
-        Sparkles,
-    },
-
-    {
-      label:
         "Draft quotes",
 
       count:
@@ -388,9 +359,6 @@ export default async function AdminDashboardPage() {
 
     amber:
       "border-amber-200 bg-amber-50 text-amber-900",
-
-    blue:
-      "border-blue-200 bg-blue-50 text-blue-900",
 
     purple:
       "border-purple-200 bg-purple-50 text-purple-900",
@@ -444,6 +412,28 @@ export default async function AdminDashboardPage() {
         </div>
       </section>
 
+      <section
+        aria-labelledby="admin-quote-requests"
+        className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-5 ${openRequests > 0 ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}
+      >
+        <div>
+          <h2 id="admin-quote-requests" className="font-semibold text-slate-950">
+            {openRequests > 0
+              ? `${openRequests} quote request${openRequests === 1 ? "" : "s"} awaiting a quotation`
+              : "No quote requests awaiting a quotation"}
+          </h2>
+          {openRequests > 0 && (
+            <p className="mt-1 text-sm text-slate-700">Open a request to review its details and prepare a linked quote.</p>
+          )}
+        </div>
+        <Link
+          href={openRequests > 0 ? "/admin/custom-requests?status=pending" : "/admin/custom-requests"}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white"
+        >
+          Quote Requests <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+      </section>
+
       <section>
         <div className="mb-4 flex items-end justify-between">
           <div>
@@ -463,7 +453,7 @@ export default async function AdminDashboardPage() {
           </span>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {priorities.map(
             (item) => {
               const Icon =
@@ -841,15 +831,6 @@ export default async function AdminDashboardPage() {
               detail="Review collections and balances"
               icon={
                 Landmark
-              }
-            />
-
-            <QuickAction
-              href="/admin/custom-requests"
-              title="Custom requests"
-              detail="Turn requests into quotes"
-              icon={
-                Sparkles
               }
             />
 
