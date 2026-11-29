@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { pdf } from "@react-pdf/renderer";
+import { Prisma } from "@prisma/client";
 import { readFile } from "fs/promises";
 import path from "path";
 
@@ -138,7 +139,7 @@ export async function POST(
       // opened directly; use the authenticated GET handler below instead.
       const storedPath = await savePrivateAgentQuotePdf(quote.id, pdfBuffer);
       const updatedQuote = await db.quote.update({
-        where: { id: quote.id },
+        where: { id: quote.id, updatedAt: quote.updatedAt },
         data: {
           agentClientPdfUrl: storedPath,
           agentClientPdfGeneratedAt: new Date(),
@@ -157,6 +158,12 @@ export async function POST(
         },
       });
     } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        return NextResponse.json({
+          ok: false,
+          error: "The quote changed while the PDF was being generated. Generate it again from the latest quote.",
+        }, { status: 409 });
+      }
       console.error("AGENT_PDF_SAVE_ERROR", error);
 
       return NextResponse.json(

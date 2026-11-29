@@ -13,6 +13,12 @@ export const pendingQuoteRequests = {
   },
 } satisfies Prisma.CustomTourRequestWhereInput;
 
+export const requestDraftSelection = {
+  where: { status: "DRAFT" },
+  orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  select: { id: true, quoteReference: true, quoteNumber: true },
+} satisfies Prisma.QuoteFindFirstArgs;
+
 type RequestSource = Pick<CustomTourRequest,
   "id" | "requestReference" | "userId" | "title" | "destination" | "destinations" |
   "tourId" | "groupName" | "groupLeaderName" | "estimatedPax" | "complimentaryPlaces" |

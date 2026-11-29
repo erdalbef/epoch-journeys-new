@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 type Mode = "client" | "agent";
@@ -23,9 +24,12 @@ export default function SendClientQuoteButton({
   disabled = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
+  const sending = useRef(false);
+  const router = useRouter();
 
   async function handleSend() {
-    if (loading || disabled) return;
+    if (sending.current || disabled) return;
+    sending.current = true;
 
     try {
       setLoading(true);
@@ -61,6 +65,7 @@ export default function SendClientQuoteButton({
             ? "Partner PDF email sent successfully."
             : "Agent PDF email sent successfully.")
       );
+      router.refresh();
     } catch (error) {
       console.error("Failed to send quote email:", error);
 
@@ -68,6 +73,7 @@ export default function SendClientQuoteButton({
         error instanceof Error ? error.message : "Failed to send email."
       );
     } finally {
+      sending.current = false;
       setLoading(false);
     }
   }

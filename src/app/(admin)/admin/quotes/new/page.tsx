@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { getToursForQuoteForm } from "@/lib/quote-queries";
 import QuoteCreateForm from "@/components/quotes/QuoteCreateForm";
-import { buildQuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
+import { buildQuoteRequestHandoff, requestDraftSelection } from "@/lib/quotes/quoteRequestHandoff";
 
 export default async function NewQuotePage({searchParams}: {
   searchParams: Promise<{ tourId?: string; requestId?: string }>;
@@ -20,9 +20,14 @@ export default async function NewQuotePage({searchParams}: {
   const { tourId, requestId } = await searchParams;
   const [tours, request] = await Promise.all([
     getToursForQuoteForm(),
-    requestId ? db.customTourRequest.findUnique({ where: { id: requestId } }) : null,
+    requestId ? db.customTourRequest.findUnique({
+      where: { id: requestId },
+      include: { quotes: { ...requestDraftSelection, take: 1 } },
+    }) : null,
   ]);
   if (requestId && !request) notFound();
+  const draft = request?.quotes[0];
+  if (draft) redirect(`/admin/quotes/${draft.id}/edit`);
 
   const selectedTourId = request ? request.tourId : tourId;
   const selectedTour = tours.find(tour => tour.id === selectedTourId);

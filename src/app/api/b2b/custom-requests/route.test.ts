@@ -109,16 +109,31 @@ describe("Agent quote request and confirmation", () => {
       expect(email.subject).toContain(result.requestReference);
       expect(email.html).toContain("St. Anne &amp; St. Mary Parish");
       expect(email.html).toContain("2027-05");
+      expect(email.html).toContain('src="cid:epoch-journeys-compass"');
+      expect(email.attachments).toEqual([expect.objectContaining({
+        filename: "epoch-compass-logo.png", contentId: "epoch-journeys-compass", content: expect.any(Buffer),
+      })]);
+      expect(email.html).toContain('href="https://epochjourneys.com/" style="color:#ffffff;');
+      expect(email.html).toContain('bgcolor="#14263f"');
     }
 
-    findRequest.mockResolvedValue({ ...data, id: result.id, createdAt: new Date(result.createdAt) });
+    findRequest.mockResolvedValue({ ...data, id: result.id, createdAt: new Date(result.createdAt), quotes: [] });
     const receipt = await ReceiptPage({ params: Promise.resolve({ id: result.id }) });
-    expect(findRequest).toHaveBeenCalledWith({ where: { id: "request-7", userId: agent.id } });
+    expect(findRequest).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "request-7", userId: agent.id } }));
     const html = renderToStaticMarkup(receipt);
     expect(html).toContain(result.requestReference);
     expect(html).toContain("Parish / Group Name");
     expect(html).toContain("St. Anne &amp; St. Mary Parish");
     expect(html).toContain("2027-05");
+    expect(html).not.toContain("Open quotation PDF");
+
+    findRequest.mockResolvedValue({
+      ...data, id: result.id, status: "QUOTED", createdAt: new Date(result.createdAt),
+      quotes: [{ id: "quote-1", quoteReference: "Q-1", clientDocumentTitle: "Balkans Pilgrimage" }],
+    });
+    const quotedReceipt = renderToStaticMarkup(await ReceiptPage({ params: Promise.resolve({ id: result.id }) }));
+    expect(quotedReceipt).toContain('/api/b2b/custom-requests/request-7/quotes/quote-1/pdf');
+    expect(quotedReceipt).toContain("Open quotation PDF");
   });
 
   it("keeps the saved request and attempts the Admin notice when agent email fails", async () => {
@@ -129,6 +144,7 @@ describe("Agent quote request and confirmation", () => {
     expect(createRequest.mock.calls[0][0].data.groupName).toBeNull();
     expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(sendEmail.mock.calls[1][0].to).toBe("quotes@example.com");
+    expect(sendEmail.mock.calls[1][0].html).toMatch(/Journey<\/td><td[^>]*>Rome<\/td>/);
   });
 
   it("rejects access by an inactive agent or a request ID outside the agent's account", async () => {
@@ -139,6 +155,6 @@ describe("Agent quote request and confirmation", () => {
     findRequest.mockResolvedValue(null);
     await expect(ReceiptPage({ params: Promise.resolve({ id: "other-request" }) }))
       .rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
-    expect(findRequest).toHaveBeenCalledWith({ where: { id: "other-request", userId: agent.id } });
+    expect(findRequest).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "other-request", userId: agent.id } }));
   });
 });

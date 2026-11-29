@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { sentAgentProposalWhere } from "@/lib/quotes/agentProposalDelivery";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import Link from "next/link";
@@ -39,6 +40,7 @@ export default async function CustomRequestsPage() {
     orderBy: {
       createdAt: "desc",
     },
+    include: { _count: { select: { quotes: { where: sentAgentProposalWhere(session.user.id) } } } },
   });
 
   return (
@@ -114,6 +116,9 @@ export default async function CustomRequestsPage() {
                       >
                         {request.requestReference}
                       </Link>
+                      {request.status !== "CANCELLED" && request._count.quotes > 0 && (
+                        <div className="mt-1 text-xs font-medium text-indigo-800">Quotation available</div>
+                      )}
                     </td>
 
                     <td className="px-4 py-4 text-slate-700">

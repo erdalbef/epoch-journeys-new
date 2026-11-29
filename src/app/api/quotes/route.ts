@@ -8,6 +8,7 @@ import {
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { calculateQuoteTotals } from "@/lib/quote-utils";
+import { requestDraftSelection } from "@/lib/quotes/quoteRequestHandoff";
 
 type GeneratedQuoteItemType =
   | "SERVICE"
@@ -624,8 +625,7 @@ export async function POST(
         "",
     };
 
-    const quote =
-      await db.quote.create({
+    const createQuote = (client: Pick<Prisma.TransactionClient, "quote">) => client.quote.create({
         data: {
           quoteNumber,
           requestId: sourceRequest?.id,
@@ -807,10 +807,28 @@ export async function POST(
         },
       });
 
-    return NextResponse.json({
-      ok: true,
-      quote,
-    });
+    if (sourceRequest) {
+      const result = await db.$transaction(async tx => {
+        // Serialize draft creation for this request, including saves from separate tabs.
+        const locked = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "CustomTourRequest" WHERE "id" = ${sourceRequest.id} FOR UPDATE
+        `;
+        if (locked.length === 0) return null;
+        const draft = await tx.quote.findFirst({
+          ...requestDraftSelection,
+          where: { ...requestDraftSelection.where, requestId: sourceRequest.id },
+        });
+        return draft
+          ? { quote: draft, reusedDraft: true }
+          : { quote: await createQuote(tx), reusedDraft: false };
+      });
+      if (!result) {
+        return NextResponse.json({ ok: false, error: "Quote request not found." }, { status: 404 });
+      }
+      return NextResponse.json({ ok: true, ...result });
+    }
+
+    return NextResponse.json({ ok: true, quote: await createQuote(db) });
   } catch (
     error
   ) {

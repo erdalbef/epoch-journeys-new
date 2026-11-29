@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { createHash } from "node:crypto";
 import { Resend } from "resend";
 
-import { authOptions } from "@/lib/authOptions";
+import { getCurrentApiActor } from "@/lib/security/getCurrentApiActor";
 import { db } from "@/lib/db";
+import { agentProposalDeliveryKind, sentAgentProposalActivity } from "@/lib/quotes/agentProposalDelivery";
+import { escapeHtml } from "@/lib/support/notifications";
 import { checkQuoteApprovalReadiness } from "@/lib/quotes/approvalReadiness";
 import { readPrivateAgentQuotePdf } from "@/lib/storage/agentQuotePdfStorage";
 
@@ -22,12 +24,12 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
-
-    if (!session?.user || session.user.role !== "ADMIN") {
+    const access = await getCurrentApiActor();
+    if (access.response) return access.response;
+    if (access.actor.role !== "ADMIN") {
       return NextResponse.json(
         { ok: false, error: "Unauthorized." },
-        { status: 401 }
+        { status: 403 }
       );
     }
 
@@ -46,6 +48,15 @@ export async function POST(
 
     const quote = await db.quote.findUnique({
       where: { id },
+      include: {
+        request: { select: { id: true, userId: true, status: true, requestReference: true } },
+        activities: {
+          where: sentAgentProposalActivity,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take: 1,
+          select: { id: true },
+        },
+      },
     });
 
     if (!quote) {
@@ -53,6 +64,17 @@ export async function POST(
         { ok: false, error: "Quote not found." },
         { status: 404 }
       );
+    }
+
+    if (quote.status !== "FINALIZED" && quote.status !== "SENT") {
+      return NextResponse.json({ ok: false, error: "Finalize the quotation before sending." }, { status: 400 });
+    }
+    if (quote.request && (quote.request.status === "CANCELLED" ||
+        (quote.agentId && quote.agentId !== quote.request.userId))) {
+      return NextResponse.json({
+        ok: false,
+        error: "This quotation no longer matches an active request for the selected agent.",
+      }, { status: 409 });
     }
 
     const readiness = checkQuoteApprovalReadiness({
@@ -75,7 +97,8 @@ export async function POST(
       );
     }
 
-    if (!quote.agentClientPdfUrl) {
+    const pdfPath = quote.agentClientPdfUrl;
+    if (!pdfPath) {
       return NextResponse.json(
         { ok: false, error: "Agent PDF not generated." },
         { status: 400 }
@@ -84,7 +107,7 @@ export async function POST(
 
     // Load the saved PRIVATE snapshot; do not fetch a public URL or
     // regenerate the proposal after it has been approved.
-    const pdfBytes = await readPrivateAgentQuotePdf(quote.agentClientPdfUrl, id);
+    const pdfBytes = await readPrivateAgentQuotePdf(pdfPath, id);
     if (!pdfBytes) {
       return NextResponse.json(
         { ok: false, error: "Saved agent PDF cannot be loaded. Regenerate it before sending." },
@@ -93,15 +116,28 @@ export async function POST(
     }
     const pdfBase64 = pdfBytes.toString("base64");
 
+    const recipient = quote.recipientEmail.trim();
+    const requestUrl = quote.request && new URL(
+      `/b2b/custom-requests/${encodeURIComponent(quote.request.id)}`,
+      process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "https://epochjourneys.com",
+    );
+    const requestLink = requestUrl && quote.request
+      ? `<p><a href="${escapeHtml(requestUrl.href)}">Open request ${escapeHtml(quote.request.requestReference)} in My Requests</a></p>`
+      : "";
+    const attemptKey = createHash("sha256").update(JSON.stringify([
+      id, recipient, pdfPath, quote.activities[0]?.id ?? null,
+    ])).digest("hex");
+
     const result = await getResend().emails.send({
       from: fromEmail,
-      to: quote.recipientEmail,
+      to: recipient,
       subject: `Travel Proposal - ${
         quote.quoteReference || quote.quoteNumber || "Quote"
       }`,
       html: `
-        <p>Dear ${quote.recipientName || "Guest"},</p>
-        <p>Please find attached your travel proposal.</p>
+        <p>Dear ${escapeHtml(quote.recipientName || "Partner")},</p>
+        <p>Please find attached your Epoch Journeys quotation.</p>
+        ${requestLink}
         <p>Kind regards,</p>
         <p>Epoch Journeys</p>
       `,
@@ -111,26 +147,64 @@ export async function POST(
           content: pdfBase64,
         },
       ],
-    });
+    }, { idempotencyKey: `epoch-agent-proposal/${attemptKey}` });
 
-    if (result.error) {
+    const messageId = result.data?.id;
+    if (result.error || !messageId) {
       console.error("RESEND_SEND_ERROR:", result.error);
 
       return NextResponse.json(
         {
           ok: false,
-          error: result.error.message || "Resend failed to send email.",
+          error: result.error?.message || "The email provider did not confirm acceptance.",
         },
         { status: 500 }
       );
     }
 
-    console.log("RESEND_SEND_SUCCESS:", result.data);
+    try {
+      const now = new Date();
+      await db.$transaction(async (tx) => {
+        const recorded = await tx.quoteActivity.createMany({
+          data: {
+            id: `agent-proposal-${messageId}`,
+            quoteId: id,
+            actorId: access.actor.id,
+            action: "SENT",
+            fromStatus: quote.status,
+            message: "Agent quotation email accepted by the email provider.",
+            meta: {
+              deliveryKind: agentProposalDeliveryKind,
+              messageId,
+              pdfPath,
+              recipientEmail: recipient,
+            },
+            createdAt: now,
+          },
+          skipDuplicates: true,
+        });
+        if (recorded.count === 0) return;
 
-    return NextResponse.json({
-      ok: true,
-      resendId: result.data?.id,
-    });
+        const updated = await tx.quote.updateMany({
+          where: { id, status: { in: ["FINALIZED", "SENT"] } },
+          data: { status: "SENT", sentAt: now, sentById: access.actor.id },
+        });
+        if (updated.count && quote.requestId) {
+          await tx.customTourRequest.updateMany({
+            where: { id: quote.requestId, status: { in: ["NEW", "IN_REVIEW"] } },
+            data: { status: "QUOTED" },
+          });
+        }
+      });
+    } catch (error) {
+      console.error("AGENT_PROPOSAL_ACCEPTED_BUT_NOT_RECORDED", { id, messageId, error });
+      return NextResponse.json({
+        ok: false,
+        error: "The email provider accepted the quotation, but its sent status could not be recorded. Retry the same send to record it.",
+      }, { status: 503 });
+    }
+
+    return NextResponse.json({ ok: true, message: "Agent quotation sent.", resendId: messageId });
   } catch (err) {
     console.error("SEND AGENT PDF ERROR:", err);
 

@@ -9,6 +9,7 @@ const FROM_EMAIL =
 type EmailAttachment = {
   filename: string;
   content: Buffer;
+  contentId?: string;
 };
 
 type SendEmailInput = {

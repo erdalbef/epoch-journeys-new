@@ -212,7 +212,7 @@ export default async function AdminQuoteRequestsPage() {
                               {requestDisplayName}
                             </span>
                           </div>
-                          <PrepareQuoteLink requestId={request.id} />
+                          <PrepareQuoteLink requestId={request.id} draftId={latestQuote?.status === "DRAFT" ? latestQuote.id : undefined} />
                         </div>
                       </td>
 

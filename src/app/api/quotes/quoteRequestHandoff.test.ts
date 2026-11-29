@@ -10,7 +10,7 @@ import { POST } from "./route";
 
 const {
   session, loadTours, loadRequest, listAgents, loadAgent, createQuote,
-  dashboardAgent, countRequests, listRequests, renderQuoteForm,
+  dashboardAgent, countRequests, listRequests, findDraft, lockRequest, transaction, renderQuoteForm,
 } = vi.hoisted(() => ({
   session: vi.fn(),
   loadTours: vi.fn(),
@@ -21,6 +21,9 @@ const {
   dashboardAgent: vi.fn(),
   countRequests: vi.fn(),
   listRequests: vi.fn(),
+  findDraft: vi.fn(),
+  lockRequest: vi.fn(),
+  transaction: vi.fn(),
   renderQuoteForm: vi.fn(() => null),
 }));
 
@@ -34,11 +37,12 @@ vi.mock("@/lib/db", () => ({
     user: { findMany: listAgents, findFirst: loadAgent, findUnique: dashboardAgent },
     booking: { findMany: vi.fn().mockResolvedValue([]) },
     quote: { create: createQuote },
+    $transaction: transaction,
   },
 }));
 
 const sourceRequest = {
-  id: "request-1", requestReference: "CR-1", userId: "agent-1",
+  quotes: [], id: "request-1", requestReference: "CR-1", userId: "agent-1",
   title: null, destination: "Turkey", destinations: [], tourId: null,
   groupName: "St. Anne Parish", groupLeaderName: null,
   estimatedPax: 25, complimentaryPlaces: 2,
@@ -74,6 +78,12 @@ describe("Admin quote request handoff", () => {
     listAgents.mockResolvedValue([{ id: "agent-1", email: "agent@example.com" }]);
     loadAgent.mockResolvedValue({ id: "agent-1", email: "agent@example.com" });
     createQuote.mockResolvedValue({ id: "quote-1" });
+    findDraft.mockResolvedValue(null);
+    lockRequest.mockResolvedValue([{ id: "request-1" }]);
+    transaction.mockImplementation((work: (tx: unknown) => unknown) => work({
+      $queryRaw: lockRequest,
+      quote: { findFirst: findDraft, create: createQuote },
+    }));
   });
 
   afterEach(() => vi.unstubAllGlobals());
@@ -98,7 +108,7 @@ describe("Admin quote request handoff", () => {
   it("loads a tailor-made request, retains its dates and group breakdown, and shows its requirements", async () => {
     const html = renderToStaticMarkup(await newQuote({ requestId: "request-1", tourId: "tour-1" }));
 
-    expect(loadRequest).toHaveBeenCalledWith({ where: { id: "request-1" } });
+    expect(loadRequest).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "request-1" } }));
     expect(renderQuoteForm).toHaveBeenCalledWith(expect.objectContaining({
       initialTourId: undefined,
       sourceRequest: expect.objectContaining({
@@ -158,6 +168,24 @@ describe("Admin quote request handoff", () => {
     });
     expect(html).toContain("2 quote requests awaiting a quotation");
     expect(renderToStaticMarkup(await AgentDashboard())).not.toContain("agent-quote-requests");
+  });
+
+  it("reopens the saved draft and reuses it if a second tab submits the new form", async () => {
+    const draft = { id: "quote-1", status: "DRAFT", quoteNumber: 123 };
+    loadRequest.mockResolvedValue({ ...sourceRequest, quotes: [draft] });
+    listRequests.mockResolvedValue([{ ...sourceRequest, quotes: [draft], status: "NEW", createdAt: new Date(), user: null }]);
+    const page = renderToStaticMarkup(await AdminQuoteRequests({ searchParams: Promise.resolve({}) }));
+    expect(page).toContain("Resume Draft");
+    expect(page).toContain('href="/admin/quotes/quote-1/edit"');
+    await expect(newQuote({ requestId: "request-1" })).rejects.toMatchObject({
+      digest: expect.stringContaining("/admin/quotes/quote-1/edit"),
+    });
+
+    findDraft.mockResolvedValue(draft);
+    const result = await save({ requestId: "request-1", title: "Second tab" });
+    expect(await result.json()).toMatchObject({ ok: true, reusedDraft: true, quote: { id: "quote-1" } });
+    expect(lockRequest).toHaveBeenCalled();
+    expect(createQuote).not.toHaveBeenCalled();
   });
 
   it("saves the draft on the original request for the correct agent", async () => {

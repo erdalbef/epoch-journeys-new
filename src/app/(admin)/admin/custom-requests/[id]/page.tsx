@@ -237,7 +237,7 @@ export default async function AdminCustomRequestDetailPage({
               Back to Requests
             </Link>
 
-            <PrepareQuoteLink requestId={request.id} />
+            <PrepareQuoteLink requestId={request.id} draftId={request.quotes.find(quote => quote.status === "DRAFT")?.id} />
 
             <span className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600">Booking conversion follows quotation acceptance and Admin confirmation</span>
           </div>

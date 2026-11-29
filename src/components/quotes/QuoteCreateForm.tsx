@@ -1909,17 +1909,15 @@ export default function QuoteCreateForm({
     }
 
     setTitle(
-      initialData.title || ""
+      initialData.title || sourceRequest?.title || ""
     );
 
     setRecipientName(
-      initialData.recipientName ||
-        ""
+      initialData.recipientName || requestingAgent?.billingContactName || requestingAgent?.fullName || ""
     );
 
     setRecipientEmail(
-      initialData.recipientEmail ||
-        ""
+      initialData.recipientEmail || requestingAgent?.billingEmail || requestingAgent?.email || ""
     );
 
     setInternalNotes(
@@ -1959,8 +1957,7 @@ export default function QuoteCreateForm({
     }
 
     setClientDocumentTitle(
-      initialData.clientDocumentTitle ||
-        ""
+      initialData.clientDocumentTitle || sourceRequest?.title || ""
     );
 
     setClientIncludes(
@@ -2008,7 +2005,7 @@ export default function QuoteCreateForm({
         ""
     );
 
-    const matchedAgent =
+    const matchedAgent = sourceRequest ? requestingAgent :
       agents.find(
         (agent) =>
           agent.id ===
@@ -2075,7 +2072,7 @@ export default function QuoteCreateForm({
             ),
             0
           )
-        : 0;
+        : summary ? 0 : sourceRequest?.complimentaryPlaces ?? 0;
 
     const savedPayingPassengers =
       typeof summary?.payingPassengers ===
@@ -2095,19 +2092,17 @@ export default function QuoteCreateForm({
                 savedFreePassengers,
               1
             )
-          : 20;
+          : !summary && sourceRequest ? sourceRequest.payingPilgrims ?? 0 : 20;
 
     setGroup(
       (prev: GroupSetup) => ({
         ...prev,
 
         startDate:
-          summary?.startDate ||
-          "",
+          summary ? summary.startDate || "" : sourceRequest?.startDate ?? "",
 
         endDate:
-          summary?.endDate ||
-          "",
+          summary ? summary.endDate || "" : sourceRequest?.endDate ?? "",
 
         totalPassengers:
           savedPayingPassengers,
@@ -2875,6 +2870,8 @@ export default function QuoteCreateForm({
   }, [
     initialData,
     agents,
+    requestingAgent,
+    sourceRequest,
   ]);
 
   const calculations =
@@ -4678,6 +4675,7 @@ export default function QuoteCreateForm({
         quote?: {
           id: string;
         };
+        reusedDraft?: boolean;
       } = {};
 
       try {
@@ -4724,15 +4722,14 @@ export default function QuoteCreateForm({
         );
       }
 
-      toast.success(
-        mode === "edit"
-          ? "Quote updated successfully"
-          : "Quote created successfully"
-      );
+      if (data.reusedDraft) {
+        toast.info("This request already has a draft. Opening the saved quotation.");
+        router.push(`/admin/quotes/${data.quote.id}/edit`);
+        return;
+      }
 
-      router.push(
-        `/admin/quotes/${data.quote.id}`
-      );
+      toast.success(mode === "edit" ? "Quote updated successfully" : "Quote created successfully");
+      router.push(`/admin/quotes/${data.quote.id}`);
     } catch (
       error
     ) {

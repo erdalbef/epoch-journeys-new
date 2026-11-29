@@ -6,7 +6,7 @@ import { CustomRequestStatus, Role } from "@prisma/client";
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
-import { pendingQuoteRequests } from "@/lib/quotes/quoteRequestHandoff";
+import { pendingQuoteRequests, requestDraftSelection } from "@/lib/quotes/quoteRequestHandoff";
 
 function formatDate(value: Date) {
   return new Intl.DateTimeFormat("en-US", {
@@ -65,6 +65,7 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
     orderBy: { createdAt: sort },
     include: {
       user: true,
+      quotes: { ...requestDraftSelection, take: 1 },
     },
   });
 
@@ -142,7 +143,7 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
                         >
                           {r.requestReference}
                         </Link>
-                        <PrepareQuoteLink requestId={r.id} />
+                        <PrepareQuoteLink requestId={r.id} draftId={r.quotes[0]?.id} />
                       </div>
                     </td>
 

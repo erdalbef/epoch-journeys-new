@@ -8,6 +8,8 @@ import {
 
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email/sendEmail";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { getCurrentApiActor } from "@/lib/security/getCurrentApiActor";
 
 type RequestInputSource =
@@ -825,16 +827,24 @@ export async function POST(
       const dateText = [startDate?.toISOString().slice(0, 10), endDate?.toISOString().slice(0, 10)]
         .filter(Boolean).join(" – ") || preferredMonth || "To be confirmed";
       const detailRow = (label: string, value: unknown) => `<tr><td style="padding:9px 12px;color:#64748b;font-size:13px;border-bottom:1px solid #e2e8f0">${esc(label)}</td><td style="padding:9px 12px;font-weight:600;color:#14263f;border-bottom:1px solid #e2e8f0">${esc(value)}</td></tr>`;
-      const summary = `<table role="presentation" style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:8px">${detailRow("Reference",customRequest.requestReference)}${detailRow("Journey",title)}${detailRow("Agency",agent?.travelAgency)}${groupName ? detailRow("Parish / Group Name", groupName) : ""}${detailRow("Total pilgrims (including complimentary places)", estimatedPax)}${detailRow("Preferred dates",dateText)}${detailRow("Package type",packageLabel)}${airport ? detailRow("Departure airport / city",airport) : ""}</table>`;
-      const emailLogoUrl = process.env.EMAIL_LOGO_URL || `${(process.env.NEXT_PUBLIC_APP_URL || "https://epochjourneys.com").replace(/\/$/, "")}/logo.png`;
-      const logoHeader = `<img src="${esc(emailLogoUrl)}" alt="Epoch Journeys" width="190" style="max-width:190px;height:auto;display:block;margin:0 auto 8px" /><div style="font-size:16px;letter-spacing:2px;font-weight:700">EPOCH JOURNEYS</div>`;
-      const emailLayout = (intro: string, isAdmin: boolean) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#243247"><div style="max-width:620px;margin:auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#14263f;padding:28px;text-align:center;color:#fff">${logoHeader}<div style="color:#d8b986;font-size:12px;margin-top:7px">Thoughtfully Planned. Faithfully Delivered.</div></div><div style="padding:30px"><h2 style="color:#14263f;margin-top:0">${isAdmin ? "New Agent Quotation Request" : "Quotation Request Received"}</h2><p>${intro}</p>${summary}${isAdmin ? `<p><strong>Agent:</strong> ${esc(agent?.fullName)}<br/><strong>Email:</strong> ${esc(agentEmail)}</p>` : `<p>Our team will review your requirements and contact you if further information is needed before preparing your official quotation.</p><p>Please keep your reference number for future correspondence.</p>`}<p style="margin-top:28px">Warm regards,<br/><strong>Epoch Journeys Team</strong><br/><a href="mailto:quotes@epochjourneys.com">quotes@epochjourneys.com</a></p></div><div style="background:#14263f;text-align:center;color:#d8b986;padding:17px;font-size:12px">epochjourneys.com</div></div></body></html>`;
+      const summary = `<table role="presentation" style="width:100%;border-collapse:collapse;background:#f8fafc;border-radius:8px">${detailRow("Reference",customRequest.requestReference)}${detailRow("Journey", title || destination || destinations.join(", "))}${detailRow("Agency",agent?.travelAgency)}${groupName ? detailRow("Parish / Group Name", groupName) : ""}${detailRow("Total pilgrims (including complimentary places)", estimatedPax)}${detailRow("Preferred dates",dateText)}${detailRow("Package type",packageLabel)}${airport ? detailRow("Departure airport / city",airport) : ""}</table>`;
+      const logoContentId = "epoch-journeys-compass";
+      const logo = await readFile(join(process.cwd(), "public", "epoch-compass-logo.png")).catch(() => null);
+      const logoSrc = logo ? `cid:${logoContentId}` : "https://epochjourneys.com/epoch-compass-logo.png";
+      const logoHeader = `<img src="${logoSrc}" alt="Epoch Journeys" width="88" height="88"
+        style="display:block;margin:0 auto 8px" /><div style="color:#ffffff;font-size:16px;letter-spacing:2px;font-weight:700">EPOCH JOURNEYS</div>`;
+      const footer = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+        <tr><td bgcolor="#14263f" align="center" style="background-color:#14263f;color:#ffffff;padding:17px;font-size:14px">
+          <a href="https://epochjourneys.com/" style="color:#ffffff;font-weight:bold;text-decoration:underline"><span style="color:#ffffff">epochjourneys.com</span></a>
+        </td></tr></table>`;
+      const emailLayout = (intro: string, isAdmin: boolean) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#243247"><div style="max-width:620px;margin:auto;background:#fff;border-radius:12px;overflow:hidden"><div style="background:#14263f;padding:28px;text-align:center;color:#fff">${logoHeader}<div style="color:#d8b986;font-size:12px;margin-top:7px">Thoughtfully Planned. Faithfully Delivered.</div></div><div style="padding:30px"><h2 style="color:#14263f;margin-top:0">${isAdmin ? "New Agent Quotation Request" : "Quotation Request Received"}</h2><p>${intro}</p>${summary}${isAdmin ? `<p><strong>Agent:</strong> ${esc(agent?.fullName)}<br/><strong>Email:</strong> ${esc(agentEmail)}</p>` : `<p>Our team will review your requirements and contact you if further information is needed before preparing your official quotation.</p><p>Please keep your reference number for future correspondence.</p>`}<p style="margin-top:28px">Warm regards,<br/><strong>Epoch Journeys Team</strong><br/><a href="mailto:quotes@epochjourneys.com">quotes@epochjourneys.com</a></p></div>${footer}</div></body></html>`;
       const notify = async (kind: "AGENT" | "ADMIN", recipient: string, subject: string, intro: string) => {
         try {
           const result = await sendEmail({
             to: recipient,
             subject,
             html: emailLayout(intro, kind === "ADMIN"),
+            attachments: logo ? [{ filename: "epoch-compass-logo.png", content: logo, contentId: logoContentId }] : undefined,
           });
           if (!result || result.error) {
             console.error("QUOTE_REQUEST_EMAIL_FAILED", {

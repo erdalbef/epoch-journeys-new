@@ -5,6 +5,7 @@ import { CustomRequestStatus } from "@prisma/client";
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { agentProposalHref, sentAgentProposalWhere } from "@/lib/quotes/agentProposalDelivery";
 
 type Props = {
   params: Promise<{
@@ -65,6 +66,13 @@ export default async function Page({ params }: Props) {
 
   const request = await db.customTourRequest.findFirst({
     where: { id, userId: session.user.id },
+    include: {
+      quotes: {
+        where: sentAgentProposalWhere(session.user.id),
+        orderBy: [{ sentAt: "desc" }, { id: "desc" }],
+        select: { id: true, quoteReference: true, quoteNumber: true, clientDocumentTitle: true, title: true, sentAt: true },
+      },
+    },
   });
 
   if (!request) {
@@ -75,6 +83,7 @@ export default async function Page({ params }: Props) {
     where: { id: session.user.id },
     select: { fullName: true, travelAgency: true, email: true },
   });
+  const proposals = request.status === CustomRequestStatus.CANCELLED ? [] : request.quotes;
   const dateNotes = request.notes?.match(/Preferred travel dates: (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})/);
   const monthNotes = request.notes?.match(/Preferred travel month: ([^\n]+)/);
   const start = request.startDate || (dateNotes ? new Date(dateNotes[1] + "T12:00:00Z") : null);
@@ -112,6 +121,26 @@ export default async function Page({ params }: Props) {
           </div>
         </div>
       </section>
+
+      {proposals.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-5" aria-labelledby="sent-quotations">
+          <h2 id="sent-quotations" className="text-lg font-semibold text-[#001F3F]">Quotations</h2>
+          <ul className="mt-3 divide-y divide-indigo-200">
+            {proposals.map(quote => (
+              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="font-medium">{quote.clientDocumentTitle || quote.title || "Pilgrimage quotation"}</p>
+                  <p className="text-sm text-slate-600">{quote.quoteReference || `Quote #${quote.quoteNumber}`}{quote.sentAt && ` · Sent ${formatDate(quote.sentAt)}`}</p>
+                </div>
+                <a href={agentProposalHref(request.id, quote.id)} target="_blank" rel="noopener noreferrer"
+                  className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white">
+                  Open quotation PDF
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mt-8 grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -343,7 +372,9 @@ export default async function Page({ params }: Props) {
                     request.
                   </div>
                   <div className="rounded-xl border border-purple-200 bg-purple-50 p-4">
-                    Please review the admin reply and contact us to proceed.
+                    {proposals.length > 0
+                      ? "Open the quotation PDF above and contact us when you’re ready to proceed."
+                      : "Please review the admin reply and contact us to proceed."}
                   </div>
                 </>
               )}

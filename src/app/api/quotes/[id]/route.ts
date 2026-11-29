@@ -313,6 +313,7 @@ export async function PATCH(
         select: {
           id: true,
           status: true,
+          request: { select: { userId: true } },
         },
       });
 
@@ -345,9 +346,11 @@ export async function PATCH(
       );
     }
 
-    const agentId =
-      body.agentId?.trim() ||
-      null;
+    const selectedAgentId = body.agentId?.trim();
+    if (existing.request && selectedAgentId && selectedAgentId !== existing.request.userId) {
+      return NextResponse.json({ ok: false, error: "Choose the agent who submitted this request." }, { status: 400 });
+    }
+    const agentId = existing.request?.userId || selectedAgentId || null;
 
     const agentMaster = agentId
       ? await db.user.findFirst({
@@ -355,6 +358,7 @@ export async function PATCH(
             id: agentId,
             role: "AGENT",
             status: "ACTIVE",
+            ...(existing.request ? { approved: true } : {}),
           },
 
           select: {
@@ -700,15 +704,18 @@ export async function PATCH(
       await db.quote.update({
         where: {
           id,
+          status: "DRAFT",
         },
 
         data: {
+          agentClientPdfUrl: null,
+          agentClientPdfGeneratedAt: null,
           templateId:
             body.templateId ??
             null,
 
           purpose:
-            body.purpose ===
+            !existing.request && body.purpose ===
             "TOUR_SETUP"
               ? QuotePurpose.TOUR_SETUP
               : QuotePurpose.CUSTOM_REQUEST,

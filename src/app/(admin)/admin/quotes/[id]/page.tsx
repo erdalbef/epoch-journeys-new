@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { notFound } from "next/navigation";
 
@@ -67,6 +68,11 @@ export default async function QuoteDetailPage({ params }: Props) {
           </div>
 
           <div className="text-sm text-slate-500">
+            {quote.requestId && (
+              <Link href={`/admin/custom-requests/${quote.requestId}`} className="mb-2 inline-block font-medium text-[#8B0000] underline">
+                Open original request
+              </Link>
+            )}
             <p>
               <span className="font-medium text-slate-700">Created:</span>{" "}
               {new Date(quote.createdAt).toLocaleString()}

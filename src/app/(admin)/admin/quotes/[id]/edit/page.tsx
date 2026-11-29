@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { getToursForQuoteForm } from "@/lib/quote-queries";
+import { buildQuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
+import Link from "next/link";
 import QuoteCreateForm from "@/components/quotes/QuoteCreateForm";
 
 type PageProps = {
@@ -22,6 +24,7 @@ export default async function EditQuotePage({ params }: PageProps) {
   const quote = await db.quote.findUnique({
     where: { id },
     include: {
+      request: true,
       items: {
         orderBy: {
           sortOrder: "asc",
@@ -34,7 +37,12 @@ export default async function EditQuotePage({ params }: PageProps) {
     notFound();
   }
 
+  if (quote.status !== "DRAFT") redirect(`/admin/quotes/${quote.id}`);
   const tours = await getToursForQuoteForm();
+  const sourceRequest = quote.request ? buildQuoteRequestHandoff(
+    quote.request,
+    tours.find(tour => tour.id === quote.request?.tourId)?.title,
+  ) : undefined;
 
   /*
    * AGENT MASTER DATA
@@ -171,8 +179,14 @@ export default async function EditQuotePage({ params }: PageProps) {
         </p>
       </div>
 
+      {sourceRequest && (
+        <Link href={`/admin/custom-requests/${sourceRequest.id}`} className="mb-4 inline-block text-sm font-medium underline">
+          Quote Request {sourceRequest.reference}
+        </Link>
+      )}
       <QuoteCreateForm
         tours={tours}
+        sourceRequest={sourceRequest}
         agents={agents}
         initialData={initialData}
         mode="edit"
