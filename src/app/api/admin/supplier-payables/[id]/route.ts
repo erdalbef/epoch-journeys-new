@@ -796,13 +796,7 @@ export async function POST(
     // ACCOUNTING PERIOD
     // ========================================================
 
-    /*
-     * Supplier invoice accounting month
-     * follows its invoice date.
-     *
-     * If no invoice date is entered,
-     * the current date is used.
-     */
+    // Preserve a filing location before a statement match determines the report month.
     const accountingDate =
       invoiceDate ??
       new Date();
@@ -1043,9 +1037,7 @@ export async function POST(
                   fileSize:
                     file.size,
 
-                  documentDate:
-                    invoiceDate ??
-                    accountingDate,
+                  documentDate: invoiceDate,
 
                   referenceNumber:
                     supplierInvoiceNumber ??
@@ -1941,7 +1933,7 @@ export async function PUT(
               storagePath: savedFile.storagePath,
               mimeType: file.type || "application/octet-stream",
               fileSize: file.size,
-              documentDate: invoiceDate ?? accountingDate,
+              documentDate: invoiceDate,
               referenceNumber: supplierInvoiceNumber ?? supplierReference,
               accountingCategory,
               accountingSubcategory,
@@ -1986,9 +1978,7 @@ export async function PUT(
               type: financeDocumentType,
               title: documentTitle,
               description,
-              documentDate:
-                invoiceDate ??
-                accountingDate,
+              documentDate: invoiceDate,
               referenceNumber:
                 supplierInvoiceNumber ??
                 supplierReference,
@@ -2035,9 +2025,7 @@ export async function PUT(
                 file.type ||
                 "application/octet-stream",
               fileSize: file.size,
-              documentDate:
-                invoiceDate ??
-                accountingDate,
+              documentDate: invoiceDate,
               referenceNumber:
                 supplierInvoiceNumber ??
                 supplierReference,

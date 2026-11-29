@@ -1,6 +1,12 @@
 import "server-only";
 
-import { accountingPeriodReadiness, monthlyAdditionalExpenseFilter } from "@/lib/accounting/periodReadiness";
+import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
+import {
+  accountingMonthDocumentFilter,
+  monthlyAdditionalExpenseFilter,
+  paidExpensesAwaitingStatement,
+  purchaseDocumentsAwaitingStatement,
+} from "@/lib/accounting/statementPaymentMonth";
 import { db } from "@/lib/db";
 
 export async function findAccountingMonths(query: string) {
@@ -31,12 +37,6 @@ export async function loadAccountingMonthContext(id: string) {
       dueDate: true,
       submittedAt: true,
       closedAt: true,
-      documents: {
-        select: {
-          accountingCategory: true,
-          bankTransaction: { select: { statementLine: { select: { id: true } } } },
-        },
-      },
       _count: {
         select: {
           bankStatements: { where: { currency: "EUR" } },
@@ -47,25 +47,33 @@ export async function loadAccountingMonthContext(id: string) {
   });
   if (!period) throw new Error("Accounting month was not found.");
 
-  const { year, month, status, dueDate, submittedAt, closedAt, documents, _count } = period;
-  const expenseFilter = monthlyAdditionalExpenseFilter(
-    new Date(Date.UTC(year, month - 1, 1)),
-    new Date(Date.UTC(year, month, 1)),
-  );
+  const { year, month, status, dueDate, submittedAt, closedAt, _count } = period;
+  const expenseFilter = monthlyAdditionalExpenseFilter(year, month);
+  const reportDocuments = accountingMonthDocumentFilter(year, month);
   const monthStatementLines = { bankStatement: { accountingPeriodId: id, currency: "EUR" } };
-  const [expenseSummaryRows, expensesWithoutLinkedDocument, unmatchedStatementLines, matchedLinesWithoutLinkedDocuments] =
+  const [documents, expenseSummaryRows, expensesWithoutLinkedDocument, unmatchedStatementLines, matchedLinesWithoutLinkedDocuments,
+    pendingPurchaseDocuments, pendingBankExpenses] =
     await Promise.all([
+      db.financeDocument.findMany({
+        where: reportDocuments,
+        select: {
+          accountingCategory: true,
+          bankTransaction: { select: { statementLine: { select: { id: true } } } },
+        },
+      }),
       db.expense.count({ where: expenseFilter }),
       db.expense.count({
         where: {
           ...expenseFilter,
-          documents: { none: { accountingPeriodId: id, accountingCategory: { not: null } } },
+          documents: { none: { AND: [reportDocuments, { accountingCategory: { not: null } }] } },
         },
       }),
       db.bankStatementLine.count({ where: { ...monthStatementLines, matchStatus: "UNMATCHED" } }),
       db.bankStatementLine.count({
         where: { ...monthStatementLines, matchedBankTransaction: { is: { documents: { none: {} } } } },
       }),
+      db.financeDocument.count({ where: purchaseDocumentsAwaitingStatement(year, month) }),
+      db.expense.count({ where: paidExpensesAwaitingStatement(year, month) }),
     ]);
 
   return `ACCOUNTING MONTH SNAPSHOT (read-only; stored file availability and delivery have not been verified):\n${JSON.stringify({
@@ -77,6 +85,8 @@ export async function loadAccountingMonthContext(id: string) {
     monthlyReadiness: accountingPeriodReadiness(documents, _count.bankStatements, _count.cashTransactions),
     additionalExpenseSummaryRows: expenseSummaryRows,
     additionalExpensesWithoutLinkedClassifiedFinanceDocument: expensesWithoutLinkedDocument,
+    purchaseDocumentsAwaitingMatchInStoredFilingMonth: pendingPurchaseDocuments,
+    recordedBankExpensesAwaitingStatementMatch: pendingBankExpenses,
     unmatchedEurStatementLines: unmatchedStatementLines,
     matchedEurStatementLinesWithoutLinkedFinanceDocuments: matchedLinesWithoutLinkedDocuments,
     financeDocumentsAwaitingStatementMatch: documents.filter((doc) =>

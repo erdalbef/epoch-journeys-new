@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { quote, accountingPeriod, expense, bankStatementLine } = vi.hoisted(() => ({
+const { quote, accountingPeriod, expense, bankStatementLine, financeDocument } = vi.hoisted(() => ({
   quote: { findUnique: vi.fn(), findMany: vi.fn() },
   accountingPeriod: { findUnique: vi.fn(), findMany: vi.fn() },
   expense: { count: vi.fn() },
   bankStatementLine: { count: vi.fn() },
+  financeDocument: { count: vi.fn(), findMany: vi.fn() },
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/db", () => ({ db: { quote, accountingPeriod, expense, bankStatementLine } }));
+vi.mock("@/lib/db", () => ({ db: { quote, accountingPeriod, expense, bankStatementLine, financeDocument } }));
 
 import { findEpochAiRecords, loadEpochAiContext } from "./context";
 
@@ -69,15 +70,16 @@ describe("Epoch AI accounting month review", () => {
   it("reports the month checks and supporting-document gaps from aggregate data", async () => {
     accountingPeriod.findUnique.mockResolvedValue({
       id: "period-1", year: 2026, month: 9, status: "REVIEW", dueDate: null, submittedAt: null, closedAt: null,
-      documents: [
-        { accountingCategory: "EXPENSES_PURCHASES", bankTransaction: { statementLine: null } },
-        { accountingCategory: "OTHER_DOCUMENTS", bankTransaction: null },
-        { accountingCategory: null, bankTransaction: null },
-      ],
       _count: { bankStatements: 1, cashTransactions: 1 },
     });
-    expense.count.mockResolvedValueOnce(7).mockResolvedValueOnce(3);
+    financeDocument.findMany.mockResolvedValue([
+      { accountingCategory: "EXPENSES_PURCHASES", bankTransaction: { statementLine: null } },
+      { accountingCategory: "OTHER_DOCUMENTS", bankTransaction: null },
+      { accountingCategory: null, bankTransaction: null },
+    ]);
+    expense.count.mockResolvedValueOnce(7).mockResolvedValueOnce(3).mockResolvedValueOnce(5);
     bankStatementLine.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+    financeDocument.count.mockResolvedValueOnce(4);
 
     const snapshot = await loadEpochAiContext("accounting", "period-1");
 
@@ -88,15 +90,14 @@ describe("Epoch AI accounting month review", () => {
       monthlyReadiness: { ready: false, part1ItemCount: 3, part2DocumentCount: 1, uncategorizedCount: 1, issueCount: 1 },
       additionalExpenseSummaryRows: 7,
       additionalExpensesWithoutLinkedClassifiedFinanceDocument: 3,
+      purchaseDocumentsAwaitingMatchInStoredFilingMonth: 4,
+      recordedBankExpensesAwaitingStatementMatch: 5,
       unmatchedEurStatementLines: 2,
       matchedEurStatementLinesWithoutLinkedFinanceDocuments: 1,
       financeDocumentsAwaitingStatementMatch: 1,
     });
-    expect(expense.count).toHaveBeenCalledWith({ where: {
-      currency: "EUR",
-      expenseDate: { gte: new Date("2026-09-01"), lt: new Date("2026-10-01") },
-      paymentStatus: { not: "CANCELLED" },
-      approvalStatus: { notIn: ["REJECTED", "CANCELLED"] },
-    } });
+    expect(expense.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ currency: "EUR", approvalStatus: { notIn: ["REJECTED", "CANCELLED"] } }),
+    });
   });
 });

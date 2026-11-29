@@ -1,4 +1,4 @@
-import { AccountingCategory, ExpenseApprovalStatus, ExpensePaymentStatus } from "@prisma/client";
+import { AccountingCategory } from "@prisma/client";
 
 export const PART_1_CATEGORIES: AccountingCategory[] = [
   AccountingCategory.BANK_STATEMENTS,
@@ -31,13 +31,4 @@ export function accountingPeriodReadiness(
   const part1ItemCount = part1FinanceDocumentCount + eurBankStatements + postedCashTransactions;
   const issueCount = [eurBankStatements === 0, uncategorizedCount > 0, part1ItemCount === 0].filter(Boolean).length;
   return { uncategorizedCount, part1ItemCount, part2DocumentCount, issueCount, ready: issueCount === 0 };
-}
-
-export function monthlyAdditionalExpenseFilter(periodStart: Date, periodEnd: Date) {
-  return {
-    currency: "EUR",
-    expenseDate: { gte: periodStart, lt: periodEnd },
-    paymentStatus: { not: ExpensePaymentStatus.CANCELLED },
-    approvalStatus: { notIn: [ExpenseApprovalStatus.REJECTED, ExpenseApprovalStatus.CANCELLED] },
-  };
 }

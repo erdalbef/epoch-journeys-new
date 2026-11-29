@@ -10,6 +10,7 @@ import {
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { accountingMonthDocumentFilter } from "@/lib/accounting/statementPaymentMonth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -311,58 +312,6 @@ export async function GET(
         },
 
         include: {
-          documents: {
-            orderBy: [
-              {
-                documentDate:
-                  "asc",
-              },
-              {
-                createdAt:
-                  "asc",
-              },
-            ],
-
-            include: {
-              supplier: {
-                select: {
-                  name: true,
-                },
-              },
-
-              booking: {
-                select: {
-                  bookingReference:
-                    true,
-                  groupName:
-                    true,
-                },
-              },
-
-              tour: {
-                select: {
-                  title: true,
-                },
-              },
-
-              bankAccount: {
-                select: {
-                  name: true,
-                  currency:
-                    true,
-                },
-              },
-
-              uploadedBy: {
-                select: {
-                  fullName:
-                    true,
-                  email: true,
-                },
-              },
-            },
-          },
-
           bankStatements: {
             where: {
               currency:
@@ -425,6 +374,59 @@ export async function GET(
         }
       );
     }
+
+    const monthDocuments = await db.financeDocument.findMany({
+      where: accountingMonthDocumentFilter(year, month),
+      orderBy: [
+        {
+          documentDate:
+            "asc",
+        },
+        {
+          createdAt:
+            "asc",
+        },
+      ],
+
+      include: {
+        supplier: {
+          select: {
+            name: true,
+          },
+        },
+
+        booking: {
+          select: {
+            bookingReference:
+              true,
+            groupName:
+              true,
+          },
+        },
+
+        tour: {
+          select: {
+            title: true,
+          },
+        },
+
+        bankAccount: {
+          select: {
+            name: true,
+            currency:
+              true,
+          },
+        },
+
+        uploadedBy: {
+          select: {
+            fullName:
+              true,
+            email: true,
+          },
+        },
+      },
+    });
 
     const workbook =
       new ExcelJS.Workbook();
@@ -521,7 +523,7 @@ export async function GET(
 
     summarySheet.addRow([
       "Finance Documents",
-      period.documents.length,
+      monthDocuments.length,
     ]);
 
     summarySheet.addRow([
@@ -538,7 +540,7 @@ export async function GET(
 
     summarySheet.addRow([
       "Total Items",
-      period.documents
+      monthDocuments
         .length +
         period.bankStatements
           .length +
@@ -565,7 +567,7 @@ export async function GET(
 
     const documentHeader =
       documentsSheet.addRow([
-        "Date",
+        "Document Date",
         "Category",
         "Subcategory",
         "Document Type",
@@ -588,13 +590,10 @@ export async function GET(
 
     for (
       const document of
-      period.documents
+      monthDocuments
     ) {
       documentsSheet.addRow([
-        formatDate(
-          document.documentDate ??
-            document.createdAt
-        ),
+        formatDate(document.documentDate),
 
         getCategoryLabel(
           document.accountingCategory
@@ -930,7 +929,7 @@ export async function GET(
       )
     ) {
       const count =
-        period.documents.filter(
+        monthDocuments.filter(
           (document) =>
             document.accountingCategory ===
             category

@@ -21,6 +21,7 @@ import {
   db,
 } from "@/lib/db";
 import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
+import { accountingMonthDocumentFilter } from "@/lib/accounting/statementPaymentMonth";
 
 type RequestBody = {
   year?: number;
@@ -113,13 +114,6 @@ export async function POST(
         },
 
         include: {
-          documents: {
-            select: {
-              accountingCategory:
-                true,
-            },
-          },
-
           bankStatements: {
             where: {
               currency: "EUR",
@@ -222,8 +216,12 @@ export async function POST(
         );
       }
 
+      const documents = await db.financeDocument.findMany({
+        where: accountingMonthDocumentFilter(year, month),
+        select: { accountingCategory: true },
+      });
       const { ready } = accountingPeriodReadiness(
-        period.documents,
+        documents,
         period.bankStatements.length,
         period.cashTransactions.length,
       );

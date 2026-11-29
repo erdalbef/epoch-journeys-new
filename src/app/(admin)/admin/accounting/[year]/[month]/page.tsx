@@ -32,6 +32,11 @@ import {
 
 import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
 import { db } from "@/lib/db";
+import {
+  accountingMonthDocumentFilter,
+  paidExpensesAwaitingStatement,
+  purchaseDocumentsAwaitingStatement,
+} from "@/lib/accounting/statementPaymentMonth";
 
 export const dynamic = "force-dynamic";
 
@@ -250,62 +255,6 @@ export default async function AccountingMonthPage({
       dueDate: getDueDate(year, month),
     },
     include: {
-      documents: {
-        orderBy: [{ documentDate: "desc" }, { createdAt: "desc" }],
-        include: {
-          supplier: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-          booking: {
-            select: {
-              id: true,
-              bookingReference: true,
-              groupName: true,
-            },
-          },
-          tour: {
-            select: {
-              id: true,
-              title: true,
-            },
-          },
-          bankAccount: {
-            select: {
-              id: true,
-              name: true,
-              currency: true,
-            },
-          },
-          uploadedBy: {
-            select: {
-              id: true,
-              fullName: true,
-              email: true,
-            },
-          },
-          bankTransaction: {
-            select: {
-              id: true,
-              reconciliationId: true,
-              statementLine: {
-                select: {
-                  id: true,
-                  matchStatus: true,
-                },
-              },
-              reconciliation: {
-                select: {
-                  id: true,
-                  status: true,
-                },
-              },
-            },
-          },
-        },
-      },
       bankStatements: {
         where: {
           currency: "EUR",
@@ -364,6 +313,68 @@ export default async function AccountingMonthPage({
     },
   });
 
+  const [monthDocuments, pendingPurchaseDocuments, pendingBankExpenses] = await Promise.all([
+    db.financeDocument.findMany({
+      where: accountingMonthDocumentFilter(year, month),
+      orderBy: [{ documentDate: "desc" }, { createdAt: "desc" }],
+      include: {
+        supplier: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        booking: {
+          select: {
+            id: true,
+            bookingReference: true,
+            groupName: true,
+          },
+        },
+        tour: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+        bankAccount: {
+          select: {
+            id: true,
+            name: true,
+            currency: true,
+          },
+        },
+        uploadedBy: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+          },
+        },
+        bankTransaction: {
+          select: {
+            id: true,
+            reconciliationId: true,
+            statementLine: {
+              select: {
+                id: true,
+                matchStatus: true,
+              },
+            },
+            reconciliation: {
+              select: {
+                id: true,
+                status: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    db.financeDocument.count({ where: purchaseDocumentsAwaitingStatement(year, month) }),
+    db.expense.count({ where: paidExpensesAwaitingStatement(year, month) }),
+  ]);
+
   const isClosed = period.status === AccountingPeriodStatus.CLOSED;
 
   const postedCashTransactions = period.cashTransactions.filter(
@@ -375,7 +386,7 @@ export default async function AccountingMonthPage({
   for (const definition of categoryDefinitions) {
     categoryCounts.set(
       definition.category,
-      period.documents.filter(
+      monthDocuments.filter(
         (document) => document.accountingCategory === definition.category,
       ).length,
     );
@@ -395,17 +406,17 @@ export default async function AccountingMonthPage({
     cashDocumentCount + postedCashTransactions.length,
   );
 
-  const totalDocuments = period.documents.length + period.bankStatements.length;
+  const totalDocuments = monthDocuments.length + period.bankStatements.length;
 
   const populatedCategories = categoryDefinitions.filter(
     (definition) => (categoryCounts.get(definition.category) ?? 0) > 0,
   ).length;
 
   const filteredDocuments = selectedCategory
-    ? period.documents.filter(
+    ? monthDocuments.filter(
         (document) => document.accountingCategory === selectedCategory,
       )
-    : period.documents;
+    : monthDocuments;
 
   const showBankStatements =
     !selectedCategory || selectedCategory === AccountingCategory.BANK_STATEMENTS;
@@ -446,7 +457,7 @@ export default async function AccountingMonthPage({
     part2DocumentCount,
     ready: monthlyReady,
     issueCount: readinessIssueCount,
-  } = accountingPeriodReadiness(period.documents, period.bankStatements.length, postedCashTransactions.length);
+  } = accountingPeriodReadiness(monthDocuments, period.bankStatements.length, postedCashTransactions.length);
   const hasUncategorizedDocuments = uncategorizedCount > 0;
   const hasPart1Package = part1DocumentCount > 0;
 
@@ -454,7 +465,7 @@ export default async function AccountingMonthPage({
     period.status === AccountingPeriodStatus.SUBMITTED ||
     period.status === AccountingPeriodStatus.CLOSED;
 
-  const bankRelevantDocuments = period.documents.filter(
+  const bankRelevantDocuments = monthDocuments.filter(
     (document) => Boolean(document.bankTransactionId),
   );
 
@@ -681,7 +692,7 @@ export default async function AccountingMonthPage({
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
           <div>
             <div className="flex items-center gap-3">
-              <div
+      <div
                 className={`flex h-11 w-11 items-center justify-center rounded-xl ${
                   monthlyReady
                     ? "bg-emerald-100 text-emerald-700"
@@ -811,6 +822,20 @@ export default async function AccountingMonthPage({
           during the accounting period.
         </div>
       </section>
+
+      {(pendingPurchaseDocuments > 0 || pendingBankExpenses > 0) && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+          <h2 className="font-semibold">Purchases awaiting a statement match</h2>
+          <p className="mt-2">
+            {pendingPurchaseDocuments} purchase document(s) filed to this month and {pendingBankExpenses} recorded bank expense(s)
+            await a match. Match the posted payments to their statement lines to include them in the payment month’s report.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-4 font-semibold underline">
+            <Link href={bankReconciliationHref}>Bank Reconciliation</Link>
+            <Link href="/admin/finance/documents">Finance Documents</Link>
+          </div>
+        </section>
+      )}
 
       <section className={`rounded-2xl border p-5 shadow-sm ${
         reconciliationNeedsReview === 0
@@ -1232,7 +1257,7 @@ export default async function AccountingMonthPage({
 
                         <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
                           <span>
-                            Date: {formatDate(document.documentDate ?? document.createdAt)}
+                            Document date: {formatDate(document.documentDate)}
                           </span>
                           <span>Size: {formatFileSize(document.fileSize)}</span>
                           {document.referenceNumber ? (

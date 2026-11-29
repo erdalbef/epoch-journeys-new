@@ -1472,7 +1472,7 @@ export default function SupplierPayableForm({
                         ? `Suggested workflow: Additional Expenses · ${invoiceDraft.draft.purpose === "OFFICE_SOFTWARE" ? "Software / " : ""}Overhead`
                         : "Review this overhead document’s currency and document type before recording it"}
                     </p>
-                    <p>Check for an existing expense or payable. Verify that the supporting invoice is filed in the appropriate Accounting month.</p>
+                    <p>Check for an existing expense or payable. Keep the invoice date and use the matched statement payment date for the Accounting report.</p>
                     <a className="font-semibold text-[#001F3F] underline" href="/admin/finance/expenses" target="_blank" rel="noreferrer">
                       Open Additional Expenses
                     </a>

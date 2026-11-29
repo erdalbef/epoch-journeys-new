@@ -25,6 +25,7 @@ RULES:
 - Convert a clearly printed currency symbol to its ISO currency code
   only when its meaning is unambiguous.
 - Use YYYY-MM-DD for invoice and due dates when the full dates are unambiguous.
+- Use the printed invoice issue date. Keep it separate from the service period, due date and payment date.
 - Classify the document type from the file as proforma, deposit invoice, final invoice or credit note. Use null if unclear.
 - Report a purpose only when the invoiced service makes it clear. Use OFFICE_SOFTWARE for office software licenses or subscriptions such as Adobe Acrobat. Use OTHER_OVERHEAD for clearly administrative costs such as bank fees, office rent or administrative services. Use TOUR_SUPPLIER_SERVICE for a clearly identified group tour service, such as group hotel accommodation, contracted coach or local guides. Use null if the purpose is uncertain or mixed. Do not infer purpose from the supplier's name, currency, or presence in a CRM.
 - For a credit note report the positive value of the credit.

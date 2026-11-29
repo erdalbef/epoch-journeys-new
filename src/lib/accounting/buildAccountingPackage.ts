@@ -9,7 +9,13 @@ import { existsSync } from "fs";
 import path from "path";
 import { PassThrough } from "stream";
 
-import { monthlyAdditionalExpenseFilter, PART_1_CATEGORIES, PART_2_CATEGORIES } from "./periodReadiness";
+import { PART_1_CATEGORIES, PART_2_CATEGORIES } from "./periodReadiness";
+import {
+  accountingMonthDates,
+  accountingMonthDocumentFilter,
+  matchedOutgoingStatementPayment,
+  monthlyAdditionalExpenseFilter,
+} from "./statementPaymentMonth";
 import { db } from "@/lib/db";
 import { readFinanceFile } from "@/lib/storage/finansFileStorage";
 
@@ -578,258 +584,92 @@ export async function buildAccountingPackage({
     );
   }
 
-  const periodStart = new Date(Date.UTC(year, month - 1, 1));
-  const periodEnd = new Date(Date.UTC(year, month, 1));
+  const dates = accountingMonthDates(year, month);
+  const matchedPayment = matchedOutgoingStatementPayment(dates);
 
   // ========================================================
   // ACCOUNTING PERIOD
   // ========================================================
 
-  const [period, monthlyCustomerPayments, monthlyAdditionalExpenses] =
+  const [period, monthDocuments, monthlyCustomerPayments, monthlyAdditionalExpenses, supplierPayments] =
     await Promise.all([
-    db.accountingPeriod.findUnique({
-      where: {
-        year_month: {
-          year,
-          month,
+      db.accountingPeriod.findUnique({
+        where: {
+          year_month: {
+            year,
+            month,
+          },
         },
-      },
 
-      include: {
-        documents: {
-          include: {
-            payment: {
-              select: {
-                amount: true,
-                currency: true,
-              },
+        include: {
+          bankStatements: {
+            where: {
+              currency:
+                "EUR",
             },
 
-            supplierPayablePayment: {
-              select: {
-                amount: true,
-                currency: true,
+            include: {
+              bankAccount: {
+                select: {
+                  name:
+                    true,
+                },
               },
-            },
 
-            supplierPayable: {
-              select: {
-                id: true,
-
-                supplierNameSnapshot:
-                  true,
-
-                approvedAmount:
-                  true,
-
-                amountPaid:
-                  true,
-
-                balance:
-                  true,
-
-                currency:
-                  true,
-              },
-            },
-
-            salesDocument: {
-              select: {
-                id: true,
-
-                bookingId:
-                  true,
-
-                totalAmount:
-                  true,
-
-                amountPaid:
-                  true,
-
-                balance:
-                  true,
-
-                currency:
-                  true,
-
-                recipientName:
-                  true,
-
-                recipientCompany:
-                  true,
-              },
-            },
-
-            expense: {
-              select: {
-                id: true,
-
-                vendorName:
-                  true,
-
-                category:
-                  true,
-
-                amount:
-                  true,
-
-                currency:
-                  true,
-
-                paymentStatus:
-                  true,
-
-                approvalStatus:
-                  true,
-
-                taxAmount:
-                  true,
-              },
-            },
-
-            booking: {
-              select: {
-                id: true,
-
-                status: true,
-
-                currency:
-                  true,
-
-                totalPrice:
-                  true,
-
-                amountPaid:
-                  true,
-
-                agencyNameSnapshot:
-                  true,
-
-                agentNameSnapshot:
-                  true,
-
-                customerName:
-                  true,
-
-                groupName:
-                  true,
-
-                partnerCompany: {
-                  select: {
-                    name: true,
-                  },
+              lines: {
+                orderBy: {
+                  transactionDate:
+                    "asc",
                 },
 
-                user: {
-                  select: {
-                    fullName:
-                      true,
+                select: {
+                  transactionDate:
+                    true,
 
-                    email:
-                      true,
+                  valueDate:
+                    true,
 
-                    travelAgency:
-                      true,
-                  },
-                },
+                  description:
+                    true,
 
-                payments: {
-                  where: {
-                    status:
-                      PaymentRecordStatus.RECEIVED,
-                  },
+                  reference:
+                    true,
 
-                  select: {
-                    amount:
-                      true,
+                  amount:
+                    true,
 
-                    currency:
-                      true,
-                  },
+                  direction:
+                    true,
+
+                  balance:
+                    true,
                 },
               },
             },
-          },
 
-          orderBy: [
-            {
-              accountingCategory:
+            orderBy: {
+              statementDate:
                 "asc",
             },
-
-            {
-              documentDate:
-                "asc",
-            },
-
-            {
-              createdAt:
-                "asc",
-            },
-          ],
-        },
-
-        bankStatements: {
-          where: {
-            currency:
-              "EUR",
-          },
-
-          include: {
-            bankAccount: {
-              select: {
-                name:
-                  true,
-              },
-            },
-
-            lines: {
-              orderBy: {
-                transactionDate:
-                  "asc",
-              },
-
-              select: {
-                transactionDate:
-                  true,
-
-                valueDate:
-                  true,
-
-                description:
-                  true,
-
-                reference:
-                  true,
-
-                amount:
-                  true,
-
-                direction:
-                  true,
-
-                balance:
-                  true,
-              },
-            },
-          },
-
-          orderBy: {
-            statementDate:
-              "asc",
           },
         },
-      },
-    }),
+      }),
 
+      db.financeDocument.findMany({
+        where: accountingMonthDocumentFilter(year, month),
+        include: {
+          payment: { select: { amount: true, currency: true } },
+          supplierPayablePayment: { select: { amount: true, currency: true } },
+          supplierPayable: { select: { id: true, approvedAmount: true, currency: true } },
+          salesDocument: { select: { totalAmount: true, currency: true } },
+        },
+        orderBy: [{ accountingCategory: "asc" }, { documentDate: "asc" }, { createdAt: "asc" }],
+      }),
       db.payment.findMany({
         where: {
           currency: "EUR",
           status: PaymentRecordStatus.RECEIVED,
-          paidAt: {
-            gte: periodStart,
-            lt: periodEnd,
-          },
+          paidAt: dates,
         },
         select: {
           id: true,
@@ -860,10 +700,16 @@ export async function buildAccountingPackage({
       }),
 
       db.expense.findMany({
-        where: monthlyAdditionalExpenseFilter(periodStart, periodEnd),
+        where: monthlyAdditionalExpenseFilter(year, month),
         select: {
           id: true,
           expenseDate: true,
+          paidAt: true,
+          paymentSource: true,
+          bankTransactions: {
+            where: matchedPayment,
+            select: { statementLine: { select: { transactionDate: true, amount: true } } },
+          },
           vendorName: true,
           category: true,
           amount: true,
@@ -875,6 +721,42 @@ export async function buildAccountingPackage({
         },
         orderBy: [{ expenseDate: "asc" }, { createdAt: "asc" }],
       }),
+      part === 1 ? db.bankStatementLine.findMany({
+        where: {
+          transactionDate: dates,
+          matchStatus: "MATCHED",
+          direction: "OUT",
+          matchedBankTransaction: {
+            is: { status: "POSTED", direction: "OUT", supplierPayablePaymentId: { not: null } },
+          },
+        },
+        select: {
+          transactionDate: true,
+          amount: true,
+          currency: true,
+          reference: true,
+          matchedBankTransaction: {
+            select: {
+              supplierPayablePayment: {
+                select: {
+                  payable: {
+                    select: {
+                      id: true,
+                      supplierNameSnapshot: true,
+                      supplierInvoiceNumber: true,
+                      invoiceDate: true,
+                      approvedAmount: true,
+                      balance: true,
+                      internalReference: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: [{ transactionDate: "asc" }, { id: "asc" }],
+      }) : [],
     ]);
 
   if (!period) {
@@ -912,7 +794,7 @@ export async function buildAccountingPackage({
     );
 
   const selectedDocuments =
-    period.documents.filter(
+    monthDocuments.filter(
       (document) => {
         if (
           document.accountingCategory ===
@@ -952,10 +834,10 @@ export async function buildAccountingPackage({
     selectedDocuments.length +
     statementCount;
 
-  if (
-    documentCount ===
-    0
-  ) {
+  const hasMonthlyActivity = part === 1 &&
+    (supplierPayments.length > 0 || monthlyAdditionalExpenses.length > 0 || monthlyCustomerPayments.length > 0);
+
+  if (documentCount === 0 && !hasMonthlyActivity) {
     throw new Error(
       `Accounting ZIP Part ${part} has no documents.`,
     );
@@ -1404,186 +1286,80 @@ export async function buildAccountingPackage({
     part === 1
   ) {
     // ======================================================
-    // 1. SUPPLIER SUMMARY
-    //
-    // Dedupe by SupplierPayable ID.
-    //
-    // This prevents:
-    // Invoice EUR 100
-    // Payment proof EUR 40
-    //
-    // from appearing as two liabilities.
-    //
-    // Instead:
-    // Approved 100 / Paid 40 / Balance 60
-    // ======================================================
-
+    // 1. SUPPLIER STATEMENT PAYMENTS
+    // Amounts in the Paid column come only from this month's statement lines.
     type SupplierSummary = {
       supplierName: string;
       currency: string;
-      payableCount: number;
+      payableIds: Set<string>;
       approved: number;
       paid: number;
       balance: number;
     };
 
-    const uniquePayables =
-      new Map<
-        string,
-        NonNullable<
-          (typeof selectedDocuments)[number]["supplierPayable"]
-        >
-      >();
+    const supplierSummaryMap = new Map<string, SupplierSummary>();
+    const supplierPaymentRows = [];
 
-    for (
-      const document of
-      selectedDocuments
-    ) {
-      if (
-        document.supplierPayable
-      ) {
-        uniquePayables.set(
-          document
-            .supplierPayable
-            .id,
+    for (const line of supplierPayments) {
+      const payable = line.matchedBankTransaction?.supplierPayablePayment?.payable;
+      if (!payable) continue;
 
-          document.supplierPayable,
-        );
+      const supplierName = payable.supplierNameSnapshot || "Unspecified Supplier";
+      const summaryKey = JSON.stringify([supplierName, line.currency]);
+      const summary = supplierSummaryMap.get(summaryKey) ?? {
+        supplierName,
+        currency: line.currency,
+        payableIds: new Set<string>(),
+        approved: 0,
+        paid: 0,
+        balance: 0,
+      };
+
+      if (!summary.payableIds.has(payable.id)) {
+        summary.payableIds.add(payable.id);
+        summary.approved += Number(payable.approvedAmount);
+        summary.balance += Number(payable.balance);
       }
+      summary.paid += Number(line.amount);
+      supplierSummaryMap.set(summaryKey, summary);
+
+      supplierPaymentRows.push([
+        line.transactionDate.toISOString().slice(0, 10),
+        supplierName,
+        payable.internalReference ?? "",
+        payable.supplierInvoiceNumber ?? "",
+        payable.invoiceDate?.toISOString().slice(0, 10) ?? "",
+        line.reference ?? "",
+        Number(line.amount).toFixed(2),
+        line.currency,
+      ]);
     }
 
-    const supplierSummaryMap =
-      new Map<
-        string,
-        SupplierSummary
-      >();
-
-    for (
-      const payable of
-      uniquePayables.values()
-    ) {
-      const supplierName =
-        payable.supplierNameSnapshot ||
-        "Unspecified Supplier";
-
-      const currency =
-        payable.currency ||
-        "EUR";
-
-      const key =
-        `${supplierName}::${currency}`;
-
-      const existing =
-        supplierSummaryMap.get(
-          key,
-        ) ?? {
-          supplierName,
-          currency,
-          payableCount: 0,
-          approved: 0,
-          paid: 0,
-          balance: 0,
-        };
-
-      existing.payableCount +=
-        1;
-
-      existing.approved +=
-        Number(
-          payable.approvedAmount ??
-            0,
-        );
-
-      existing.paid +=
-        Number(
-          payable.amountPaid ??
-            0,
-        );
-
-      existing.balance +=
-        Number(
-          payable.balance ??
-            0,
-        );
-
-      supplierSummaryMap.set(
-        key,
-        existing,
-      );
-    }
-
-    const supplierRows =
-      Array.from(
-        supplierSummaryMap.values(),
-      )
-        .sort(
-          (
-            a,
-            b,
-          ) => {
-            if (
-              a.currency !==
-              b.currency
-            ) {
-              return a.currency.localeCompare(
-                b.currency,
-              );
-            }
-
-            return a.supplierName.localeCompare(
-              b.supplierName,
-            );
-          },
-        )
-        .map(
-          (
-            summary,
-          ) => [
-            summary.supplierName,
-
-            summary.currency,
-
-            summary.payableCount,
-
-            summary.approved.toFixed(
-              2,
-            ),
-
-            summary.paid.toFixed(
-              2,
-            ),
-
-            summary.balance.toFixed(
-              2,
-            ),
-
-            summary.balance <=
-            0.005
-              ? "SETTLED"
-              : "OUTSTANDING",
-          ],
-        );
-
-    const supplierSummaryCsv =
-      buildCsv(
-        [
-          "Supplier",
-          "Currency",
-          "Payables",
-          "Approved / Invoice Total",
-          "Paid",
-          "Balance",
-          "Position",
-        ],
-        supplierRows,
-      );
+    const supplierSummaryRows = Array.from(supplierSummaryMap.values())
+      .sort((a, b) => a.currency.localeCompare(b.currency) || a.supplierName.localeCompare(b.supplierName))
+      .map((summary) => [
+        summary.supplierName,
+        summary.currency,
+        summary.payableIds.size,
+        summary.approved.toFixed(2),
+        summary.paid.toFixed(2),
+        summary.balance.toFixed(2),
+        summary.balance <= 0.005 ? "SETTLED" : "OUTSTANDING",
+      ]);
 
     archive.append(
-      `\uFEFF${supplierSummaryCsv}`,
-      {
-        name:
-          "SUMMARY/Supplier-Summary.csv",
-      },
+      `\uFEFF${buildCsv([
+        "Supplier", "Currency", "Payables", "Approved / Invoice Total",
+        "Paid in Statement Month", "Current Payable Balance", "Current Position",
+      ], supplierSummaryRows)}`,
+      { name: "SUMMARY/Supplier-Summary.csv" },
+    );
+    archive.append(
+      `\uFEFF${buildCsv([
+        "Statement Payment Date", "Supplier", "Payable Reference", "Supplier Invoice Number",
+        "Invoice Date", "Statement Reference", "Amount Paid", "Currency",
+      ], supplierPaymentRows)}`,
+      { name: "SUMMARY/Supplier-Statement-Payments.csv" },
     );
 
     // ======================================================
@@ -1643,87 +1419,45 @@ export async function buildAccountingPackage({
 
     // ======================================================
     // 3. ADDITIONAL EXPENSE SUMMARY
-    //
-    // Source of truth: Expense records for this accounting
-    // month. Supporting FinanceDocuments remain in the ZIP,
-    // but they are not required for an Expense to appear here.
-    // ======================================================
-
-    const additionalExpenseRows =
-      monthlyAdditionalExpenses.map(
-        (expense) => {
-          const category =
-            String(expense.category)
-              .replaceAll("_", " ")
-              .toLowerCase()
-              .replace(
-                /\b\w/g,
-                (letter) =>
-                  letter.toUpperCase(),
-              );
-
-          const amount =
-            Number(expense.amount ?? 0);
-
-          const paid =
-            expense.paymentStatus ===
-            ExpensePaymentStatus.PAID
-              ? amount
-              : 0;
-
-          const pending =
-            expense.paymentStatus ===
-            ExpensePaymentStatus.PENDING
-              ? amount
-              : 0;
-
-          return [
-            expense.expenseDate
-              .toISOString()
-              .slice(0, 10),
-            expense.vendorName ||
-              "Unspecified Payee",
-            category,
-            expense.paymentReference ?? "",
-            expense.description ?? "",
-            amount.toFixed(2),
-            paid.toFixed(2),
-            pending.toFixed(2),
-            Number(
-              expense.taxAmount ?? 0,
-            ).toFixed(2),
-            expense.currency,
-            String(
-              expense.paymentStatus,
-            ).replaceAll("_", " "),
-          ];
-        },
+    // Company-bank costs use matched statement payments. Personal costs are shown separately by expense date.
+    const additionalExpenseRows = monthlyAdditionalExpenses.map((expense) => {
+      const category = expense.category.replaceAll("_", " ").toLowerCase()
+        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+      const amount = Number(expense.amount ?? 0);
+      const statementLines = expense.bankTransactions.flatMap((transaction) =>
+        transaction.statementLine ? [transaction.statementLine] : [],
       );
+      const companyBank = expense.paymentSource === "COMPANY_BANK";
+      const paid = companyBank
+        ? statementLines.reduce((total, line) => total + Number(line.amount), 0)
+        : expense.paymentStatus === ExpensePaymentStatus.PAID ? amount : 0;
+      const paymentDates = companyBank
+        ? [...new Set(statementLines.map((line) => line.transactionDate.toISOString().slice(0, 10)))].sort().join("; ")
+        : expense.paidAt?.toISOString().slice(0, 10) ?? "";
 
-    const additionalExpenseSummaryCsv =
-      buildCsv(
-        [
-          "Date",
-          "Vendor / Payee",
-          "Category",
-          "Reference",
-          "Description",
-          "Total",
-          "Paid",
-          "Pending",
-          "VAT / Tax",
-          "Currency",
-          "Payment Status",
-        ],
-        additionalExpenseRows,
-      );
+      return [
+        expense.expenseDate.toISOString().slice(0, 10),
+        paymentDates,
+        companyBank ? "Matched statement" : "Personal expense record",
+        expense.vendorName || "Unspecified Payee",
+        category,
+        expense.paymentReference ?? "",
+        expense.description ?? "",
+        amount.toFixed(2),
+        paid.toFixed(2),
+        (expense.paymentStatus === ExpensePaymentStatus.PENDING ? amount : 0).toFixed(2),
+        Number(expense.taxAmount ?? 0).toFixed(2),
+        expense.currency,
+        expense.paymentStatus.replaceAll("_", " "),
+      ];
+    });
 
     archive.append(
-      `\uFEFF${additionalExpenseSummaryCsv}`,
-      {
-        name:
-          "SUMMARY/Additional-Expenses-Summary.csv",
-      },
+      `\uFEFF${buildCsv([
+        "Expense Date", "Payment Date(s)", "Payment Evidence", "Vendor / Payee", "Category",
+        "Reference", "Description", "Total", "Paid", "Pending", "VAT / Tax", "Currency", "Payment Status",
+      ], additionalExpenseRows)}`,
+      { name: "SUMMARY/Additional-Expenses-Summary.csv" },
     );
   }
 
