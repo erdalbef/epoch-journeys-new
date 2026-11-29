@@ -1,3 +1,5 @@
+import { bankStatementFileName } from "./bankStatementFileName";
+import { readBankStatementOriginal } from "./readBankStatementOriginal";
 import {
   AccountingCategory,
   BankTransactionDirection,
@@ -137,20 +139,6 @@ function safeArchiveFileName(
     .trim();
 }
 
-function safeStoredFileName(
-  fileName: string,
-) {
-  return fileName
-    .replace(
-      /\s+/g,
-      "-",
-    )
-    .replace(
-      /[^a-zA-Z0-9._-]/g,
-      "",
-    );
-}
-
 function resolvePublicFile(
   storagePath: string,
 ) {
@@ -190,101 +178,6 @@ function resolvePublicFile(
   }
 
   return absolutePath;
-}
-
-function getBankStatementPath(
-  year: number,
-  month: number,
-  statementId: string,
-  fileName: string,
-) {
-  const monthFolder =
-    String(month).padStart(
-      2,
-      "0",
-    );
-
-  const storedFileName =
-    safeStoredFileName(
-      fileName,
-    ) ||
-    "bank-statement.csv";
-
-  const financeIdPath =
-    path.resolve(
-      process.cwd(),
-      "public",
-      "uploads",
-      "bank-statements",
-      statementId,
-      storedFileName,
-    );
-
-  if (
-    existsSync(
-      financeIdPath,
-    )
-  ) {
-    return financeIdPath;
-  }
-
-  const financeFlatPath =
-    path.resolve(
-      process.cwd(),
-      "public",
-      "uploads",
-      "bank-statements",
-      storedFileName,
-    );
-
-  if (
-    existsSync(
-      financeFlatPath,
-    )
-  ) {
-    return financeFlatPath;
-  }
-
-  const directAccountingPath =
-    path.resolve(
-      process.cwd(),
-      "public",
-      "uploads",
-      "accounting",
-      String(year),
-      monthFolder,
-      fileName,
-    );
-
-  if (
-    existsSync(
-      directAccountingPath,
-    )
-  ) {
-    return directAccountingPath;
-  }
-
-  const legacyAccountingBankStatementPath =
-    path.resolve(
-      process.cwd(),
-      "public",
-      "uploads",
-      "accounting",
-      String(year),
-      monthFolder,
-      "bank-statements",
-      fileName,
-    );
-
-  if (
-    existsSync(
-      legacyAccountingBankStatementPath,
-    )
-  ) {
-    return legacyAccountingBankStatementPath;
-  }
-
-  return null;
 }
 
 function buildReconstructedStatementCsv(
@@ -779,16 +672,15 @@ export async function buildAccountingPackage({
    * statement. When the filenames match, exclude that FinanceDocument
    * from the ZIP so the accountant receives the statement only once.
    */
-  const dedicatedBankStatementFileNames =
+  const dedicatedBankStatementPaths = new Set(period.bankStatements.map((statement) => statement.fileName).filter(Boolean));
+  const legacyBankStatementFiles =
     new Set(
       part === 1
         ? period.bankStatements
+            .filter((statement) => statement.fileName && !/[\/\\]/.test(statement.fileName))
             .map(
               (statement) =>
-                statement.fileName
-                  ?.trim()
-                  .toLowerCase() ??
-                "",
+                `${statement.bankAccountId}:${bankStatementFileName(statement.fileName).trim().toLowerCase()}`,
             )
             .filter(Boolean)
         : [],
@@ -811,11 +703,8 @@ export async function buildAccountingPackage({
           part === 1 &&
           document.accountingCategory ===
             AccountingCategory.BANK_STATEMENTS &&
-          dedicatedBankStatementFileNames.has(
-            document.originalFileName
-              .trim()
-              .toLowerCase(),
-          )
+          (dedicatedBankStatementPaths.has(document.storagePath) ||
+            legacyBankStatementFiles.has(`${document.bankAccountId}:${document.originalFileName.trim().toLowerCase()}`))
         ) {
           return false;
         }
@@ -1155,81 +1044,33 @@ export async function buildAccountingPackage({
           `${statement.bankAccount.name}-${statement.currency}`,
         );
 
-      const absolutePath =
-        statement.fileName
-          ? getBankStatementPath(
-              year,
-              month,
-              statement.id,
-              statement.fileName,
-            )
-          : null;
-
-      if (
-        absolutePath
-      ) {
-        const archiveFileName =
-          safeArchiveFileName(
-            statement.fileName ||
-              `bank-statement-${statement.id}.csv`,
-          );
-
-        archive.file(
-          absolutePath,
-          {
-            name:
-              `${folderName}/${accountFolder}/${archiveFileName}`,
-          },
-        );
-
-        includedFileCount +=
-          1;
-
-        indexRows.push(
-          [
-            folderName,
-
-            statement.bankAccount
-              .name,
-
-            "Bank Statement",
-
-            statement.fileName ??
-              "",
-
-            statement.statementDate
-              .toISOString()
-              .slice(
-                0,
-                10,
-              ),
-
-            "",
-
-            "",
-
-            "",
-          ]
-            .map(csvEscape)
-            .join(","),
-        );
-
+      const originalName = bankStatementFileName(statement.fileName);
+      const original = await readBankStatementOriginal(statement.fileName, statement.id, year, month)
+        .catch(() => null);
+      if (original) {
+        const archiveName = safeArchiveFileName(originalName || `bank-statement-${statement.id}`);
+        archive.append(original, { name: `${folderName}/${accountFolder}/${archiveName}` });
+        includedFileCount++;
+        indexRows.push([
+          folderName,
+          statement.bankAccount.name,
+          statement.lines.length ? "Bank Movements (Original)" : "Bank Statement (Original)",
+          originalName,
+          statement.statementDate.toISOString().slice(0, 10),
+          "", "", "",
+        ].map(csvEscape).join(","));
         continue;
       }
 
-      const reconstructedCsv =
-        buildReconstructedStatementCsv(
-          statement.lines,
-        );
-      reconstructedStatements.push(statement.fileName || statement.bankAccount.name);
+      if (!statement.lines.length) {
+        missingFiles.push(originalName || `Bank statement for ${statement.bankAccount.name}`);
+        continue;
+      }
 
-      const baseName =
-        statement.fileName
-          ? path.parse(
-              statement.fileName,
-            ).name
-          : `bank-statement-${statement.id}`;
+      const reconstructedCsv = buildReconstructedStatementCsv(statement.lines);
+      reconstructedStatements.push(originalName || statement.bankAccount.name);
 
+      const baseName = originalName ? path.parse(originalName).name : `bank-statement-${statement.id}`;
       const reconstructedFileName =
         safeArchiveFileName(
           `${baseName}-reconstructed.csv`,

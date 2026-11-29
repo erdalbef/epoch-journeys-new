@@ -47,6 +47,29 @@ beforeEach(() => {
 });
 
 describe("monthly purchase reporting", () => {
+  it("includes both private originals in the ZIP without reconstructing the source files", async () => {
+    const prefix = "https://fixture.private.blob.vercel-storage.com/accounting/2026/11/1234567890000-abcdeabc-1234-1234-1234-123456789abc-";
+    const statement = {
+      bankAccountId: "bank-1", bankAccount: { name: "Bank" }, currency: "EUR",
+      statementDate: new Date("2026-11-30"),
+    };
+    accountingPeriod.findUnique.mockResolvedValue({
+      bankStatements: [
+        { ...statement, id: "pdf", fileName: prefix + "statement.pdf", lines: [] },
+        { ...statement, id: "movements", fileName: prefix + "movements.xlsx", lines: [{}] },
+      ],
+    });
+    readFinanceFile.mockResolvedValueOnce(Buffer.from("original pdf"))
+      .mockResolvedValueOnce(Buffer.from("original workbook"));
+
+    const result = await buildAccountingPackage({ year: 2026, month: 11, part: 1, strict: true });
+    const zip = await JSZip.loadAsync(result.buffer);
+
+    expect(await zip.file("01-Bank-Statements/Bank-EUR/statement.pdf")?.async("string")).toBe("original pdf");
+    expect(await zip.file("01-Bank-Statements/Bank-EUR/movements.xlsx")?.async("string")).toBe("original workbook");
+    expect(result.reconstructedStatements).toEqual([]);
+  });
+
   it("selects purchases by a matched outgoing statement date while preserving the manual filing basis", () => {
     expect(matchedOutgoingStatementPayment(november)).toEqual(novemberStatement);
     const where = accountingMonthDocumentFilter(2026, 11);

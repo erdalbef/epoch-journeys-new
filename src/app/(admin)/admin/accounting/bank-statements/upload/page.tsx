@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Landmark, ArrowLeft, Upload } from "lucide-react";
 
 import { db } from "@/lib/db";
+import BankStatementImportForm from "@/app/(admin)/admin/finance/bank-statements/BankStatementImportForm";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,7 @@ type PageProps = {
   searchParams: Promise<{
     year?: string;
     month?: string;
+    mode?: string;
   }>;
 };
 
@@ -16,14 +18,17 @@ export default async function BankStatementUploadPage({
   searchParams,
 }: PageProps) {
   const query = await searchParams;
+  const movementsMode = query.mode === "movements";
 
   const now = new Date();
 
   const defaultYear =
-    Number(query.year) || now.getFullYear();
+    Number.isInteger(Number(query.year)) && Number(query.year) >= 2000 && Number(query.year) <= 2100
+      ? Number(query.year) : now.getFullYear();
 
   const defaultMonth =
-    Number(query.month) || now.getMonth() + 1;
+    Number.isInteger(Number(query.month)) && Number(query.month) >= 1 && Number(query.month) <= 12
+      ? Number(query.month) : now.getMonth() + 1;
 
   const bankAccounts =
     await db.bankAccount.findMany({
@@ -43,6 +48,18 @@ export default async function BankStatementUploadPage({
       },
     });
 
+  if (movementsMode) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Link href={`/admin/accounting/${defaultYear}/${defaultMonth}?category=BANK_STATEMENTS`}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#8B0000]">
+          <ArrowLeft className="h-4 w-4" /> Back to Bank Statements
+        </Link>
+        <BankStatementImportForm accounts={bankAccounts} period={{ year: defaultYear, month: defaultMonth }} />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
@@ -60,7 +77,7 @@ export default async function BankStatementUploadPage({
         </div>
 
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[#0B1F3A]">
-          Upload EUR Bank Statement
+          Upload EUR Bank Statement (PDF)
         </h1>
 
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
@@ -71,13 +88,12 @@ export default async function BankStatementUploadPage({
       </div>
 
       <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-        Your accountant requested complete
-        monthly statements in PDF and Excel
-        format where available. For now, this
-        upload records one statement file at a
-        time. You may upload both the PDF and
-        Excel versions as separate statement
-        records if required.
+        File the official PDF for the accountant. Use{" "}
+        <Link className="font-semibold underline"
+          href={`/admin/accounting/bank-statements/upload?year=${defaultYear}&month=${defaultMonth}&mode=movements`}>
+          Import Bank Movements (Excel)
+        </Link>{" "}
+        to load the transactions for reconciliation.
       </div>
 
       <form
@@ -234,7 +250,7 @@ export default async function BankStatementUploadPage({
                 htmlFor="file"
                 className="text-sm font-semibold text-slate-800"
               >
-                Statement File *
+                Bank Statement PDF *
               </label>
 
               <input
@@ -242,12 +258,12 @@ export default async function BankStatementUploadPage({
                 name="file"
                 type="file"
                 required
-                accept=".pdf,.csv,.xls,.xlsx"
+                accept=".pdf,application/pdf"
                 className="mt-2 block w-full rounded-lg border px-3 py-2 text-sm"
               />
 
               <p className="mt-1 text-xs text-slate-500">
-                PDF, Excel or CSV. Maximum 20 MB.
+                Select the original PDF statement.
               </p>
             </div>
 

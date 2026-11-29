@@ -12,17 +12,24 @@ type Account = {
 
 type Props = {
   accounts: Account[];
+  period?: { year: number; month: number };
 };
 
-export default function BankStatementImportForm({ accounts }: Props) {
+export default function BankStatementImportForm({ accounts, period }: Props) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const firstDate = period && new Date(Date.UTC(period.year, period.month - 1, 1)).toISOString().slice(0, 10);
+  const lastDate = period && new Date(Date.UTC(period.year, period.month, 0)).toISOString().slice(0, 10);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const form = event.currentTarget;
     const formData = new FormData(form);
+    if (period) {
+      formData.set("accountingYear", String(period.year));
+      formData.set("accountingMonth", String(period.month));
+    }
 
     setSubmitting(true);
 
@@ -43,12 +50,12 @@ export default function BankStatementImportForm({ accounts }: Props) {
 
       if (!response.ok || !data?.success || !data.statement?.id) {
         throw new Error(
-          data?.error || "Failed to import bank statement.",
+          data?.error || "Failed to import bank movements.",
         );
       }
 
       toast.success(
-        `Bank statement imported with ${data.statement.importedLines} line${
+        `Bank movements imported with ${data.statement.importedLines} line${
           data.statement.importedLines === 1 ? "" : "s"
         }.`,
       );
@@ -62,7 +69,7 @@ export default function BankStatementImportForm({ accounts }: Props) {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Failed to import bank statement.",
+          : "Failed to import bank movements.",
       );
     } finally {
       setSubmitting(false);
@@ -72,19 +79,18 @@ export default function BankStatementImportForm({ accounts }: Props) {
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8B0000]">
-          Import Statement
-        </p>
-
         <h2 className="mt-1 text-lg font-bold text-[#001F3F]">
-          Upload CSV Statement
+          Import Bank Movements (Excel)
         </h2>
+        {period && <p className="mt-1 text-sm font-medium text-slate-700">
+          {new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+            new Date(Date.UTC(period.year, period.month - 1, 1)),
+          )}
+        </p>}
 
         <p className="mt-1 text-sm leading-6 text-slate-500">
-          Supported layouts include either Amount + Direction or separate
-          Debit / Credit columns. Common Date, Value Date, Description,
-          Reference, Balance, Debit, Credit, Amount and Direction headers are
-          detected automatically.
+          Upload the bank’s original workbook. Its transactions are imported for reconciliation
+          and the original file is kept for the monthly Accounting ZIP.
         </p>
       </div>
 
@@ -129,6 +135,9 @@ export default function BankStatementImportForm({ accounts }: Props) {
               <input
                 name="statementDate"
                 type="date"
+                defaultValue={lastDate}
+                min={firstDate}
+                max={lastDate}
                 required
                 className={inputClass}
               />
@@ -180,16 +189,17 @@ export default function BankStatementImportForm({ accounts }: Props) {
           <div className="grid gap-4 lg:grid-cols-[1fr_1fr_auto]">
             <div>
               <label className={labelClass}>
-                CSV File *
+                Movements file *
               </label>
 
               <input
                 name="file"
                 type="file"
-                accept=".csv,text/csv"
+                accept=".xls,.xlsx,.csv"
                 required
                 className="block h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1 file:text-xs file:font-semibold"
               />
+              <p className="mt-1 text-xs text-slate-500">XLS, XLSX or CSV. Maximum 4 MB.</p>
             </div>
 
             <div>
@@ -210,7 +220,7 @@ export default function BankStatementImportForm({ accounts }: Props) {
                 disabled={submitting}
                 className="h-11 rounded-xl bg-[#8B0000] px-5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {submitting ? "Importing..." : "Import CSV"}
+                {submitting ? "Importing…" : "Import Movements"}
               </button>
             </div>
           </div>

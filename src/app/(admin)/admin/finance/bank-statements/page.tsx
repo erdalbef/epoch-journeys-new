@@ -12,6 +12,7 @@ import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 
 import BankStatementImportForm from "./BankStatementImportForm";
+import { bankStatementFileName } from "@/lib/accounting/bankStatementFileName";
 import DeleteBankStatementButton from "./DeleteBankStatementButton";
 
 function money(value: number | null, currency: string) {
@@ -138,7 +139,7 @@ export default async function BankStatementsPage() {
           </h1>
 
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-            Import CSV bank statements, review statement lines, and match them
+            Import Excel or CSV bank movements, review statement lines, and match them
             against posted Bank Ledger transactions before reconciliation.
           </p>
         </div>
@@ -169,7 +170,7 @@ export default async function BankStatementsPage() {
 
       <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
-          CSV Import
+          Movements Import
         </p>
 
         <p className="mt-2 font-semibold text-blue-950">
@@ -253,7 +254,7 @@ export default async function BankStatementsPage() {
 
                       <td className="max-w-[220px] px-4 py-4">
                         <p className="truncate text-slate-700">
-                          {statement.fileName || "CSV import"}
+                          {bankStatementFileName(statement.fileName) || "Bank statement"}
                         </p>
                       </td>
 
@@ -328,7 +329,7 @@ export default async function BankStatementsPage() {
                             statement.status !== BankStatementStatus.ARCHIVED && (
                               <DeleteBankStatementButton
                                 statementId={statement.id}
-                                fileName={statement.fileName || "CSV import"}
+                                fileName={bankStatementFileName(statement.fileName) || "Bank statement"}
                               />
                             )}
                         </div>

@@ -32,6 +32,7 @@ import {
 
 import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
 import { db } from "@/lib/db";
+import { bankStatementFileName } from "@/lib/accounting/bankStatementFileName";
 import {
   accountingMonthDocumentFilter,
   paidExpensesAwaitingStatement,
@@ -446,6 +447,7 @@ export default async function AccountingMonthPage({
 
   const bankStatementUploadHref =
     `/admin/accounting/bank-statements/upload?year=${year}&month=${month}`;
+  const bankMovementsImportHref = `${bankStatementUploadHref}&mode=movements`;
 
   const bankReconciliationHref =
     "/admin/finance/reconciliation";
@@ -608,7 +610,7 @@ export default async function AccountingMonthPage({
                 className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
               >
                 <FileUp className="h-4 w-4" />
-                Upload EUR Bank Statement
+                Upload Bank Statement (PDF)
               </Link>
 
               <Link
@@ -1307,8 +1309,7 @@ export default async function AccountingMonthPage({
                     EUR Bank Statements
                   </h2>
                   <p className="mt-1 text-sm text-slate-600">
-                    Separate bank statement records assigned to this accounting
-                    month.
+                    Official statements and transaction exports for this accounting month.
                   </p>
                 </div>
               </div>
@@ -1318,13 +1319,16 @@ export default async function AccountingMonthPage({
                   Closed Period
                 </span>
               ) : (
-                <Link
-                  href={bankStatementUploadHref}
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
-                >
-                  <FileUp className="h-4 w-4" />
-                  Upload EUR Bank Statement
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={bankStatementUploadHref}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] hover:bg-slate-50">
+                    <FileUp className="h-4 w-4" /> Upload Bank Statement (PDF)
+                  </Link>
+                  <Link href={bankMovementsImportHref}
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000]">
+                    <FileSpreadsheet className="h-4 w-4" /> Import Bank Movements (Excel)
+                  </Link>
+                </div>
               )}
             </div>
           </div>
@@ -1333,12 +1337,12 @@ export default async function AccountingMonthPage({
             <div className="px-6 py-12 text-center">
               <Landmark className="mx-auto h-9 w-9 text-slate-300" />
               <p className="mt-3 font-medium text-slate-700">
-                No EUR bank statements uploaded for this month.
+                No EUR bank statements or movements for this month.
               </p>
               <p className="mt-1 text-sm text-slate-500">
                 {isClosed
                   ? "This accounting period is closed and cannot accept additional bank statements."
-                  : "Complete bank statements use the dedicated Bank Statement upload flow."}
+                  : "Add the bank’s PDF and import its Excel movements for reconciliation."}
               </p>
             </div>
           ) : (
@@ -1364,12 +1368,21 @@ export default async function AccountingMonthPage({
                       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                         <span>Currency: {statement.currency}</span>
                         <span>Status: {getDocumentTypeLabel(statement.status)}</span>
-                        {statement.fileName ? <span>File: {statement.fileName}</span> : null}
+                        {statement.fileName && <span>File: {bankStatementFileName(statement.fileName)}</span>}
+                        {statement.lines.length > 0 && <span>{statement.lines.length} imported movement(s)</span>}
                         {uploadedBy ? <span>Uploaded by: {uploadedBy}</span> : null}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
+                      {statement.fileName && (
+                        <a href={`/api/admin/finance/bank-statements/${statement.id}/download`}
+                          className="text-sm font-semibold text-[#0B1F3A] underline">Download original</a>
+                      )}
+                      {statement.lines.length > 0 && (
+                        <Link href={`/admin/finance/bank-statements/${statement.id}`}
+                          className="text-sm font-semibold text-[#0B1F3A] underline">Review movements</Link>
+                      )}
                       <span className="w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
                         EUR
                       </span>

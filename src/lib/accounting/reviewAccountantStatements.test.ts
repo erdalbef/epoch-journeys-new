@@ -37,16 +37,16 @@ describe("pre-send statement review", () => {
       expense: null,
       supplierPayablePayment: { payable: { documents: [{ id: "supplier-invoice" }] } },
     };
-    statements.mockResolvedValue([{ lines: [
+    statements.mockResolvedValue([{ bankAccountId: "bank-1", fileName: "movements.xlsx", lines: [
       { ...line, matchedBankTransaction: ledger },
       { ...line, id: "line-2", amount: "20.99", matchedBankTransaction: ledger },
       { ...line, id: "line-3", matchStatus: "UNMATCHED", matchedBankTransactionId: null, matchedBankTransaction: null },
       { ...line, id: "line-4", matchedBankTransaction: { ...ledger, supplierPayablePayment: { payable: { documents: [] } } } },
-    ] }]);
+    ] }, { bankAccountId: "bank-1", fileName: "statement.pdf", lines: [] }]);
     countDocuments.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
 
     expect(await reviewAccountantStatements(2026, 11)).toEqual({
-      statementCount: 1,
+      statementCount: 2,
       statementLineCount: 4,
       warnings: [
         "1 statement movement(s) await a ledger match.",

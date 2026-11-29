@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { db } from "@/lib/db";
 import { auditBankStatement } from "@/lib/epoch-ai/finance/bankStatementAudit";
+import { bankStatementFileName } from "./bankStatementFileName";
 import {
   accountingMonthDocumentFilter,
   paidExpensesAwaitingStatement,
@@ -24,6 +25,8 @@ export async function reviewAccountantStatements(year: number, month: number) {
     db.bankStatement.findMany({
       where: { accountingPeriod: { is: { year, month } }, currency: "EUR" },
       select: {
+        bankAccountId: true,
+        fileName: true,
         lines: {
           select: {
             id: true,
@@ -81,6 +84,14 @@ export async function reviewAccountantStatements(year: number, month: number) {
   const warnings: string[] = [];
   if (!statements.length) warnings.push("This month has no imported EUR bank statement.");
   else if (!lines.length) warnings.push("The imported statements have no transaction lines to compare.");
+  const pdfAccounts = new Set(statements.filter((record) =>
+    /\.pdf$/i.test(bankStatementFileName(record.fileName)),
+  ).map((record) => record.bankAccountId));
+  const movementAccounts = new Set(statements.filter((record) => record.lines.length).map((record) => record.bankAccountId));
+  const missingPdfCount = [...movementAccounts].filter((id) => !pdfAccounts.has(id)).length;
+  const missingMovementCount = [...pdfAccounts].filter((id) => !movementAccounts.has(id)).length;
+  if (missingPdfCount) warnings.push(`${missingPdfCount} account(s) with imported movements are missing a PDF in Bank Statements.`);
+  if (missingMovementCount) warnings.push(`${missingMovementCount} account(s) with a PDF statement still need movements imported for reconciliation.`);
   if (unmatched) warnings.push(`${unmatched} statement movement(s) await a ledger match.`);
   if (mismatches) warnings.push(`${mismatches} recorded statement match(es) disagree with the ledger.`);
   if (missingInvoices) warnings.push(`${missingInvoices} matched purchase payment(s) have no linked invoice or receipt in this package.`);

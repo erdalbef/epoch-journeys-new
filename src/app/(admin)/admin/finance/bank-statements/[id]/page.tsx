@@ -11,6 +11,7 @@ import {
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { bankStatementFileName } from "@/lib/accounting/bankStatementFileName";
 
 import BankStatementManager from "./BankStatementManager";
 
@@ -112,6 +113,7 @@ export default async function BankStatementDetailPage({
   const previousStatement = await db.bankStatement.findFirst({
     where: {
       bankAccountId: statement.bankAccount.id,
+      lines: { some: {} },
       id: {
         not: statement.id,
       },
@@ -235,7 +237,7 @@ export default async function BankStatementDetailPage({
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            {statement.fileName || "CSV import"} ·{" "}
+            {bankStatementFileName(statement.fileName) || "Bank statement"} ·{" "}
             {statement.statementDate.toLocaleDateString("en-GB", {
               day: "2-digit",
               month: "short",
@@ -264,7 +266,7 @@ export default async function BankStatementDetailPage({
       <BankStatementManager
         statement={{
           id: statement.id,
-          fileName: statement.fileName,
+          fileName: bankStatementFileName(statement.fileName) || null,
           fileType: statement.fileType,
           statementDate: statement.statementDate.toISOString(),
           openingBalance:
