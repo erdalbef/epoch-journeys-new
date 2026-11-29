@@ -2,8 +2,9 @@
 
 import { db } from "@/lib/db";
 import { readFinanceFile } from "@/lib/storage/finansFileStorage";
+import { isInvoiceMimeType, prepareInvoiceDocument } from "./invoiceDocument";
 
-const MAX_PDF_BYTES = 6 * 1024 * 1024;
+const MAX_INVOICE_BYTES = 6 * 1024 * 1024;
 
 export async function loadSupplierInvoice(
   payableId: string,
@@ -46,29 +47,27 @@ export async function loadSupplierInvoice(
   }
 
   if (
-    document.mimeType !== "application/pdf" ||
+    !isInvoiceMimeType(document.mimeType) ||
     document.fileSize <= 0 ||
-    document.fileSize > MAX_PDF_BYTES ||
+    document.fileSize > MAX_INVOICE_BYTES ||
     !/^https:\/\/[^/]+\.private\.blob\.vercel-storage\.com\//i.test(document.storagePath)
   ) {
     return { status: "UNSUPPORTED" } as const;
   }
 
   const bytes = await readFinanceFile(document.storagePath);
-  if (
-    !bytes ||
-    bytes.length !== document.fileSize ||
-    bytes.subarray(0, 5).toString("ascii") !== "%PDF-"
-  ) {
+  if (!bytes || bytes.length !== document.fileSize) {
     return { status: "UNSUPPORTED" } as const;
   }
+
+  const invoice = prepareInvoiceDocument(document.originalFileName, document.mimeType, bytes);
+  if (!invoice) return { status: "UNSUPPORTED" } as const;
 
   return {
     status: "READY",
     document: {
+      ...invoice,
       id: document.id,
-      fileName: document.originalFileName,
-      content: `data:application/pdf;base64,${bytes.toString("base64")}`,
     },
   } as const;
 }

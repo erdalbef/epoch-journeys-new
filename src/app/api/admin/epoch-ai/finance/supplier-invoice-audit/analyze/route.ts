@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       const errors = {
         MISSING: "Link a supplier invoice to this payable to analyze it.",
         MULTIPLE: "Multiple supplier invoices are linked. Review which amount each invoice covers.",
-        UNSUPPORTED: "This invoice could not be read as a private PDF of up to 6 MB.",
+        UNSUPPORTED: "The linked invoice must be a valid private PDF, JPG, PNG or WEBP file up to 6 MB.",
       };
       return NextResponse.json(
         {

@@ -29,7 +29,7 @@ export async function readInvoiceDraftResponse(response: Response): Promise<Invo
       throw new Error(`Admin access could not be verified (HTTP ${response.status}). Refresh the Admin page and try again.`);
     }
     if (response.status === 413) {
-      throw new Error("The server rejected the upload (HTTP 413). Select a smaller invoice PDF.");
+      throw new Error("The server rejected the upload (HTTP 413). Select a smaller invoice file.");
     }
     if (response.status === 504) {
       throw new Error("The invoice request timed out (HTTP 504). Retry or enter the invoice details manually.");

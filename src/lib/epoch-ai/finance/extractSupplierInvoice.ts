@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { InvoiceDocument } from "./invoiceDocument";
 import { validateInvoiceExtraction } from "./invoiceExtraction";
 
 export class InvoiceExtractionError extends Error {
@@ -12,11 +13,11 @@ const INSTRUCTIONS = `
 You are Epoch AI, a read-only supplier invoice data extractor.
 
 TASK:
-Read the attached supplier invoice PDF and extract its actual contents.
+Read the attached supplier invoice and extract its actual contents.
 
 RULES:
 - Return only the structured JSON requested by the API schema.
-- Use the invoice PDF as evidence for extracted invoice fields.
+- Use the attached document as evidence for extracted invoice fields.
 - A value must be visible in the invoice to be extracted.
 - Extract the final amount payable on the invoice, not a line item,
   subtotal, or tax amount.
@@ -62,14 +63,18 @@ function getResponseText(data: AiResponse): string {
     .trim();
 }
 
-export async function extractSupplierInvoice(document: { fileName: string; content: string }) {
+export async function extractSupplierInvoice(document: InvoiceDocument) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new InvoiceExtractionError("Epoch AI is not configured.", 503);
 
-  const file = {
+  const attachment = document.mimeType === "application/pdf" ? {
     type: "input_file",
     filename: document.fileName.replace(/[\\/\r\n]/g, "_").slice(0, 160),
     file_data: document.content,
+  } : {
+    type: "input_image",
+    image_url: document.content,
+    detail: "high",
   };
 
   const controller = new AbortController();
@@ -129,7 +134,7 @@ export async function extractSupplierInvoice(document: { fileName: string; conte
               },
             },
           },
-          input: [{ role: "user", content: [file] }],
+          input: [{ role: "user", content: [attachment] }],
           max_output_tokens: 1500,
         }),
         signal: controller.signal,

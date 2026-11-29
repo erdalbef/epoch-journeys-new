@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getServerSession } from "next-auth";
 import { db } from "@/lib/db";
+import { MAX_INVOICE_DRAFT_BYTES } from "@/lib/epoch-ai/finance/invoiceDocument";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import { POST } from "./route";
 
@@ -17,9 +18,9 @@ const extraction = {
   serviceDescription: "Coach transfer", evidence: "Page 1, Total due",
 };
 
-function upload() {
+function upload(file = new File(["%PDF-1.7 synthetic fixture"], "invoice.pdf", { type: "application/pdf" })) {
   const form = new FormData();
-  form.set("file", new File(["%PDF-1.7 synthetic fixture"], "invoice.pdf", { type: "application/pdf" }));
+  form.set("file", file);
   return new Request("http://localhost:3000/api/admin/epoch-ai/finance/supplier-invoice-draft", {
     method: "POST", body: form, headers: { origin: "http://localhost:3000" },
   });
@@ -58,5 +59,41 @@ describe("supplier invoice draft extraction", () => {
     expect(providerRequest.input[0].content).toEqual([
       { type: "input_file", filename: "invoice.pdf", file_data: expect.stringMatching(/^data:application\/pdf;base64,/) },
     ]);
+  });
+
+  it.each([
+    { name: "invoice.jpg", mimeType: "image/jpeg", signature: "ffd8ff" },
+    { name: "invoice.png", mimeType: "image/png", signature: "89504e470d0a1a0a" },
+    { name: "invoice.WEBP", mimeType: "image/webp", signature: "524946460000000057454250", uploadType: "application/octet-stream" },
+  ])("extracts a reviewable draft from $name", async ({ name, mimeType, signature, uploadType }) => {
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.mocked(requireAdminApiAccess).mockResolvedValueOnce(null);
+    vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: name } });
+    vi.mocked(db.supplierPayable.findMany).mockResolvedValueOnce([]);
+    const provider = vi.fn().mockResolvedValueOnce(Response.json({ output_text: JSON.stringify(extraction) }));
+    vi.stubGlobal("fetch", provider);
+
+    const bytes = Buffer.from(signature, "hex");
+    const response = await POST(upload(new File([bytes], name, { type: uploadType ?? mimeType })));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ draft: extraction, possibleDuplicates: [] });
+    const providerRequest = JSON.parse(provider.mock.calls[0][1].body);
+    expect(providerRequest.input[0].content).toEqual([
+      { type: "input_image", image_url: `data:${mimeType};base64,${bytes.toString("base64")}`, detail: "high" },
+    ]);
+  });
+
+  it.each([
+    { file: new File(["not a PNG"], "invoice.png", { type: "image/png" }), status: 400 },
+    { file: new File([new Uint8Array(MAX_INVOICE_DRAFT_BYTES + 1)], "invoice.jpg", { type: "image/jpeg" }), status: 413 },
+  ])("rejects an invalid upload with HTTP $status before contacting OpenAI", async ({ file, status }) => {
+    vi.mocked(requireAdminApiAccess).mockResolvedValueOnce(null);
+    vi.mocked(getServerSession).mockResolvedValueOnce({ user: { id: `invalid-invoice-${status}` } });
+    const provider = vi.fn();
+    vi.stubGlobal("fetch", provider);
+
+    expect((await POST(upload(file))).status).toBe(status);
+    expect(provider).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  invoiceMimeTypeFromFilename,
+  isInvoiceMimeType,
+  MAX_INVOICE_DRAFT_BYTES,
+} from "@/lib/epoch-ai/finance/invoiceDocument";
 import { readInvoiceDraftResponse } from "@/lib/epoch-ai/finance/readInvoiceDraftResponse";
 
 type InvoiceDraft = Awaited<ReturnType<typeof readInvoiceDraftResponse>>;
@@ -195,13 +200,6 @@ const SERVICE_CATEGORY_OPTIONS = [
 
 const MAX_FILE_SIZE =
   10 * 1024 * 1024;
-
-const ALLOWED_FILE_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
 
 function serviceTypeLabel(
   type: string,
@@ -1023,11 +1021,10 @@ export default function SupplierPayableForm({
       return;
     }
 
-    if (
-      !ALLOWED_FILE_TYPES.includes(
-        file.type,
-      )
-    ) {
+    const mimeType = !file.type || file.type === "application/octet-stream"
+      ? invoiceMimeTypeFromFilename(file.name)
+      : file.type;
+    if (!mimeType || !isInvoiceMimeType(mimeType)) {
       toast.error(
         "Only PDF, JPG, PNG and WEBP files are allowed.",
       );
@@ -1046,13 +1043,13 @@ export default function SupplierPayableForm({
       return;
     }
 
-    setInvoiceFile(
-      file,
-    );
+    setInvoiceFile(file.type === mimeType
+      ? file
+      : new File([file], file.name, { type: mimeType, lastModified: file.lastModified }));
   }
 
   async function prepareInvoiceDraft() {
-    if (!invoiceFile || invoiceAnalyzing) return;
+    if (!invoiceFile || invoiceFile.size > MAX_INVOICE_DRAFT_BYTES || invoiceAnalyzing) return;
     setInvoiceAnalyzing(true);
     setInvoiceDraft(null);
     setInvoiceAnalysisError("");
@@ -1409,7 +1406,12 @@ export default function SupplierPayableForm({
             </div>
           </div>
         )}
-        {invoiceFile?.type === "application/pdf" && invoiceFile.size <= 4 * 1024 * 1024 && (
+        {invoiceFile && invoiceFile.size > MAX_INVOICE_DRAFT_BYTES && (
+          <p className="mt-3 text-xs text-slate-600">
+            Choose a file up to 4 MB to read it with Epoch AI.
+          </p>
+        )}
+        {invoiceFile && invoiceFile.size <= MAX_INVOICE_DRAFT_BYTES && (
           <div className="mt-4 space-y-3">
             <button
               type="button"
@@ -1419,7 +1421,7 @@ export default function SupplierPayableForm({
             >
               {invoiceAnalyzing ? "Reading invoice…" : "Read invoice with Epoch AI"}
             </button>
-            <p className="text-xs text-slate-600">This sends the PDF to the configured OpenAI service.</p>
+            <p className="text-xs text-slate-600">This sends the selected invoice to the configured OpenAI service.</p>
             {invoiceAnalysisError && <p role="alert" className="text-sm text-red-700">{invoiceAnalysisError}</p>}
             {invoiceDraft && (
               <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">

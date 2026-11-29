@@ -176,7 +176,7 @@ export default function EpochInvoiceAudit({
     if (loading) return;
 
     const confirmed = window.confirm(
-      "Send the linked invoice PDF to the configured OpenAI API to extract its details?"
+      "Send the linked invoice to the configured OpenAI API to extract its details?"
     );
 
     if (!confirmed) return;

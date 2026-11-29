@@ -3,6 +3,13 @@ import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { extractSupplierInvoice, InvoiceExtractionError } from "@/lib/epoch-ai/finance/extractSupplierInvoice";
+import {
+  invoiceMimeTypeFromFilename,
+  isInvoiceMimeType,
+  MAX_INVOICE_DRAFT_BYTES,
+  prepareInvoiceDocument,
+  type InvoiceDocument,
+} from "@/lib/epoch-ai/finance/invoiceDocument";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
@@ -10,7 +17,7 @@ import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-const MAX_PDF_BYTES = 4 * 1024 * 1024;
+const INVOICE_UPLOAD_MESSAGE = "Select a PDF, JPG, PNG or WEBP invoice up to 4 MB for AI analysis.";
 
 export async function POST(request: Request) {
   const denied = await requireAdminApiAccess();
@@ -29,22 +36,28 @@ export async function POST(request: Request) {
     });
   }
 
-  let attachment: { fileName: string; content: string };
+  let attachment: InvoiceDocument | null;
   try {
-    if (!(await isRequestWithinLimit(request, MAX_PDF_BYTES + 16 * 1024))) {
-      return NextResponse.json({ error: "Select an invoice PDF up to 4 MB for AI analysis." }, { status: 413 });
+    if (!(await isRequestWithinLimit(request, MAX_INVOICE_DRAFT_BYTES + 16 * 1024))) {
+      return NextResponse.json({ error: INVOICE_UPLOAD_MESSAGE }, { status: 413 });
     }
     const file = (await request.formData()).get("file");
-    if (!(file instanceof File) || !/\.pdf$/i.test(file.name) || file.size === 0 || file.size > MAX_PDF_BYTES) {
-      return NextResponse.json({ error: "Select an invoice PDF up to 4 MB for AI analysis." }, { status: 400 });
+    if (!(file instanceof File) || file.size === 0) {
+      return NextResponse.json({ error: INVOICE_UPLOAD_MESSAGE }, { status: 400 });
     }
-    const bytes = Buffer.from(await file.arrayBuffer());
-    if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
-      return NextResponse.json({ error: "Select a valid PDF invoice." }, { status: 400 });
+    if (file.size > MAX_INVOICE_DRAFT_BYTES) {
+      return NextResponse.json({ error: INVOICE_UPLOAD_MESSAGE }, { status: 413 });
     }
-    attachment = { fileName: file.name, content: `data:application/pdf;base64,${bytes.toString("base64")}` };
+    const mimeType = isInvoiceMimeType(file.type) ? file.type : invoiceMimeTypeFromFilename(file.name);
+    if (!mimeType) {
+      return NextResponse.json({ error: INVOICE_UPLOAD_MESSAGE }, { status: 400 });
+    }
+    attachment = prepareInvoiceDocument(file.name, mimeType, Buffer.from(await file.arrayBuffer()));
   } catch {
-    return NextResponse.json({ error: "Unable to read the uploaded invoice PDF." }, { status: 400 });
+    return NextResponse.json({ error: "Unable to read the uploaded invoice." }, { status: 400 });
+  }
+  if (!attachment) {
+    return NextResponse.json({ error: "Select a valid PDF, JPG, PNG or WEBP invoice." }, { status: 400 });
   }
 
   try {
