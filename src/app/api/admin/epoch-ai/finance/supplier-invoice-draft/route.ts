@@ -2,7 +2,6 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
-import { readAiAttachment } from "@/lib/epoch-ai/documentText";
 import { extractSupplierInvoice, InvoiceExtractionError } from "@/lib/epoch-ai/finance/extractSupplierInvoice";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
@@ -30,19 +29,20 @@ export async function POST(request: Request) {
     });
   }
 
-  let attachment: Awaited<ReturnType<typeof readAiAttachment>>;
+  let attachment: { fileName: string; content: string };
   try {
     if (!(await isRequestWithinLimit(request, MAX_PDF_BYTES + 16 * 1024))) {
       return NextResponse.json({ error: "Select an invoice PDF up to 4 MB for AI analysis." }, { status: 413 });
     }
     const file = (await request.formData()).get("file");
-    if (!(file instanceof File) || !/\.pdf$/i.test(file.name) || file.size > MAX_PDF_BYTES) {
+    if (!(file instanceof File) || !/\.pdf$/i.test(file.name) || file.size === 0 || file.size > MAX_PDF_BYTES) {
       return NextResponse.json({ error: "Select an invoice PDF up to 4 MB for AI analysis." }, { status: 400 });
     }
-    attachment = await readAiAttachment(file);
-    if (attachment.kind !== "pdf") {
+    const bytes = Buffer.from(await file.arrayBuffer());
+    if (bytes.subarray(0, 5).toString("ascii") !== "%PDF-") {
       return NextResponse.json({ error: "Select a valid PDF invoice." }, { status: 400 });
     }
+    attachment = { fileName: file.name, content: `data:application/pdf;base64,${bytes.toString("base64")}` };
   } catch {
     return NextResponse.json({ error: "Unable to read the uploaded invoice PDF." }, { status: 400 });
   }

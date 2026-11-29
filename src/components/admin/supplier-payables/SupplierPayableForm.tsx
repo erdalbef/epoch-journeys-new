@@ -14,12 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { InvoiceExtraction } from "@/lib/epoch-ai/finance/invoiceExtraction";
+import { readInvoiceDraftResponse } from "@/lib/epoch-ai/finance/readInvoiceDraftResponse";
 
-type InvoiceDraft = {
-  draft: InvoiceExtraction;
-  possibleDuplicates: { id: string; title: string }[];
-};
+type InvoiceDraft = Awaited<ReturnType<typeof readInvoiceDraftResponse>>;
 
 type Service = {
   id: string;
@@ -1066,11 +1063,7 @@ export default function SupplierPayableForm({
         method: "POST",
         body,
       });
-      const data = await response.json() as Partial<InvoiceDraft> & { error?: string; message?: string };
-      if (!response.ok || !data.draft) {
-        throw new Error(data.error || data.message || "Unable to read the invoice.");
-      }
-      setInvoiceDraft({ draft: data.draft, possibleDuplicates: data.possibleDuplicates ?? [] });
+      setInvoiceDraft(await readInvoiceDraftResponse(response));
     } catch (error) {
       setInvoiceAnalysisError(error instanceof Error ? error.message : "Unable to read the invoice.");
     } finally {

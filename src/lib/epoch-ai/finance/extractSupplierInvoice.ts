@@ -78,10 +78,8 @@ export async function extractSupplierInvoice(document: { fileName: string; conte
     48_000,
   );
 
-  let upstream: Response;
-
   try {
-    upstream = await fetch(
+    const upstream = await fetch(
       "https://api.openai.com/v1/responses",
       {
         method: "POST",
@@ -138,19 +136,24 @@ export async function extractSupplierInvoice(document: { fileName: string; conte
         cache: "no-store",
       },
     );
+    if (!upstream.ok) {
+      console.error("EPOCH_AI_INVOICE_PROVIDER_ERROR", upstream.status);
+      throw new InvoiceExtractionError("Invoice AI analysis unavailable.", upstream.status === 429 ? 429 : 502);
+    }
+
+    try {
+      const data = (await upstream.json()) as AiResponse;
+      return validateInvoiceExtraction(JSON.parse(getResponseText(data)));
+    } catch (error) {
+      if (controller.signal.aborted) throw error;
+      throw new InvoiceExtractionError("AI returned incomplete invoice details. Review the original invoice.", 502);
+    }
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new InvoiceExtractionError("Invoice analysis timed out. Try again or enter the details manually.", 504);
+    }
+    throw error;
   } finally {
     clearTimeout(timeout);
-  }
-
-  if (!upstream.ok) {
-    console.error("EPOCH_AI_INVOICE_PROVIDER_ERROR", upstream.status);
-    throw new InvoiceExtractionError("Invoice AI analysis unavailable.", upstream.status === 429 ? 429 : 502);
-  }
-
-  try {
-    const data = (await upstream.json()) as AiResponse;
-    return validateInvoiceExtraction(JSON.parse(getResponseText(data)));
-  } catch {
-    throw new InvoiceExtractionError("AI returned incomplete invoice details. Review the original invoice.", 502);
   }
 }
