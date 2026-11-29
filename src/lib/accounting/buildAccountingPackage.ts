@@ -34,6 +34,7 @@ export type AccountingPackageResult = {
   documentCount: number;
   includedFileCount: number;
   missingFiles: string[];
+  reconstructedStatements: string[];
 };
 
 const CATEGORY_FOLDER_NAMES: Record<
@@ -859,6 +860,7 @@ export async function buildAccountingPackage({
 
   const missingFiles:
     string[] = [];
+  const reconstructedStatements: string[] = [];
 
   let includedFileCount =
     0;
@@ -1219,6 +1221,7 @@ export async function buildAccountingPackage({
         buildReconstructedStatementCsv(
           statement.lines,
         );
+      reconstructedStatements.push(statement.fileName || statement.bankAccount.name);
 
       const baseName =
         statement.fileName
@@ -1529,5 +1532,6 @@ export async function buildAccountingPackage({
     documentCount,
     includedFileCount,
     missingFiles,
+    reconstructedStatements,
   };
 }

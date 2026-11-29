@@ -2,6 +2,7 @@
 
 import {
   FormEvent,
+  useEffect,
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,14 @@ type Props = {
   month: number;
   part1Count: number;
   part2Count: number;
+};
+
+type PackageReview = {
+  statementCount: number | null;
+  statementLineCount: number | null;
+  packageCount: number | null;
+  warnings: string[];
+  unavailableFiles: string[];
 };
 
 function getMonthName(
@@ -99,9 +108,7 @@ export default function AccountantEmailForm({
   ] = useState(
     `Dear Sir/Madam,
 
-Please find attached the accounting documents for ${monthLabel} ${year}.
-
-The documents are organized into two ZIP packages according to the monthly accounting documentation structure.
+Please find attached the accounting package for ${monthLabel} ${year}.
 
 Kind regards,
 Epoch Journeys OOD`
@@ -125,6 +132,32 @@ Epoch Journeys OOD`
   ] = useState<
     string | null
   >(null);
+  const [reviewAttempt, setReviewAttempt] = useState(0);
+  const [review, setReview] = useState<{ key: string; data?: PackageReview; error?: string } | null>(null);
+  const [sendWarnings, setSendWarnings] = useState<string[]>([]);
+  const reviewKey = `${year}-${month}-${reviewAttempt}`;
+  const currentReview = review?.key === reviewKey ? review : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadReview() {
+      try {
+        const response = await fetch(`/api/admin/accounting/review-package?year=${year}&month=${month}`, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error("Package review unavailable");
+        const data = await response.json() as PackageReview;
+        if (!controller.signal.aborted) setReview({ key: reviewKey, data });
+      } catch {
+        if (!controller.signal.aborted) {
+          setReview({ key: reviewKey, error: "The package review is unavailable. You can still send the available reports." });
+        }
+      }
+    }
+    void loadReview();
+    return () => controller.abort();
+  }, [year, month, reviewKey]);
 
   function updateEmail(
     index: number,
@@ -152,6 +185,7 @@ Epoch Journeys OOD`
 
     setSuccess(null);
     setError(null);
+    setSendWarnings([]);
 
     const recipients =
       emails
@@ -220,7 +254,14 @@ Epoch Journeys OOD`
           message?: string;
           recipientCount?: number;
           attachmentCount?: number;
+          warnings?: string[];
+          unavailableFiles?: string[];
         };
+
+      setSendWarnings([
+        ...(data.warnings ?? []),
+        ...(data.unavailableFiles ?? []).map((name) => `Unavailable file: ${name}`),
+      ]);
 
       if (
         !response.ok ||
@@ -323,6 +364,45 @@ Epoch Journeys OOD`
           </div>
         </div>
       </div>
+
+      <section aria-label="Epoch AI pre-send review" className="mt-5 rounded-xl border border-slate-200 bg-white px-4 py-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-semibold text-[#0B1F3A]">Epoch AI statement and package review</h4>
+          <button type="button" onClick={() => setReviewAttempt((attempt) => attempt + 1)}
+            disabled={!currentReview} className="font-semibold text-[#8B0000] underline disabled:opacity-50">
+            Refresh review
+          </button>
+        </div>
+        <div aria-live="polite" className="mt-2 space-y-2 text-slate-600">
+          {!currentReview && <p>Compiling the package and checking statement matches. You can send while the review runs.</p>}
+          {currentReview?.error && <p className="text-amber-800">{currentReview.error}</p>}
+          {currentReview?.data && (
+            <>
+              <p>
+                {currentReview.data.statementCount !== null &&
+                  `${currentReview.data.statementCount} statement(s), ${currentReview.data.statementLineCount} transaction line(s). `}
+                {currentReview.data.packageCount !== null && `${currentReview.data.packageCount} ZIP package(s) compiled.`}
+              </p>
+              {currentReview.data.warnings.length > 0 ? (
+                <>
+                  <ul className="list-disc space-y-1 pl-5 text-amber-900">
+                    {currentReview.data.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+                  </ul>
+                  <p>You can send the available package now or resolve these items first.</p>
+                </>
+              ) : <p>No issues found in this review.</p>}
+              {currentReview.data.unavailableFiles.length > 0 && (
+                <details className="text-amber-900">
+                  <summary className="cursor-pointer font-semibold">Unavailable files</summary>
+                  <ul className="mt-1 list-disc pl-5">
+                    {currentReview.data.unavailableFiles.map((name, index) => <li key={index}>{name}</li>)}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
+        </div>
+      </section>
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {emails.map(
@@ -469,7 +549,7 @@ Epoch Journeys OOD`
 
           {noDocuments && (
             <p className="text-slate-500">
-              No accounting documents are available to send.
+              The preview lists zero documents. Sending compiles the available reports for this month.
             </p>
           )}
         </div>
@@ -494,14 +574,16 @@ Epoch Journeys OOD`
           </p>
         </div>
       )}
+      {sendWarnings.length > 0 && (
+        <ul className="mt-4 list-disc space-y-1 rounded-xl border border-amber-200 bg-amber-50 py-3 pl-9 pr-4 text-sm text-amber-900">
+          {sendWarnings.map((warning, index) => <li key={index}>{warning}</li>)}
+        </ul>
+      )}
 
       <div className="mt-6 flex justify-end">
         <button
           type="submit"
-          disabled={
-            sending ||
-            noDocuments
-          }
+          disabled={sending}
           className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {sending ? (

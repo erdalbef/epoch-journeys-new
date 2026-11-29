@@ -88,7 +88,7 @@ export async function GET(
         month,
         part:
           accountingPart,
-        strict: true,
+        strict: false,
       });
 
     return new Response(
@@ -111,6 +111,8 @@ export async function GET(
 
           "Cache-Control":
             "no-store",
+          "X-Accounting-Missing-File-Count":
+            String(packageResult.missingFiles.length),
         },
       }
     );

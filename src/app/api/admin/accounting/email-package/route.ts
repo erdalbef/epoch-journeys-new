@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email/sendEmail";
-import { buildAccountingPackage } from "@/lib/accounting/buildAccountingPackage";
+import { prepareAccountantPackages } from "@/lib/accounting/prepareAccountantPackages";
 
 export const runtime = "nodejs";
 
@@ -197,114 +197,17 @@ export async function POST(
       );
     }
 
-    /*
-     * Generate the same ZIP packages
-     * used by the download feature.
-     *
-     * strict=true prevents us from
-     * emailing an incomplete package.
-     */
-
-    let part1:
-      Awaited<
-        ReturnType<
-          typeof buildAccountingPackage
-        >
-      > | null = null;
-
-    let part2:
-      Awaited<
-        ReturnType<
-          typeof buildAccountingPackage
-        >
-      > | null = null;
-
-    try {
-      part1 =
-        await buildAccountingPackage({
-          year,
-          month,
-          part: 1,
-          strict: true,
-        });
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "";
-
-      if (
-        !errorMessage.includes(
-          "has no documents"
-        )
-      ) {
-        throw error;
-      }
+    const { packages, warnings, unavailableFiles } = await prepareAccountantPackages(year, month);
+    if (!packages.length) {
+      return NextResponse.json({
+        ok: false,
+        error: "There are no accounting packages available to attach for this period.",
+        warnings,
+        unavailableFiles,
+      }, { status: 400 });
     }
 
-    try {
-      part2 =
-        await buildAccountingPackage({
-          year,
-          month,
-          part: 2,
-          strict: true,
-        });
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "";
-
-      if (
-        !errorMessage.includes(
-          "has no documents"
-        )
-      ) {
-        throw error;
-      }
-    }
-
-    if (!part1 && !part2) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "There are no accounting documents to send for this period.",
-        },
-        {
-          status: 400,
-        }
-      );
-    }
-
-    const attachments = [
-      part1
-        ? {
-            filename:
-              part1.fileName,
-            content:
-              part1.buffer,
-          }
-        : null,
-
-      part2
-        ? {
-            filename:
-              part2.fileName,
-            content:
-              part2.buffer,
-          }
-        : null,
-    ].filter(
-      (
-        attachment
-      ): attachment is {
-        filename: string;
-        content: Buffer;
-      } =>
-        attachment !== null
-    );
+    const attachments = packages.map(({ fileName, buffer }) => ({ filename: fileName, content: buffer }));
 
     const totalAttachmentSize =
       attachments.reduce(
@@ -407,20 +310,15 @@ export async function POST(
      * the message.
      */
 
-    await db.accountingPeriod.update({
-      where: {
-        year_month: {
-          year,
-          month,
-        },
-      },
-
-      data: {
-        status: "SUBMITTED",
-        submittedAt:
-          new Date(),
-      },
-    });
+    try {
+      await db.accountingPeriod.update({
+        where: { year_month: { year, month } },
+        data: { status: "SUBMITTED", submittedAt: new Date() },
+      });
+    } catch (error) {
+      console.error("ACCOUNTING_SUBMISSION_STATUS_UPDATE_FAILED", error instanceof Error ? error.name : "Unknown");
+      warnings.push("The email provider accepted the report. Updating the Accounting period status failed.");
+    }
 
     return NextResponse.json({
       ok: true,
@@ -430,6 +328,8 @@ export async function POST(
         recipients.length,
       attachmentCount:
         attachments.length,
+      warnings,
+      unavailableFiles,
     });
   } catch (error) {
     console.error(
