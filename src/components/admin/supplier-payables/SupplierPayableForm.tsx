@@ -14,6 +14,12 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { InvoiceExtraction } from "@/lib/epoch-ai/finance/invoiceExtraction";
+
+type InvoiceDraft = {
+  draft: InvoiceExtraction;
+  possibleDuplicates: { id: string; title: string }[];
+};
 
 type Service = {
   id: string;
@@ -618,6 +624,9 @@ export default function SupplierPayableForm({
     useState<File | null>(
       null,
     );
+  const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
+  const [invoiceAnalyzing, setInvoiceAnalyzing] = useState(false);
+  const [invoiceAnalysisError, setInvoiceAnalysisError] = useState("");
 
   const [
     loading,
@@ -1008,6 +1017,8 @@ export default function SupplierPayableForm({
       | File
       | null,
   ) {
+    setInvoiceDraft(null);
+    setInvoiceAnalysisError("");
     if (!file) {
       setInvoiceFile(
         null,
@@ -1041,6 +1052,64 @@ export default function SupplierPayableForm({
     setInvoiceFile(
       file,
     );
+  }
+
+  async function prepareInvoiceDraft() {
+    if (!invoiceFile || invoiceAnalyzing) return;
+    setInvoiceAnalyzing(true);
+    setInvoiceDraft(null);
+    setInvoiceAnalysisError("");
+    try {
+      const body = new FormData();
+      body.set("file", invoiceFile);
+      const response = await fetch("/api/admin/epoch-ai/finance/supplier-invoice-draft", {
+        method: "POST",
+        body,
+      });
+      const data = await response.json() as Partial<InvoiceDraft> & { error?: string; message?: string };
+      if (!response.ok || !data.draft) {
+        throw new Error(data.error || data.message || "Unable to read the invoice.");
+      }
+      setInvoiceDraft({ draft: data.draft, possibleDuplicates: data.possibleDuplicates ?? [] });
+    } catch (error) {
+      setInvoiceAnalysisError(error instanceof Error ? error.message : "Unable to read the invoice.");
+    } finally {
+      setInvoiceAnalyzing(false);
+    }
+  }
+
+  function fillInvoiceFields(form: HTMLFormElement | null) {
+    if (!invoiceDraft || !form) return;
+    const draft = invoiceDraft.draft;
+    const invoiceNumber = draft.invoiceNumber?.trim();
+    const title = [draft.supplierName?.trim(), invoiceNumber].filter(Boolean).join(" · ");
+    for (const [name, value] of [["title", title], ["supplierInvoiceNumber", invoiceNumber]] as const) {
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement && !field.value.trim() && value) field.value = value;
+    }
+    const documentDate = draft.invoiceDate?.split("-").reverse().join("/");
+    const due = draft.dueDate?.split("-").reverse().join("/");
+    if (documentDate) setInvoiceDate((value) => value || documentDate);
+    if (due) setDueDate((value) => value || due);
+    const supplierName = normalize(draft.supplierName);
+    const matches = supplierName
+      ? suppliers.filter((supplier) => normalize(supplier.name) === supplierName)
+      : [];
+    if (!supplierId && matches.length === 1) {
+      const match = matches[0];
+      const categories = [...new Set(match.services.map((service) => service.type))];
+      if (filteredSuppliers.some((supplier) => supplier.id === match.id)) {
+        chooseSupplier(match.id);
+      } else if (!category && categories.length === 1 &&
+        SERVICE_CATEGORY_OPTIONS.some(([value]) => value === categories[0])) {
+        setCategory(categories[0]);
+        chooseSupplier(match.id);
+      }
+    }
+    if (draft.documentType) setDocumentType(draft.documentType);
+    if (draft.currency) setCurrency(draft.currency);
+    if (draft.invoiceTotal && draft.evidence?.trim()) setApprovedAmount((value) => value || draft.invoiceTotal || "");
+    toast.success("Invoice details filled. Review the supplier, service and amounts before saving.");
   }
 
   async function submit(
@@ -1248,6 +1317,151 @@ export default function SupplierPayableForm({
       }
       className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
     >
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#8B0000] shadow-sm">
+            <FileText className="h-5 w-5" />
+          </div>
+
+          <div>
+            <h3 className="font-bold text-slate-950">
+              Supplier Document
+            </h3>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Upload the supplier document once. It will automatically appear in Finance Documents
+              and in the monthly Accounting package.
+            </p>
+          </div>
+        </div>
+
+        {!invoiceFile ? (
+          <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white px-5 py-7 text-center transition hover:border-[#001F3F]/40 hover:bg-slate-50">
+            <Upload className="h-6 w-6 text-slate-400" />
+
+            <span className="mt-2 text-sm font-semibold text-slate-700">
+              Select invoice or supporting document
+            </span>
+
+            <span className="mt-1 text-xs text-slate-500">
+              PDF, JPG, PNG or WEBP - Maximum 10 MB
+            </span>
+
+            <input
+              name="invoiceFile"
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              onChange={(
+                event,
+              ) =>
+                handleInvoiceFile(
+                  event
+                    .target
+                    .files?.[0] ??
+                    null,
+                )
+              }
+              className="sr-only"
+            />
+          </label>
+        ) : (
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#8B0000]">
+                <FileText className="h-5 w-5" />
+              </div>
+
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900">
+                  {
+                    invoiceFile.name
+                  }
+                </p>
+
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {(
+                    invoiceFile.size /
+                    1024 /
+                    1024
+                  ).toFixed(
+                    2,
+                  )}{" "}
+                  MB
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const url = URL.createObjectURL(invoiceFile);
+                  window.open(url, "_blank", "noopener,noreferrer");
+                  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+                }}
+                className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#001F3F] hover:bg-slate-50"
+              >
+                View Document
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleInvoiceFile(null)}
+                disabled={invoiceAnalyzing}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-[#8B0000]"
+                title="Remove file"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+        {invoiceFile?.type === "application/pdf" && invoiceFile.size <= 4 * 1024 * 1024 && (
+          <div className="mt-4 space-y-3">
+            <button
+              type="button"
+              onClick={prepareInvoiceDraft}
+              disabled={invoiceAnalyzing || loading}
+              className="rounded-lg bg-[#001F3F] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {invoiceAnalyzing ? "Reading invoice…" : "Read invoice with Epoch AI"}
+            </button>
+            <p className="text-xs text-slate-600">This sends the PDF to the configured OpenAI service.</p>
+            {invoiceAnalysisError && <p role="alert" className="text-sm text-red-700">{invoiceAnalysisError}</p>}
+            {invoiceDraft && (
+              <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">
+                {invoiceDraft.draft.supplierName && <p><strong>Supplier on invoice</strong> {invoiceDraft.draft.supplierName}</p>}
+                {invoiceDraft.draft.invoiceTotal && <p><strong>Invoice total</strong> {invoiceDraft.draft.invoiceTotal} {invoiceDraft.draft.currency}</p>}
+                {invoiceDraft.draft.serviceDescription && <p>{invoiceDraft.draft.serviceDescription}</p>}
+                {invoiceDraft.draft.evidence && <p><strong>Amount evidence</strong> {invoiceDraft.draft.evidence}</p>}
+                {(!invoiceDraft.draft.invoiceNumber || !invoiceDraft.draft.invoiceDate || !invoiceDraft.draft.documentType ||
+                  !invoiceDraft.draft.currency || !invoiceDraft.draft.invoiceTotal || !invoiceDraft.draft.evidence?.trim()) && (
+                  <p className="font-medium text-amber-800">Some details need manual review. Check the number, date, document type, currency and total.</p>
+                )}
+                {invoiceDraft.possibleDuplicates.length > 0 && (
+                  <p className="font-medium text-amber-800">
+                    Possible duplicate. Review{" "}
+                    {invoiceDraft.possibleDuplicates.map((payable, index) => (
+                      <span key={payable.id}>
+                        {index > 0 ? ", " : ""}
+                        <a href={`/admin/supplier-payables/${payable.id}`} target="_blank" rel="noreferrer" className="underline">{payable.title}</a>
+                      </span>
+                    ))}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={(event) => fillInvoiceFields(event.currentTarget.form)}
+                  className="rounded-lg border border-slate-200 px-3 py-2 font-semibold text-[#001F3F]"
+                >
+                  Fill invoice fields
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
         <div>
           <h2 className="text-lg font-bold text-slate-950">
@@ -1906,106 +2120,6 @@ export default function SupplierPayableForm({
             }
           />
         </FieldLabel>
-      </div>
-
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#8B0000] shadow-sm">
-            <FileText className="h-5 w-5" />
-          </div>
-
-          <div>
-            <h3 className="font-bold text-slate-950">
-              Supplier Document
-            </h3>
-
-            <p className="mt-1 text-sm text-slate-500">
-              Upload the supplier document once. It will automatically appear in Finance Documents
-              and in the monthly Accounting package.
-            </p>
-          </div>
-        </div>
-
-        {!invoiceFile ? (
-          <label className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white px-5 py-7 text-center transition hover:border-[#001F3F]/40 hover:bg-slate-50">
-            <Upload className="h-6 w-6 text-slate-400" />
-
-            <span className="mt-2 text-sm font-semibold text-slate-700">
-              Select invoice or supporting document
-            </span>
-
-            <span className="mt-1 text-xs text-slate-500">
-              PDF, JPG, PNG or WEBP - Maximum 10 MB
-            </span>
-
-            <input
-              name="invoiceFile"
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-              onChange={(
-                event,
-              ) =>
-                handleInvoiceFile(
-                  event
-                    .target
-                    .files?.[0] ??
-                    null,
-                )
-              }
-              className="sr-only"
-            />
-          </label>
-        ) : (
-          <div className="mt-4 flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#8B0000]">
-                <FileText className="h-5 w-5" />
-              </div>
-
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-900">
-                  {
-                    invoiceFile.name
-                  }
-                </p>
-
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {(
-                    invoiceFile.size /
-                    1024 /
-                    1024
-                  ).toFixed(
-                    2,
-                  )}{" "}
-                  MB
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const url = URL.createObjectURL(invoiceFile);
-                  window.open(url, "_blank", "noopener,noreferrer");
-                  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-                }}
-                className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#001F3F] hover:bg-slate-50"
-              >
-                View Document
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setInvoiceFile(null)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-[#8B0000]"
-                title="Remove file"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">

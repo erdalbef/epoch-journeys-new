@@ -11,6 +11,7 @@ import {
 
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { cents, isExactStatementMatch } from "@/lib/epoch-ai/finance/bankStatementAudit";
 
 type RouteContext = {
   params: Promise<{
@@ -23,14 +24,6 @@ type PatchBody = {
   action?: "match" | "unmatch" | "ignore" | "restore";
   bankTransactionId?: string;
 };
-
-function cents(value: number) {
-  return Math.round(value * 100);
-}
-
-function dateDistanceDays(a: Date, b: Date) {
-  return Math.abs(a.getTime() - b.getTime()) / 86_400_000;
-}
 
 export async function PATCH(
   request: Request,
@@ -508,33 +501,12 @@ export async function POST(
     }> = [];
 
     for (const line of statement.lines) {
-      const exactCandidates = candidates.filter((candidate) => {
-        if (used.has(candidate.id)) {
-          return false;
-        }
-
-        const coreMatch =
-          candidate.direction === line.direction &&
-          candidate.currency === line.currency &&
-          cents(Number(candidate.amount)) === cents(Number(line.amount)) &&
-          dateDistanceDays(
-            candidate.transactionDate,
-            line.transactionDate,
-          ) <= 3;
-
-        if (!coreMatch) {
-          return false;
-        }
-
-        if (line.reference && candidate.reference) {
-          return (
-            line.reference.trim().toLowerCase() ===
-            candidate.reference.trim().toLowerCase()
-          );
-        }
-
-        return true;
-      });
+      const exactCandidates = candidates.filter((candidate) =>
+        !used.has(candidate.id) && isExactStatementMatch(
+          { ...line, amount: Number(line.amount) },
+          { ...candidate, amount: Number(candidate.amount) },
+        ),
+      );
 
       if (exactCandidates.length === 1) {
         const candidate = exactCandidates[0];

@@ -12,6 +12,7 @@ import {
 } from "@prisma/client";
 
 import { toast } from "sonner";
+import { auditBankStatement } from "@/lib/epoch-ai/finance/bankStatementAudit";
 
 type Statement = {
   id: string;
@@ -233,6 +234,10 @@ export default function BankStatementManager({
           candidate.statementLine.bankStatementId === statement.id,
       ),
     [candidates, statement.id],
+  );
+  const statementAudit = useMemo(
+    () => auditBankStatement(lines, availableCandidates, previousStatementDate),
+    [lines, availableCandidates, previousStatementDate],
   );
 
   async function lineAction(
@@ -545,6 +550,48 @@ export default function BankStatementManager({
         />
       </section>
 
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="text-lg font-bold text-slate-950">Epoch AI Statement Review</h2>
+        {lines.length === 0 ? (
+          <p className="text-sm text-slate-600">Import statement lines to compare them with the bank ledger.</p>
+        ) : statementAudit.issues.length === 0 && statementAudit.unlinkedLedger.length === 0 ? (
+          <p className="text-sm text-slate-600">No discrepancies found among the entries checked.</p>
+        ) : (
+          <>
+            {statementAudit.issues.length > 0 && (
+              <details className="text-sm text-slate-700">
+                <summary className="cursor-pointer font-semibold">{statementAudit.issues.length} statement lines to review</summary>
+                <ul className="mt-2 space-y-2">
+                  {statementAudit.issues.map(({ line, finding }) => (
+                    <li key={line.id}>
+                      <a href={`#statement-line-${line.id}`} className="font-medium text-[#001F3F] underline">
+                        {formatDate(line.transactionDate)} · {money(line.amount, line.currency)}
+                        {line.reference ? ` · ${line.reference}` : ""}
+                      </a>
+                      {" · "}{finding}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {statementAudit.unlinkedLedger.length > 0 && (
+              <details className="text-sm text-slate-700">
+                <summary className="cursor-pointer font-semibold">{statementAudit.unlinkedLedger.length} ledger entries with no exact statement match</summary>
+                <ul className="mt-2 space-y-2">
+                  {statementAudit.unlinkedLedger.map((entry) => (
+                    <li key={entry.id}>
+                      {formatDate(entry.transactionDate)} · {entry.direction === "IN" ? "+" : "-"}{money(entry.amount, entry.currency)}
+                      {entry.reference ? ` · ${entry.reference}` : ""}
+                      {candidateContext(entry) ? ` · ${candidateContext(entry)}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        )}
+      </section>
+
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
@@ -765,7 +812,7 @@ export default function BankStatementManager({
                   );
 
                   return (
-                    <tr key={line.id} className="align-top hover:bg-slate-50">
+                    <tr id={`statement-line-${line.id}`} key={line.id} className="scroll-mt-24 align-top hover:bg-slate-50">
                       <td className="whitespace-nowrap px-4 py-4">
                         {formatDate(line.transactionDate)}
                       </td>
