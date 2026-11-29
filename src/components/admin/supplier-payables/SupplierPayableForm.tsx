@@ -20,6 +20,7 @@ import {
   MAX_INVOICE_DRAFT_BYTES,
 } from "@/lib/epoch-ai/finance/invoiceDocument";
 import { readInvoiceDraftResponse } from "@/lib/epoch-ai/finance/readInvoiceDraftResponse";
+import InvoiceSupplierRegistration, { type RegisteredInvoiceSupplier } from "./InvoiceSupplierRegistration";
 
 type InvoiceDraft = Awaited<ReturnType<typeof readInvoiceDraftResponse>>;
 
@@ -121,6 +122,7 @@ type SupplierContract = {
 type Supplier = {
   id: string;
   name: string;
+  legalName: string | null;
   preferred: boolean;
   country: string | null;
   city: string | null;
@@ -510,7 +512,7 @@ function lowestRateAmount(
 }
 
 export default function SupplierPayableForm({
-  suppliers,
+  suppliers: supplierRecords,
   tours,
   bookings,
 }: {
@@ -520,6 +522,11 @@ export default function SupplierPayableForm({
 }) {
   const router =
     useRouter();
+  const [registeredSuppliers, setRegisteredSuppliers] = useState<Supplier[]>([]);
+  const suppliers = useMemo(() => [
+    ...supplierRecords,
+    ...registeredSuppliers.filter((item) => !supplierRecords.some((record) => record.id === item.id)),
+  ], [supplierRecords, registeredSuppliers]);
 
   const [
     category,
@@ -622,6 +629,11 @@ export default function SupplierPayableForm({
   const [invoiceDraft, setInvoiceDraft] = useState<InvoiceDraft | null>(null);
   const [invoiceAnalyzing, setInvoiceAnalyzing] = useState(false);
   const [invoiceAnalysisError, setInvoiceAnalysisError] = useState("");
+  const [registeringInvoiceSupplier, setRegisteringInvoiceSupplier] = useState(false);
+  const invoiceSupplierName = invoiceDraft?.draft.supplierName?.trim() ?? "";
+  const invoiceSupplierMatches = invoiceSupplierName ? suppliers.filter((item) =>
+    [item.name, item.legalName].some((name) => normalize(name) === normalize(invoiceSupplierName)),
+  ) : [];
 
   const [
     loading,
@@ -1049,7 +1061,7 @@ export default function SupplierPayableForm({
   }
 
   async function prepareInvoiceDraft() {
-    if (!invoiceFile || invoiceFile.size > MAX_INVOICE_DRAFT_BYTES || invoiceAnalyzing) return;
+    if (!invoiceFile || invoiceFile.size > MAX_INVOICE_DRAFT_BYTES || invoiceAnalyzing || registeringInvoiceSupplier) return;
     setInvoiceAnalyzing(true);
     setInvoiceDraft(null);
     setInvoiceAnalysisError("");
@@ -1081,12 +1093,8 @@ export default function SupplierPayableForm({
     const due = draft.dueDate?.split("-").reverse().join("/");
     if (documentDate) setInvoiceDate((value) => value || documentDate);
     if (due) setDueDate((value) => value || due);
-    const supplierName = normalize(draft.supplierName);
-    const matches = supplierName
-      ? suppliers.filter((supplier) => normalize(supplier.name) === supplierName)
-      : [];
-    if (!supplierId && matches.length === 1) {
-      const match = matches[0];
+    if (!supplierId && invoiceSupplierMatches.length === 1) {
+      const match = invoiceSupplierMatches[0];
       const categories = [...new Set(match.services.map((service) => service.type))];
       if (filteredSuppliers.some((supplier) => supplier.id === match.id)) {
         chooseSupplier(match.id);
@@ -1102,13 +1110,23 @@ export default function SupplierPayableForm({
     toast.success("Invoice details filled. Review the supplier, service and amounts before saving.");
   }
 
+  function linkRegisteredInvoiceSupplier(record: RegisteredInvoiceSupplier, form: HTMLFormElement | null) {
+    const service = record.services[0];
+    setRegisteredSuppliers((current) => [...current, { ...record, contracts: [], rates: [] }]);
+    fillInvoiceFields(form);
+    chooseCategory(service.type);
+    setSupplierId(record.id);
+    setServiceId(service.id);
+    setCurrency(invoiceDraft?.draft.currency ?? record.defaultCurrency);
+  }
+
   async function submit(
     event:
       React.FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
 
-    if (loading) {
+    if (loading || registeringInvoiceSupplier) {
       return;
     }
 
@@ -1397,7 +1415,7 @@ export default function SupplierPayableForm({
               <button
                 type="button"
                 onClick={() => handleInvoiceFile(null)}
-                disabled={invoiceAnalyzing}
+                disabled={invoiceAnalyzing || registeringInvoiceSupplier}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-[#8B0000]"
                 title="Remove file"
               >
@@ -1416,7 +1434,7 @@ export default function SupplierPayableForm({
             <button
               type="button"
               onClick={prepareInvoiceDraft}
-              disabled={invoiceAnalyzing || loading}
+              disabled={invoiceAnalyzing || loading || registeringInvoiceSupplier}
               className="rounded-lg bg-[#001F3F] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
               {invoiceAnalyzing ? "Reading invoice…" : "Read invoice with Epoch AI"}
@@ -1443,6 +1461,18 @@ export default function SupplierPayableForm({
                       </span>
                     ))}
                   </p>
+                )}
+                {invoiceSupplierName && !supplierId && invoiceSupplierMatches.length === 0 && (
+                  <InvoiceSupplierRegistration
+                    suggestedName={invoiceSupplierName}
+                    suggestedService={invoiceDraft.draft.serviceDescription}
+                    defaultCategory={category}
+                    defaultCurrency={invoiceDraft.draft.currency ?? currency}
+                    categories={SERVICE_CATEGORY_OPTIONS}
+                    onRegistered={linkRegisteredInvoiceSupplier}
+                    onBusy={setRegisteringInvoiceSupplier}
+                    onRefresh={() => router.refresh()}
+                  />
                 )}
                 <button
                   type="button"
@@ -2272,9 +2302,7 @@ export default function SupplierPayableForm({
       <div className="flex flex-wrap gap-3">
         <button
           type="submit"
-          disabled={
-            loading
-          }
+          disabled={loading || registeringInvoiceSupplier}
           className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#760000] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading
@@ -2286,9 +2314,7 @@ export default function SupplierPayableForm({
           type="submit"
           name="submitForApproval"
           value="true"
-          disabled={
-            loading
-          }
+          disabled={loading || registeringInvoiceSupplier}
           className="rounded-xl bg-[#001F3F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002d59] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading

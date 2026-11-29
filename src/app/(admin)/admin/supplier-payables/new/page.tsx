@@ -11,6 +11,7 @@ export default async function NewSupplierPayablePage() {
       select: {
         id: true,
         name: true,
+        legalName: true,
         preferred: true,
         country: true,
         city: true,
