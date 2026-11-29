@@ -31,6 +31,10 @@ type RequestSource = Pick<CustomTourRequest,
 
 const dateOnly = (date: Date | null) => date?.toISOString().slice(0, 10) ?? "";
 
+export function readPreferredTravelMonth(notes?: string | null) {
+  return notes?.match(/^Preferred travel month:[\t ]*(\d{4}-(?:0[1-9]|1[0-2]))[\t ]*\r?$/m)?.[1] ?? null;
+}
+
 export function buildQuoteRequestHandoff(request: RequestSource, tourTitle?: string) {
   const startDate = dateOnly(request.startDate);
   const endDate = dateOnly(request.endDate);
@@ -43,7 +47,7 @@ export function buildQuoteRequestHandoff(request: RequestSource, tourTitle?: str
   const noteLines = (request.notes ?? "").split(/\r?\n/);
   const note = (label: string) =>
     noteLines.find(line => line.startsWith(label))?.slice(label.length).trim();
-  const preferredMonth = note("Preferred travel month:");
+  const preferredMonth = readPreferredTravelMonth(request.notes);
   const flightAirport = note("International flight departure airport/city:");
   const mass = note("Mass preference:") || (request.dailyMassRequested ? "Daily Mass" : "");
   const priest = note("Priest / Chaplain:") || (request.priestTraveling ? "Yes" : "");

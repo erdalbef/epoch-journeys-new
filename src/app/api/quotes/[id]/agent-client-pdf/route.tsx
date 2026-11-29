@@ -90,6 +90,7 @@ export async function POST(
       include: {
         tour: true,
         departureDate: true,
+        request: { select: { notes: true } },
       },
     });
 

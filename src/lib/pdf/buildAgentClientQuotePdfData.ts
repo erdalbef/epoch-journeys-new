@@ -1,4 +1,5 @@
 import { operationalDisplayBasis } from "@/lib/quotes/operationalSupplierRates";
+import { readPreferredTravelMonth } from "@/lib/quotes/quoteRequestHandoff";
 
 type PaxPricingRow = {
   paxCount: number;
@@ -11,6 +12,8 @@ type PaxPricingRow = {
 };
 
 type ComplimentarySetup = {
+  complimentaryMode?: "AUTOMATIC" | "MANUAL";
+  manualComplimentaryPassengers?: number;
   useFreePlaceRule?: boolean;
   freePlaceRatio?: number;
   priestComplimentary?: boolean;
@@ -90,6 +93,7 @@ type QuoteWithRelations = {
   termsAndNotes: string | null;
   quoteBuilderSummary: unknown;
   tour?: QuoteTour | null;
+  request?: { notes: string | null } | null;
 };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -127,7 +131,7 @@ function resolvePrice(
     return manual;
   }
 
-  return calculated > 0 ? calculated : manual;
+  return pricingMode || calculated > 0 ? calculated : manual;
 }
 
 function parseLocalDate(value: string | null | undefined): Date | null {
@@ -248,128 +252,46 @@ function buildBriefItinerary(
   detailedItinerary: string | null | undefined,
   startDate: string | null | undefined
 ) {
-  const source =
-    quoteBriefItinerary?.trim() ||
-    overviewItinerary?.trim() ||
-    detailedItinerary?.trim() ||
-    "";
+  const clean = (value?: string | null) => (value ?? "")
+    .replace(/\r/g, "")
+    .replace(/^[\t ]*#{1,6}[\t ]+(?=(?:\*\*)?Day\s+\d)/gim, "")
+    .replace(/\*\*/g, "")
+    .trim();
+  const saved = clean(quoteBriefItinerary);
+  const detailed = clean(detailedItinerary);
+  const overview = clean(overviewItinerary);
+  const dayHeaderRegex = /(?:^|\n)[\t ]*Day[\t ]*(\d+)\b[\t ]*[-–—,:.]?[\t ]*([^\n]*)/gi;
+  const hasNumberedDays = (text: string) => !text.matchAll(dayHeaderRegex).next().done;
 
-  if (!source) {
-    return [];
+  // Previous Admin edit screens could copy the unnumbered overview into the draft.
+  // Prefer real day headings when that copied text is still the saved brief.
+  const manual = saved && (saved !== overview || hasNumberedDays(saved)) ? saved : "";
+  const normalized = manual || [detailed, overview].find(hasNumberedDays) || "";
+  const start = parseLocalDate(startDate);
+  const matches = Array.from(normalized.matchAll(dayHeaderRegex));
+  const makeDay = (dayNumber: number, details: string) => ({
+    dayNumber,
+    dateLabel: start ? formatItineraryDate(addCalendarDays(start, dayNumber - 1)) : `Day ${dayNumber}`,
+    details: compactItineraryText(details),
+  });
+
+  if (matches.length) {
+    const briefItinerary = matches.map((match, index) => {
+      const dayNumber = Math.max(Number(match[1]) || index + 1, 1);
+      const blockStart = (match.index ?? 0) + match[0].length;
+      const heading = stripExistingDayAndDate(match[2]);
+      const body = normalized.slice(blockStart, matches[index + 1]?.index).trim();
+      return makeDay(dayNumber, [heading, body].filter(Boolean).join(". "));
+    });
+    return { journeyOverview: null, briefItinerary };
   }
 
-  const start =
-    parseLocalDate(startDate);
-
-  const normalized =
-    source
-      .replace(/\r/g, "")
-      .trim();
-
-  const dayHeaderRegex =
-    /(?:^|\n)[\t ]*Day[\t ]*(\d+)[\t ]*[-–—,:.]?[\t ]*([^\n]*)/gi;
-
-  const matches =
-    Array.from(
-      normalized.matchAll(dayHeaderRegex)
-    );
-
-  if (matches.length > 0) {
-    return matches.map(
-      (match, index) => {
-        const dayNumber =
-          Math.max(
-            Number(match[1]) || index + 1,
-            1
-          );
-
-        const blockStart =
-          (match.index ?? 0) +
-          match[0].length;
-
-        const blockEnd =
-          index + 1 < matches.length
-            ? matches[index + 1].index ?? normalized.length
-            : normalized.length;
-
-        const heading =
-          stripExistingDayAndDate(
-            match[2] || ""
-          );
-
-        const body =
-          normalized
-            .slice(
-              blockStart,
-              blockEnd
-            )
-            .trim();
-
-        const details =
-          compactItineraryText(
-            [heading, body]
-              .filter(Boolean)
-              .join(
-                body && heading
-                  ? ". "
-                  : ""
-              )
-          );
-
-        const date =
-          start
-            ? addCalendarDays(
-                start,
-                dayNumber - 1
-              )
-            : null;
-
-        return {
-          dayNumber,
-          dateLabel:
-            date
-              ? formatItineraryDate(date)
-              : `Day ${dayNumber}`,
-          details,
-        };
-      }
-    );
+  const lines = manual.split("\n").map(stripExistingDayAndDate).filter(Boolean);
+  if (lines.length < 2) {
+    return { briefItinerary: [], journeyOverview: manual || overview || detailed || null };
   }
 
-  const lines =
-    normalized
-      .split("\n")
-      .map((line) =>
-        stripExistingDayAndDate(
-          line
-        )
-      )
-      .filter(Boolean);
-
-  return lines.map(
-    (line, index) => {
-      const date =
-        start
-          ? addCalendarDays(
-              start,
-              index
-            )
-          : null;
-
-      return {
-        dayNumber:
-          index + 1,
-        dateLabel:
-          date
-            ? formatItineraryDate(date)
-            : `Day ${index + 1}`,
-        details:
-          compactItineraryText(
-            line
-          ),
-      };
-    }
-  );
+  return { journeyOverview: null, briefItinerary: lines.map((line, index) => makeDay(index + 1, line)) };
 }
 
 function buildComplimentaryPolicy(
@@ -381,6 +303,10 @@ function buildComplimentaryPolicy(
     return freePassengers > 0
       ? `${freePassengers} complimentary place${freePassengers === 1 ? "" : "s"} included for this group.`
       : null;
+  }
+
+  if (setup.complimentaryMode === "MANUAL") {
+    return `This quotation includes ${freePassengers} complimentary place${freePassengers === 1 ? "" : "s"} for this group.`;
   }
 
   const lines: string[] = [];
@@ -423,13 +349,13 @@ function buildComplimentaryPolicy(
 
   if (additional > 0) {
     lines.push(
-      `${additional} additional complimentary traveler${additional === 1 ? " is" : "s are"} included.`
+      `${additional} additional complimentary pilgrim${additional === 1 ? " is" : "s are"} included.`
     );
   }
 
   if (freePassengers > 0) {
     lines.push(
-      `Current quotation basis: ${payingPassengers} paying + ${freePassengers} complimentary = ${payingPassengers + freePassengers} travelers.`
+      `Current quotation basis: ${payingPassengers} paying + ${freePassengers} complimentary = ${payingPassengers + freePassengers} pilgrims.`
     );
   }
 
@@ -448,7 +374,34 @@ export function buildAgentClientQuotePdfData(quote: QuoteWithRelations) {
     : [];
 
   const payingPassengers = toNumber(summary?.payingPassengers);
-  const freePassengers = toNumber(summary?.freePassengers);
+  const freePassengers = toNumber(summary?.freePassengers ??
+    (summary?.complimentarySetup?.complimentaryMode === "MANUAL"
+      ? summary.complimentarySetup.manualComplimentaryPassengers : undefined));
+
+  const pricingRows = new Map(paxPricingRows.filter(row => toNumber(row?.paxCount) > 0).map(row => [
+    toNumber(row.paxCount),
+    {
+      paxCount: toNumber(row.paxCount),
+      singlePrice: resolvePrice(summary?.pricingMode, row.manualSinglePrice, row.calculatedSinglePrice),
+      doubleTwinPrice: resolvePrice(summary?.pricingMode, row.manualDoubleTwinPrice, row.calculatedDoubleTwinPrice),
+      triplePrice: resolvePrice(summary?.pricingMode, row.manualTriplePrice, row.calculatedTriplePrice),
+    },
+  ]));
+  if (payingPassengers > 0) {
+    const tier = pricingRows.get(payingPassengers);
+    pricingRows.set(payingPassengers, {
+      paxCount: payingPassengers,
+      singlePrice: toNumber(quote.clientSinglePrice ?? tier?.singlePrice),
+      doubleTwinPrice: toNumber(quote.clientDoubleTwinPrice ?? tier?.doubleTwinPrice),
+      triplePrice: toNumber(quote.clientTriplePrice ?? tier?.triplePrice),
+    });
+  }
+
+  const preferredMonth = readPreferredTravelMonth(quote.request?.notes);
+  const preferredTravelPeriod = preferredMonth
+    ? new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(`${preferredMonth}-15T12:00:00Z`))
+    : null;
 
   const hotels = Array.isArray(summary?.hotels) ? summary.hotels : [];
   const operationalRows = Array.isArray(summary?.operationalCostRows)
@@ -530,7 +483,8 @@ export function buildAgentClientQuotePdfData(quote: QuoteWithRelations) {
 
     startDate: summary?.startDate || null,
     endDate: summary?.endDate || null,
-    totalPassengers: toNumber(summary?.totalPassengers),
+    preferredTravelPeriod,
+    totalPassengers: toNumber(summary?.totalPassengers ?? payingPassengers + freePassengers),
     freePassengers,
     payingPassengers,
 
@@ -540,7 +494,7 @@ export function buildAgentClientQuotePdfData(quote: QuoteWithRelations) {
       freePassengers
     ),
 
-    briefItinerary: buildBriefItinerary(
+    ...buildBriefItinerary(
       summary?.briefItinerary,
       quote.tour?.overviewItinerary,
       quote.tour?.itinerary,
@@ -553,23 +507,8 @@ export function buildAgentClientQuotePdfData(quote: QuoteWithRelations) {
     optionalHotels,
     optionalServices,
 
-    paxPricingRows: paxPricingRows.map((row) => ({
-      paxCount: toNumber(row.paxCount),
-      singlePrice: resolvePrice(
-        summary?.pricingMode,
-        row.manualSinglePrice,
-        row.calculatedSinglePrice
-      ),
-      doubleTwinPrice: resolvePrice(
-        summary?.pricingMode,
-        row.manualDoubleTwinPrice,
-        row.calculatedDoubleTwinPrice
-      ),
-      triplePrice: resolvePrice(
-        summary?.pricingMode,
-        row.manualTriplePrice,
-        row.calculatedTriplePrice
-      ),
-    })),
+    paxPricingRows: [...pricingRows.values()]
+      .filter(row => row.singlePrice > 0 || row.doubleTwinPrice > 0 || row.triplePrice > 0)
+      .sort((a, b) => a.paxCount - b.paxCount),
   };
 }

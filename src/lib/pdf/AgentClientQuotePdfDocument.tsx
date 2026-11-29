@@ -549,6 +549,7 @@ export default function AgentClientQuotePdfDocument(props: Props) {
 
     startDate,
     endDate,
+    preferredTravelPeriod,
     totalPassengers,
     freePassengers,
     payingPassengers,
@@ -556,6 +557,7 @@ export default function AgentClientQuotePdfDocument(props: Props) {
     paxPricingRows,
     complimentaryPolicy,
     briefItinerary,
+    journeyOverview,
     optionalHotels,
     optionalServices,
 
@@ -631,8 +633,8 @@ export default function AgentClientQuotePdfDocument(props: Props) {
                   <Text style={styles.metaLabel}>Travel Dates</Text>
                   <Text style={styles.metaValue}>
                     {startDate || endDate
-                      ? `${formatDate(startDate)} - ${formatDate(endDate)}`
-                      : "-"}
+                      ? [startDate, endDate].filter(Boolean).map(formatDate).join(" - ")
+                      : preferredTravelPeriod ? `${preferredTravelPeriod} (preferred)` : "To be confirmed"}
                   </Text>
                 </View>
               </View>
@@ -650,15 +652,22 @@ export default function AgentClientQuotePdfDocument(props: Props) {
               <Text style={styles.infoValue}>{payingPassengers ?? 0}</Text>
             </View>
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Complimentary Travelers</Text>
+              <Text style={styles.infoLabel}>Complimentary Pilgrims</Text>
               <Text style={styles.infoValue}>{freePassengers ?? 0}</Text>
             </View>
             <View style={styles.infoRowLast}>
-              <Text style={styles.infoLabel}>Total Travelers</Text>
+              <Text style={styles.infoLabel}>Total Pilgrims</Text>
               <Text style={styles.infoValue}>{totalPassengers ?? 0}</Text>
             </View>
           </View>
         </View>
+
+        {journeyOverview && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Journey Overview</Text>
+            <Text style={styles.bodyText}>{journeyOverview}</Text>
+          </View>
+        )}
 
         {briefItinerary.length > 0 ? (
           <View style={styles.section}>
@@ -713,7 +722,7 @@ export default function AgentClientQuotePdfDocument(props: Props) {
 
           <View style={styles.table}>
             <View style={styles.tableHeader}>
-              <Text style={[styles.tableHeaderText, styles.colPax]}>Paying Pax</Text>
+              <Text style={[styles.tableHeaderText, styles.colPax]}>Paying Pilgrims</Text>
               <Text style={[styles.tableHeaderText, styles.colPrice]}>Double/Twin</Text>
               <Text style={[styles.tableHeaderText, styles.colPrice]}>Single</Text>
               <Text style={[styles.tableHeaderText, styles.colPrice]}>Triple</Text>
@@ -730,7 +739,7 @@ export default function AgentClientQuotePdfDocument(props: Props) {
               ))
             ) : (
               <View style={styles.tableRow}>
-                <Text>No passenger pricing available.</Text>
+                <Text style={styles.bodyText}>NET rates are to be confirmed.</Text>
               </View>
             )}
           </View>

@@ -1892,10 +1892,8 @@ export default function QuoteCreateForm({
       return;
     }
 
-    setBriefItinerary(mode === "create" ? labeledQuoteBriefItinerary(selectedTour).briefItinerary
-      : selectedTour.overviewItinerary?.trim() || selectedTour.itinerary?.trim() || "");
+    setBriefItinerary(labeledQuoteBriefItinerary(selectedTour).briefItinerary);
   }, [
-    mode,
     tourId,
     tours,
     briefItineraryTouched,
