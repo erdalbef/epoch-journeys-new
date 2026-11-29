@@ -60,7 +60,7 @@ export async function readReviewDocument(
   let text: string;
   try {
     if (extension === "pdf") {
-      text = (await readPdfTextRows(bytes, 15)).flat(2).join(" ");
+      text = (await readPdfTextRows(bytes, { maxPages: 15 })).flat(2).join(" ");
     } else if (extension === "docx" || extension === "xlsx" || extension === "xls") {
       const sections = extension === "docx" ? await readWordDocument(bytes) : await readExcelDocument(bytes, extension === "xls");
       text = sections.flatMap(({ blocks }) =>

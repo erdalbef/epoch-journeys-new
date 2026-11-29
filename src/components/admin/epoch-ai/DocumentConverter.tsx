@@ -56,7 +56,7 @@ export default function DocumentConverter() {
         <FileDown className="h-4 w-4" /> Convert document
       </h2>
       <p className="mb-3 text-xs leading-relaxed text-slate-600">
-        Convert a text-readable PDF to Word or Excel, or a Word or Excel file to PDF. Up to 4 MB.
+        Convert PDF to Word or Excel, or Word or Excel to PDF. Up to 4 MB.
       </p>
       <form onSubmit={handleConvert} className="space-y-3">
         <input type="file" accept=".pdf,.docx,.xlsx,.xls" aria-label="Document to convert" disabled={busy}
@@ -92,7 +92,7 @@ export default function DocumentConverter() {
         {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
         {downloaded && <p role="status" className="break-all text-xs text-emerald-800">Download started for {downloaded}.</p>}
       </form>
-      <p className="mt-3 text-xs text-slate-600">Conversion preserves readable text and cells. Check the layout and tables before sharing.</p>
+      <p className="mt-3 text-xs text-slate-600">Scanned PDFs use OCR. Check the text, numbers and layout before sharing.</p>
     </section>
   );
 }

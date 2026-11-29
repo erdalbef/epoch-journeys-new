@@ -1,8 +1,11 @@
 import { join, sep } from "node:path";
 
-import type { TextItem } from "pdfjs-dist/types/src/display/api";
+import type { PDFDocumentProxy, TextItem } from "pdfjs-dist/types/src/display/api";
 
 import { DocumentConversionError } from "./conversionFormats";
+
+export type PdfTextToken = Pick<TextItem, "str" | "transform" | "width" | "height">;
+type PdfOcr = (pdf: PDFDocumentProxy, pages: number[]) => Promise<Map<number, PdfTextToken[]>>;
 
 type Fragment = { x: number; y: number; end: number; height: number; text: string; spaceBefore: boolean; spaceAfter: boolean };
 
@@ -10,7 +13,7 @@ const MAX_PAGES = 80;
 const MAX_CHARACTERS = 180_000;
 const MAX_CELLS = 15_000;
 
-function pageRows(items: TextItem[]): string[][] {
+function pageRows(items: PdfTextToken[]): string[][] {
   const fragments = items.flatMap(({ str, transform, width, height }) => {
     const text = str.trim();
     const x = transform[4];
@@ -43,7 +46,10 @@ function pageRows(items: TextItem[]): string[][] {
   });
 }
 
-export async function readPdfTextRows(data: Uint8Array, maxPages = MAX_PAGES): Promise<string[][][]> {
+export async function readPdfTextRows(
+  data: Uint8Array,
+  { maxPages = MAX_PAGES, ocr }: { maxPages?: number; ocr?: PdfOcr } = {},
+): Promise<string[][][]> {
   if (new TextDecoder().decode(data.subarray(0, 5)) !== "%PDF-") {
     throw new DocumentConversionError("Choose a valid PDF file.");
   }
@@ -67,9 +73,19 @@ export async function readPdfTextRows(data: Uint8Array, maxPages = MAX_PAGES): P
     if (pdf.numPages > maxPages) {
       throw new DocumentConversionError(`This PDF has ${pdf.numPages} pages. The limit is ${maxPages} pages.`);
     }
-    const pages = [];
+    const pages: string[][][] = [];
     let characters = 0;
     let cells = 0;
+    function storePage(number: number, textItems: PdfTextToken[]) {
+      const rows = pageRows(textItems);
+      characters += textItems.reduce((total, item) => total + item.str.length, 0);
+      cells += rows.reduce((total, row) => total + row.length, 0);
+      if (characters > MAX_CHARACTERS || cells > MAX_CELLS) {
+        throw new DocumentConversionError("This PDF contains too much text. Convert fewer pages at a time.");
+      }
+      pages[number - 1] = rows;
+    }
+
     const unreadablePages = [];
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const page = await pdf.getPage(number);
@@ -79,18 +95,19 @@ export async function readPdfTextRows(data: Uint8Array, maxPages = MAX_PAGES): P
         const rawText = textItems.map((item) => item.str).join("");
         const badCharacters = rawText.match(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ufffd]/g)?.length ?? 0;
         if (!rawText.trim() || badCharacters > rawText.length * 0.02) unreadablePages.push(number);
-        characters += rawText.length;
-        if (characters > MAX_CHARACTERS) throw new DocumentConversionError("The PDF contains too much text to convert in one request.");
-        const rows = pageRows(textItems);
-        cells += rows.reduce((total, row) => total + row.length, 0);
-        if (cells > MAX_CELLS) throw new DocumentConversionError("The PDF contains too many text cells. Convert fewer pages at a time.");
-        pages.push(rows);
+        else storePage(number, textItems);
       } finally {
         page.cleanup();
       }
     }
-    if (unreadablePages.length) {
-      throw new DocumentConversionError(`PDF page(s) ${unreadablePages.join(", ")} have no usable text. Run OCR or export a text-readable PDF, then try again.`);
+
+    if (ocr && unreadablePages.length) {
+      const recognized = await ocr(pdf, unreadablePages);
+      for (const [number, items] of recognized) storePage(number, items);
+    }
+    const emptyPages = unreadablePages.filter((number) => !pages[number - 1]?.length);
+    if (emptyPages.length) {
+      throw new DocumentConversionError(`PDF page(s) ${emptyPages.join(", ")} have no usable text. Try a clearer scan or a text-readable PDF.`);
     }
     return pages;
   } catch (error) {

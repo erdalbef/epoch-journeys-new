@@ -8,6 +8,7 @@ import { Document as WordDocument, Packer, Paragraph, Table, TableCell, TableRow
 import { utils, write } from "xlsx";
 
 import { DocumentConversionError, type ConversionSource, type ConversionTarget } from "./conversionFormats";
+import { recognizePdfPages } from "./localPdfOcr";
 import { readPdfTextRows } from "./pdfTextRows";
 import { readExcelDocument, readWordDocument, type DocumentSection } from "./readOfficeDocument";
 
@@ -82,7 +83,7 @@ function pdfExcel(pages: string[][][]) {
 export async function convertDocument(data: Uint8Array, source: ConversionSource, target: ConversionTarget) {
   try {
     if (source === "pdf") {
-      const pages = await readPdfTextRows(data);
+      const pages = await readPdfTextRows(data, { ocr: recognizePdfPages });
       return target === "docx" ? pdfWord(pages) : pdfExcel(pages);
     }
     const sections = source === "docx" ? await readWordDocument(data) : await readExcelDocument(data, source === "xls");

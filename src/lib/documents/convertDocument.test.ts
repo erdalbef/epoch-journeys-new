@@ -1,3 +1,4 @@
+import { createCanvas } from "@napi-rs/canvas";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { read, utils, write } from "xlsx";
 import { describe, expect, it, vi } from "vitest";
@@ -53,9 +54,29 @@ describe("document conversion", () => {
     expect((await readPdfTextRows(output)).flat(2).join(" ")).toContain("Adobe 19.99");
   });
 
+  it("uses local OCR to extract an amount from a scanned PDF", async () => {
+    const canvas = createCanvas(900, 320);
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 900, 320);
+    context.fillStyle = "#000";
+    context.font = "50px sans-serif";
+    context.fillText("Adobe Invoice", 50, 110);
+    context.fillText("Amount: 19.99 EUR", 50, 210);
+    const pdf = await PDFDocument.create();
+    const image = await pdf.embedPng(canvas.toBuffer("image/png"));
+    pdf.addPage([450, 160]).drawImage(image, { x: 0, y: 0, width: 450, height: 160 });
+
+    const xlsx = await convertDocument(await pdf.save(), "pdf", "xlsx");
+    const workbook = read(xlsx, { type: "buffer" });
+    const rows = utils.sheet_to_json<string[]>(workbook.Sheets["Page 1"], { header: 1 });
+    expect(rows.flat().join(" ")).toContain("Adobe Invoice");
+    expect(rows.flat().join(" ")).toContain("19.99 EUR");
+  }, 15_000);
+
   it("reports an unreadable PDF instead of generating an empty document", async () => {
     const pdf = await PDFDocument.create();
     pdf.addPage();
-    await expect(convertDocument(await pdf.save(), "pdf", "docx")).rejects.toThrow("no usable text");
+    await expect(readPdfTextRows(await pdf.save())).rejects.toThrow("no usable text");
   });
 });
