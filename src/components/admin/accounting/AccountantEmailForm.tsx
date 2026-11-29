@@ -15,6 +15,8 @@ import {
   TriangleAlert,
 } from "lucide-react";
 
+import SavedDocumentReviewPanel from "./SavedDocumentReviewPanel";
+
 type Props = {
   year: number;
   month: number;
@@ -403,6 +405,8 @@ Epoch Journeys OOD`
           )}
         </div>
       </section>
+
+      <SavedDocumentReviewPanel key={`${year}-${month}`} year={year} month={month} />
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {emails.map(

@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
+import DocumentConverter from "./DocumentConverter";
+
 type Option = { id: string; label: string; detail: string };
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -213,6 +215,12 @@ export default function EpochAiWorkspace() {
                 {selected && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                   <p className="font-bold text-emerald-900">Selected: {selected.label}</p>
                   <p className="mt-1 text-emerald-800">{selected.detail}</p>
+                  {kind === "accounting" && /^\d{4}-\d{2}$/.test(selected.label) && (
+                    <a href={`/admin/accounting/${selected.label.replace("-", "/")}`}
+                      className="mt-2 block font-semibold text-emerald-900 underline">
+                      Open Monthly Accounting to review saved documents
+                    </a>
+                  )}
                   <button type="button" onClick={() => { void findRecords(kind, search); }} className="mt-2 font-semibold text-emerald-900 underline">Change selection</button>
                 </div>}
               </div>
@@ -228,6 +236,7 @@ export default function EpochAiWorkspace() {
               className="mt-2 flex items-center gap-1 text-xs font-medium text-[#8B0000]"><X className="h-3 w-3" /> Remove {document.name}</button>}
             <p className="mt-3 text-[11px] leading-relaxed text-slate-500">Files are sent for this request only. They are not saved in Epoch AI. Reattach for detailed follow-up analysis. Scanned Office files may need OCR outside this initial version.</p>
           </section>
+          <DocumentConverter />
         </aside>
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
