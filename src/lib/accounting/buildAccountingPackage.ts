@@ -1,7 +1,6 @@
 import {
   AccountingCategory,
   BankTransactionDirection,
-  ExpenseApprovalStatus,
   ExpensePaymentStatus,
   PaymentRecordStatus,
 } from "@prisma/client";
@@ -10,6 +9,7 @@ import { existsSync } from "fs";
 import path from "path";
 import { PassThrough } from "stream";
 
+import { monthlyAdditionalExpenseFilter, PART_1_CATEGORIES, PART_2_CATEGORIES } from "./periodReadiness";
 import { db } from "@/lib/db";
 import { readFinanceFile } from "@/lib/storage/finansFileStorage";
 
@@ -29,20 +29,6 @@ export type AccountingPackageResult = {
   includedFileCount: number;
   missingFiles: string[];
 };
-
-const PART_1_CATEGORIES: AccountingCategory[] = [
-  AccountingCategory.BANK_STATEMENTS,
-  AccountingCategory.SALES_INCOME,
-  AccountingCategory.EXPENSES_PURCHASES,
-  AccountingCategory.CASH,
-];
-
-const PART_2_CATEGORIES: AccountingCategory[] = [
-  AccountingCategory.EMPLOYEES_ACCOUNTABLE_PERSONS,
-  AccountingCategory.OWNER_PERSONAL_PAYMENTS,
-  AccountingCategory.OTHER_DOCUMENTS,
-  AccountingCategory.TRIP_GROUP_DOCUMENTATION,
-];
 
 const CATEGORY_FOLDER_NAMES: Record<
   AccountingCategory,
@@ -874,22 +860,7 @@ export async function buildAccountingPackage({
       }),
 
       db.expense.findMany({
-        where: {
-          currency: "EUR",
-          expenseDate: {
-            gte: periodStart,
-            lt: periodEnd,
-          },
-          paymentStatus: {
-            not: ExpensePaymentStatus.CANCELLED,
-          },
-          approvalStatus: {
-            notIn: [
-              ExpenseApprovalStatus.REJECTED,
-              ExpenseApprovalStatus.CANCELLED,
-            ],
-          },
-        },
+        where: monthlyAdditionalExpenseFilter(periodStart, periodEnd),
         select: {
           id: true,
           expenseDate: true,

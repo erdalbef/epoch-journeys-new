@@ -1,8 +1,9 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { findAccountingMonths, loadAccountingMonthContext } from "./finance/accountingMonthContext";
 
-export type EpochAiContextType = "supplier" | "quote" | "none";
+export type EpochAiContextType = "supplier" | "quote" | "accounting" | "none";
 
 export type ContextOption = {
   id: string;
@@ -11,14 +12,15 @@ export type ContextOption = {
 };
 
 export function isContextType(value: unknown): value is EpochAiContextType {
-  return value === "none" || value === "supplier" || value === "quote";
+  return value === "none" || value === "supplier" || value === "quote" || value === "accounting";
 }
 
 export async function findEpochAiRecords(
-  type: "supplier" | "quote",
+  type: Exclude<EpochAiContextType, "none">,
   rawQuery: string,
 ): Promise<ContextOption[]> {
   const q = rawQuery.trim().slice(0, 80);
+  if (type === "accounting") return findAccountingMonths(q);
   const contains = { contains: q, mode: "insensitive" as const };
   if (type === "supplier") {
     const records = await db.supplier.findMany({
@@ -71,6 +73,7 @@ export async function loadEpochAiContext(
 ): Promise<string | null> {
   if (type === "none") return null;
   if (!id || id.length > 128) throw new Error("Select a record from the results.");
+  if (type === "accounting") return loadAccountingMonthContext(id);
   if (type === "supplier") {
     const supplier = await db.supplier.findUnique({
       where: { id },

@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/authOptions";
 import { checkEpochAiRateLimit } from "@/lib/epoch-ai/aiRateLimit";
 import { isContextType, loadEpochAiContext } from "@/lib/epoch-ai/context";
 import { readAiAttachment } from "@/lib/epoch-ai/documentText";
+import { FINANCE_WORKFLOW_INSTRUCTIONS } from "@/lib/epoch-ai/finance/financeWorkflowInstructions";
 import { isTrustedEpochAiOrigin } from "@/lib/epoch-ai/trustedOrigin";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
     const contextId = form.get("contextId");
     const selectedId = typeof contextId === "string" ? contextId : "";
     if (contextType !== "none" && !selectedId) {
-      return NextResponse.json({ error: "Select a valid supplier or quotation first." }, { status: 400 });
+      return NextResponse.json({ error: "Select a valid supplier, quotation or accounting month first." }, { status: 400 });
     }
     const snapshot = await loadEpochAiContext(contextType, selectedId);
     const uploaded = form.get("document");
@@ -128,7 +129,7 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           model: process.env.EPOCH_AI_MODEL?.trim() || "gpt-4.1-mini",
           store: false,
-          instructions: INSTRUCTIONS,
+          instructions: INSTRUCTIONS + FINANCE_WORKFLOW_INSTRUCTIONS,
           input,
           max_output_tokens: 1_800,
         }),

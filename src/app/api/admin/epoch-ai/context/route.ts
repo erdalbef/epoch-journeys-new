@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { findEpochAiRecords } from "@/lib/epoch-ai/context";
+import { findEpochAiRecords, isContextType } from "@/lib/epoch-ai/context";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const type = url.searchParams.get("type");
-    if (type !== "supplier" && type !== "quote") {
+    if (!isContextType(type) || type === "none") {
       return NextResponse.json({ error: "Invalid record type." }, { status: 400 });
     }
     const results = await findEpochAiRecords(type, url.searchParams.get("q") ?? "");

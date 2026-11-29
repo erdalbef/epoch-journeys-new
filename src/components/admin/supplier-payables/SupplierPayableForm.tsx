@@ -20,6 +20,7 @@ import {
   MAX_INVOICE_DRAFT_BYTES,
 } from "@/lib/epoch-ai/finance/invoiceDocument";
 import { readInvoiceDraftResponse } from "@/lib/epoch-ai/finance/readInvoiceDraftResponse";
+import { invoiceEntryAdvice } from "@/lib/epoch-ai/finance/invoiceEntryAdvice";
 import InvoiceSupplierRegistration, { type RegisteredInvoiceSupplier } from "./InvoiceSupplierRegistration";
 
 type InvoiceDraft = Awaited<ReturnType<typeof readInvoiceDraftResponse>>;
@@ -631,6 +632,8 @@ export default function SupplierPayableForm({
   const [invoiceAnalysisError, setInvoiceAnalysisError] = useState("");
   const [registeringInvoiceSupplier, setRegisteringInvoiceSupplier] = useState(false);
   const invoiceSupplierName = invoiceDraft?.draft.supplierName?.trim() ?? "";
+  const entryAdvice = invoiceDraft ? invoiceEntryAdvice(invoiceDraft.draft) : "REVIEW";
+  const reviewAsOverhead = entryAdvice === "ADDITIONAL_EXPENSE" || entryAdvice === "REVIEW_OVERHEAD";
   const invoiceSupplierMatches = invoiceSupplierName ? suppliers.filter((item) =>
     [item.name, item.legalName].some((name) => normalize(name) === normalize(invoiceSupplierName)),
   ) : [];
@@ -1462,7 +1465,23 @@ export default function SupplierPayableForm({
                     ))}
                   </p>
                 )}
-                {invoiceSupplierName && !supplierId && invoiceSupplierMatches.length === 0 && (
+                {reviewAsOverhead && (
+                  <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                    <p className="font-semibold text-amber-900">
+                      {entryAdvice === "ADDITIONAL_EXPENSE"
+                        ? `Suggested workflow: Additional Expenses · ${invoiceDraft.draft.purpose === "OFFICE_SOFTWARE" ? "Software / " : ""}Overhead`
+                        : "Review this overhead document’s currency and document type before recording it"}
+                    </p>
+                    <p>Check for an existing expense or payable. Verify that the supporting invoice is filed in the appropriate Accounting month.</p>
+                    <a className="font-semibold text-[#001F3F] underline" href="/admin/finance/expenses" target="_blank" rel="noreferrer">
+                      Open Additional Expenses
+                    </a>
+                  </div>
+                )}
+                {entryAdvice === "SUPPLIER_PAYABLE" && (
+                  <p className="font-medium text-slate-800">Suggested workflow: Supplier Payables. Verify the linked tour service.</p>
+                )}
+                {invoiceSupplierName && !supplierId && invoiceSupplierMatches.length === 0 && !reviewAsOverhead && (
                   <InvoiceSupplierRegistration
                     suggestedName={invoiceSupplierName}
                     suggestedService={invoiceDraft.draft.serviceDescription}

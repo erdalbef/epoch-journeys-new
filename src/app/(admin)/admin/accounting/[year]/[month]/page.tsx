@@ -30,6 +30,7 @@ import {
   UserRound,
 } from "lucide-react";
 
+import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
 import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -396,10 +397,6 @@ export default async function AccountingMonthPage({
 
   const totalDocuments = period.documents.length + period.bankStatements.length;
 
-  const uncategorizedCount = period.documents.filter(
-    (document) => !document.accountingCategory,
-  ).length;
-
   const populatedCategories = categoryDefinitions.filter(
     (definition) => (categoryCounts.get(definition.category) ?? 0) > 0,
   ).length;
@@ -443,53 +440,19 @@ export default async function AccountingMonthPage({
     "/admin/finance/reconciliation";
 
   const hasEurBankStatement = period.bankStatements.length > 0;
+  const {
+    uncategorizedCount,
+    part1ItemCount: part1DocumentCount,
+    part2DocumentCount,
+    ready: monthlyReady,
+    issueCount: readinessIssueCount,
+  } = accountingPeriodReadiness(period.documents, period.bankStatements.length, postedCashTransactions.length);
   const hasUncategorizedDocuments = uncategorizedCount > 0;
-
-  const part1Categories = new Set<AccountingCategory>([
-    AccountingCategory.BANK_STATEMENTS,
-    AccountingCategory.SALES_INCOME,
-    AccountingCategory.EXPENSES_PURCHASES,
-    AccountingCategory.CASH,
-  ]);
-
-  const part2Categories = new Set<AccountingCategory>([
-    AccountingCategory.EMPLOYEES_ACCOUNTABLE_PERSONS,
-    AccountingCategory.OWNER_PERSONAL_PAYMENTS,
-    AccountingCategory.OTHER_DOCUMENTS,
-    AccountingCategory.TRIP_GROUP_DOCUMENTATION,
-  ]);
-
-  const part1FinanceDocumentCount = period.documents.filter(
-    (document) =>
-      document.accountingCategory !== null &&
-      part1Categories.has(document.accountingCategory),
-  ).length;
-
-  const part2DocumentCount = period.documents.filter(
-    (document) =>
-      document.accountingCategory !== null &&
-      part2Categories.has(document.accountingCategory),
-  ).length;
-
-  const part1DocumentCount =
-    part1FinanceDocumentCount +
-    period.bankStatements.length +
-    postedCashTransactions.length;
-
   const hasPart1Package = part1DocumentCount > 0;
 
   const periodAlreadySubmitted =
     period.status === AccountingPeriodStatus.SUBMITTED ||
     period.status === AccountingPeriodStatus.CLOSED;
-
-  const monthlyReady =
-    hasEurBankStatement && !hasUncategorizedDocuments && hasPart1Package;
-
-  const readinessIssueCount = [
-    !hasEurBankStatement,
-    hasUncategorizedDocuments,
-    !hasPart1Package,
-  ].filter(Boolean).length;
 
   const bankRelevantDocuments = period.documents.filter(
     (document) => Boolean(document.bankTransactionId),

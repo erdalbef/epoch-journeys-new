@@ -20,6 +20,7 @@ import {
 import {
   db,
 } from "@/lib/db";
+import { accountingPeriodReadiness } from "@/lib/accounting/periodReadiness";
 
 type RequestBody = {
   year?: number;
@@ -221,43 +222,11 @@ export async function POST(
         );
       }
 
-      const uncategorizedCount =
-        period.documents.filter(
-          (document) =>
-            !document.accountingCategory,
-        ).length;
-
-      const part1Categories =
-        new Set([
-          "BANK_STATEMENTS",
-          "SALES_INCOME",
-          "EXPENSES_PURCHASES",
-          "CASH",
-        ]);
-
-      const part1FinanceDocumentCount =
-        period.documents.filter(
-          (document) =>
-            document.accountingCategory !==
-              null &&
-            part1Categories.has(
-              document.accountingCategory,
-            ),
-        ).length;
-
-      const part1ItemCount =
-        part1FinanceDocumentCount +
-        period.bankStatements.length +
-        period.cashTransactions.length;
-
-      const hasEurBankStatement =
-        period.bankStatements.length >
-        0;
-
-      const ready =
-        hasEurBankStatement &&
-        uncategorizedCount === 0 &&
-        part1ItemCount > 0;
+      const { ready } = accountingPeriodReadiness(
+        period.documents,
+        period.bankStatements.length,
+        period.cashTransactions.length,
+      );
 
       if (!ready) {
         return NextResponse.json(

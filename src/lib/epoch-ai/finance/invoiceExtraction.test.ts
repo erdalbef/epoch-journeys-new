@@ -1,5 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 import { validateInvoiceExtraction } from "./invoiceExtraction";
+import { invoiceEntryAdvice } from "./invoiceEntryAdvice";
 
 describe("Epoch AI invoice extraction validation", () => {
   const valid = {
@@ -50,5 +51,19 @@ describe("Epoch AI invoice extraction validation", () => {
         approvedByAI: true,
       })
     ).toThrow();
+  });
+
+  it("routes evidenced office software to Additional Expenses and reviews non-EUR and credit documents manually", () => {
+    const software = validateInvoiceExtraction({
+      ...valid,
+      supplierName: "Adobe Systems Software Ireland Ltd",
+      serviceDescription: "Acrobat Pro subscription",
+      purpose: "OFFICE_SOFTWARE",
+    });
+    expect(invoiceEntryAdvice(software)).toBe("ADDITIONAL_EXPENSE");
+    expect(invoiceEntryAdvice({ ...software, currency: "USD" })).toBe("REVIEW_OVERHEAD");
+    expect(invoiceEntryAdvice({ ...software, documentType: "CREDIT_NOTE" })).toBe("REVIEW_OVERHEAD");
+    expect(invoiceEntryAdvice({ ...software, serviceDescription: null })).toBe("REVIEW");
+    expect(invoiceEntryAdvice({ ...valid, purpose: "TOUR_SUPPLIER_SERVICE" })).toBe("SUPPLIER_PAYABLE");
   });
 });

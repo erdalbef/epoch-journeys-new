@@ -26,6 +26,7 @@ RULES:
   only when its meaning is unambiguous.
 - Use YYYY-MM-DD for invoice and due dates when the full dates are unambiguous.
 - Classify the document type from the file as proforma, deposit invoice, final invoice or credit note. Use null if unclear.
+- Report a purpose only when the invoiced service makes it clear. Use OFFICE_SOFTWARE for office software licenses or subscriptions such as Adobe Acrobat. Use OTHER_OVERHEAD for clearly administrative costs such as bank fees, office rent or administrative services. Use TOUR_SUPPLIER_SERVICE for a clearly identified group tour service, such as group hotel accommodation, contracted coach or local guides. Use null if the purpose is uncertain or mixed. Do not infer purpose from the supplier's name, currency, or presence in a CRM.
 - For a credit note report the positive value of the credit.
 - Use null for every field that cannot be established reliably.
 - Do not guess, invent, or calculate missing invoice figures.
@@ -115,6 +116,7 @@ export async function extractSupplierInvoice(document: InvoiceDocument) {
                   "invoiceTotal",
                   "currency",
                   "serviceDescription",
+                  "purpose",
                   "evidence",
                 ],
                 properties: {
@@ -129,6 +131,10 @@ export async function extractSupplierInvoice(document: InvoiceDocument) {
                   invoiceTotal: { type: ["string", "null"] },
                   currency: { type: ["string", "null"] },
                   serviceDescription: { type: ["string", "null"] },
+                  purpose: {
+                    type: ["string", "null"],
+                    enum: ["OFFICE_SOFTWARE", "OTHER_OVERHEAD", "TOUR_SUPPLIER_SERVICE", null],
+                  },
                   evidence: { type: ["string", "null"] },
                 },
               },

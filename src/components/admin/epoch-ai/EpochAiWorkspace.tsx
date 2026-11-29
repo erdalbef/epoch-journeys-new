@@ -5,8 +5,8 @@ import {
   BrainCircuit, FileText, LoaderCircle, MessageSquareText,
   Search, ShieldCheck, Sparkles, X,
 } from "lucide-react";
+import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
-type RecordKind = "none" | "supplier" | "quote";
 type Option = { id: string; label: string; detail: string };
 type Message = { role: "user" | "assistant"; content: string };
 
@@ -15,7 +15,14 @@ const suggestions = [
   "Review the selected supplier's hotel rates and point out any missing prices or reconfirmation risks.",
   "Review this quotation for pricing or service issues without changing its calculations.",
   "Summarize the attached document, extract key dates and costs, and identify items for approval.",
+  "Review the selected accounting month. What needs attention before we send the package to our accountant?",
 ];
+
+const recordSearch = {
+  supplier: { label: "Search suppliers", placeholder: "Hotel / supplier name", empty: "suppliers", recent: "Recently updated suppliers" },
+  quote: { label: "Search quotations", placeholder: "Quote number, tour or destination", empty: "saved quotations", recent: "Recent quotations" },
+  accounting: { label: "Search accounting months", placeholder: "YYYY or YYYY-MM", empty: "accounting months", recent: "Recent accounting months" },
+} as const;
 
 export default function EpochAiWorkspace() {
   const [kind, setKind] = useState<RecordKind>("none");
@@ -105,7 +112,7 @@ export default function EpochAiWorkspace() {
     const prompt = question.trim();
     if (prompt.length < 2 || busy) return;
     if (kind !== "none" && !selected) {
-      setError("Please select a supplier or quotation from search results first.");
+      setError("Select a supplier, quotation or accounting month from the results first.");
       return;
     }
     setBusy(true);
@@ -158,13 +165,14 @@ export default function EpochAiWorkspace() {
         <aside className="space-y-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#001F3F]"><Search className="h-4 w-4" /> Record context</h2>
-            <p className="mb-4 text-xs leading-relaxed text-slate-600">Choose a supplier or quotation when you want AI to review existing information. No other database records are shared.</p>
+            <p className="mb-4 text-xs leading-relaxed text-slate-600">Choose a supplier, quotation or accounting month to review. Accounting context shares dates, status and summary counts.</p>
             <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor="epoch-context-type">Select source</label>
             <select id="epoch-context-type" value={kind} onChange={(event) => changeKind(event.target.value as RecordKind)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="none">No record selected</option>
               <option value="supplier">Supplier CRM</option>
               <option value="quote">Quotation</option>
+              <option value="accounting">Accounting month</option>
             </select>
             {kind !== "none" && (
               <div className="mt-3 space-y-3">
@@ -174,8 +182,8 @@ export default function EpochAiWorkspace() {
                 }}>
                   <input value={search}
                     onChange={(event) => { setSearch(event.target.value); resetSearchResults(); }}
-                    aria-label={kind === "supplier" ? "Search suppliers" : "Search quotations"}
-                    placeholder={kind === "supplier" ? "Hotel / supplier name" : "Quote number, tour or destination"}
+                    aria-label={recordSearch[kind].label}
+                    placeholder={recordSearch[kind].placeholder}
                     className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                   <button type="submit" disabled={searching}
                     className="rounded-xl bg-[#001F3F] px-3 text-xs font-semibold text-white disabled:opacity-50">
@@ -185,13 +193,13 @@ export default function EpochAiWorkspace() {
                 {searchError && <p role="alert" className="text-xs text-red-700">{searchError}</p>}
                 {searchComplete && !options.length && (
                   <p role="status" className="text-xs text-slate-600">
-                    {kind === "quote"
-                      ? search.trim() ? "No saved quotations match this search." : "There are no saved quotations yet."
-                      : search.trim() ? "No suppliers match this search." : "There are no suppliers yet."}
+                    {search.trim()
+                      ? `No ${recordSearch[kind].empty} match this search.`
+                      : `There are no ${recordSearch[kind].empty} yet.`}
                   </p>
                 )}
                 {searchComplete && options.length > 0 && !search.trim() && (
-                  <p className="text-xs font-semibold text-slate-600">{kind === "quote" ? "Recent quotations" : "Recently updated suppliers"}</p>
+                  <p className="text-xs font-semibold text-slate-600">{recordSearch[kind].recent}</p>
                 )}
                 {options.length > 0 && <div className="max-h-60 space-y-1 overflow-auto rounded-xl border border-slate-200 p-1">
                   {options.map((item) => (

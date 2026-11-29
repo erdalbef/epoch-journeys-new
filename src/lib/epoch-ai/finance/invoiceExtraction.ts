@@ -24,6 +24,7 @@ export const invoiceExtractionSchema = z.object({
   invoiceTotal: moneySchema.nullable(),
   currency: currencySchema.nullable(),
   serviceDescription: z.string().max(2000).nullable(),
+  purpose: z.enum(["OFFICE_SOFTWARE", "OTHER_OVERHEAD", "TOUR_SUPPLIER_SERVICE"]).nullable().optional(),
   evidence: z.string().max(2000).nullable(),
 }).strict();
 

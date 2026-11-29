@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { quote } = vi.hoisted(() => ({ quote: { findUnique: vi.fn(), findMany: vi.fn() } }));
+const { quote, accountingPeriod, expense, bankStatementLine } = vi.hoisted(() => ({
+  quote: { findUnique: vi.fn(), findMany: vi.fn() },
+  accountingPeriod: { findUnique: vi.fn(), findMany: vi.fn() },
+  expense: { count: vi.fn() },
+  bankStatementLine: { count: vi.fn() },
+}));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/db", () => ({ db: { quote } }));
+vi.mock("@/lib/db", () => ({ db: { quote, accountingPeriod, expense, bankStatementLine } }));
 
-import { findEpochAiRecords } from "./context";
+import { findEpochAiRecords, loadEpochAiContext } from "./context";
 
 const draft = {
   id: "quote-1", title: null, quoteReference: null, quoteNumber: 7,
@@ -44,5 +49,54 @@ describe("Epoch AI quotation lookup", () => {
       ]) },
     }));
     expect(quote.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("Epoch AI accounting month review", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  it("finds the requested month and rejects invalid search dates", async () => {
+    accountingPeriod.findMany.mockResolvedValue([{ id: "period-1", year: 2026, month: 9, status: "REVIEW" }]);
+
+    expect(await findEpochAiRecords("accounting", "2026-09")).toEqual([
+      { id: "period-1", label: "2026-09", detail: "REVIEW" },
+    ]);
+    expect(accountingPeriod.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { year: 2026, month: 9 } }));
+    expect(await findEpochAiRecords("accounting", "2026-13")).toEqual([]);
+    expect(accountingPeriod.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the month checks and supporting-document gaps from aggregate data", async () => {
+    accountingPeriod.findUnique.mockResolvedValue({
+      id: "period-1", year: 2026, month: 9, status: "REVIEW", dueDate: null, submittedAt: null, closedAt: null,
+      documents: [
+        { accountingCategory: "EXPENSES_PURCHASES", bankTransaction: { statementLine: null } },
+        { accountingCategory: "OTHER_DOCUMENTS", bankTransaction: null },
+        { accountingCategory: null, bankTransaction: null },
+      ],
+      _count: { bankStatements: 1, cashTransactions: 1 },
+    });
+    expense.count.mockResolvedValueOnce(7).mockResolvedValueOnce(3);
+    bankStatementLine.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+
+    const snapshot = await loadEpochAiContext("accounting", "period-1");
+
+    expect(snapshot).toContain("stored file availability and delivery have not been verified");
+    expect(JSON.parse(snapshot!.split("\n")[1])).toMatchObject({
+      accountingPage: "/admin/accounting/2026/9",
+      status: "REVIEW",
+      monthlyReadiness: { ready: false, part1ItemCount: 3, part2DocumentCount: 1, uncategorizedCount: 1, issueCount: 1 },
+      additionalExpenseSummaryRows: 7,
+      additionalExpensesWithoutLinkedClassifiedFinanceDocument: 3,
+      unmatchedEurStatementLines: 2,
+      matchedEurStatementLinesWithoutLinkedFinanceDocuments: 1,
+      financeDocumentsAwaitingStatementMatch: 1,
+    });
+    expect(expense.count).toHaveBeenCalledWith({ where: {
+      currency: "EUR",
+      expenseDate: { gte: new Date("2026-09-01"), lt: new Date("2026-10-01") },
+      paymentStatus: { not: "CANCELLED" },
+      approvalStatus: { notIn: ["REJECTED", "CANCELLED"] },
+    } });
   });
 });
