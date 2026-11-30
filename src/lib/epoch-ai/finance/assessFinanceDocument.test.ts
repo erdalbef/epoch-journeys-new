@@ -7,6 +7,8 @@ vi.mock("@/lib/db", () => ({ db: {} }));
 
 const invoice = {
   module: "expense", category: "EXPENSES_PURCHASES", documentKind: "Software invoice",
+  uploadType: "EXPENSE_INVOICE", uploadSubcategory: "Other Supplier Invoice / Receipt",
+  tourReference: null, bookingReference: null,
   counterparty: "Adobe", reference: "INV-12345", documentDate: "2026-09-18", amount: "19.99",
   currency: "EUR", evidence: "Software subscription on page 1.", missing: [],
 };

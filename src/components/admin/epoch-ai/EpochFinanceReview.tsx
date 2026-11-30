@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import AccountingDocumentUploadForm from "@/components/admin/accounting/AccountingDocumentUploadForm";
 import SavedDocumentReviewPanel from "@/components/admin/accounting/SavedDocumentReviewPanel";
 import {
   accountingCategoryLabels, FINANCE_DOCUMENT_ACCEPT, financeDocumentRoutes,
 } from "@/lib/accounting/financeDocumentRouting";
-import type { FinanceDocumentAssessment } from "@/lib/epoch-ai/finance/assessFinanceDocument";
+import type { FinanceDocumentReview } from "@/app/api/admin/epoch-ai/finance/documents/route";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
 const routeLink = "font-semibold text-[#8B0000] underline";
@@ -16,7 +18,8 @@ export default function EpochFinanceReview() {
   const [period, setPeriod] = useState(() => new Date().toISOString().slice(0, 7));
   const [saved, setSaved] = useState<SavedFinanceDocument | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [assessment, setAssessment] = useState<FinanceDocumentAssessment | null>(null);
+  const [assessment, setAssessment] = useState<FinanceDocumentReview | null>(null);
+  const [reviewingDraft, setReviewingDraft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
@@ -24,11 +27,11 @@ export default function EpochFinanceReview() {
   const [year, month] = period.split("-").map(Number);
   const validPeriod = Number.isInteger(year) && year >= 2000 && year <= 2100 && month >= 1 && month <= 12;
   const destination = assessment?.module ? financeDocumentRoutes[assessment.module] : null;
-  const filingParams = new URLSearchParams();
-  if (assessment?.category) filingParams.set("category", assessment.category);
-  const filingHref = destination?.href === financeDocumentRoutes.statement.href
-    ? "/admin/accounting/bank-statements/upload"
-    : `/admin/accounting/upload?${filingParams}`;
+  const accountingUpload = assessment?.accountingUpload;
+  const existingUpload = accountingUpload?.duplicate ?? (saved ? {
+    label: saved.title, href: `/api/admin/finance/documents/${encodeURIComponent(saved.id)}/download`,
+  } : null);
+  const controlsDisabled = busy || reviewingDraft;
 
   async function assess() {
     if (!file && !saved) return;
@@ -57,7 +60,7 @@ export default function EpochFinanceReview() {
         <div className="grid gap-4 md:grid-cols-2">
           <label className="block text-sm font-medium">
             Upload a document
-            <input ref={fileInput} type="file" accept={FINANCE_DOCUMENT_ACCEPT} disabled={busy}
+            <input ref={fileInput} type="file" accept={FINANCE_DOCUMENT_ACCEPT} disabled={controlsDisabled}
               onChange={(event) => {
                 const chosen = event.target.files?.[0] ?? null;
                 setAssessment(null);
@@ -74,7 +77,7 @@ export default function EpochFinanceReview() {
               className="mt-2 block w-full text-sm file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold" />
             <span className="mt-1 block text-xs text-slate-600">PDF, image, Word, Excel, CSV or text · 4 MB per file</span>
           </label>
-          <SavedFinanceDocumentPicker selected={saved} disabled={busy} onSelect={(item) => {
+          <SavedFinanceDocumentPicker selected={saved} disabled={controlsDisabled} onSelect={(item) => {
             setSaved(item);
             setAssessment(null);
             setError("");
@@ -85,7 +88,7 @@ export default function EpochFinanceReview() {
           }} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" disabled={busy || (!file && !saved)} onClick={() => void assess()}
+          <button type="button" disabled={controlsDisabled || (!file && !saved)} onClick={() => void assess()}
             className="inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? "Assessing…" : "Assess document"}
           </button>
@@ -114,13 +117,31 @@ export default function EpochFinanceReview() {
                 {assessment.existing.map(({ label, href }) => <li key={href}><a className={routeLink} href={href}>{label}</a></li>)}
               </ul>
             </details>}
-            {destination && <div className="flex flex-wrap gap-4">
-              <a href={destination.href} className={routeLink}>Open {destination.label}</a>
-              {assessment.category && !saved && <a href={filingHref} className={routeLink}>Open Accounting upload</a>}
-            </div>}
+            {existingUpload && <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
+              Already uploaded. <a href={existingUpload.href} className="font-semibold underline">{existingUpload.label}</a>
+            </p>}
+            {accountingUpload && !accountingUpload.duplicate &&
+              <p className="text-sm text-slate-700">No matching upload found.</p>}
+            <div className="flex flex-wrap items-center gap-4">
+              {destination && <a href={destination.href} className={routeLink}>Open {destination.label}</a>}
+              {assessment.module === "statement" && <Link href="/admin/accounting/bank-statements/upload" className={routeLink}>Open Bank Statement upload</Link>}
+              {file && accountingUpload && !accountingUpload.duplicate && !reviewingDraft &&
+                <button type="button" onClick={() => setReviewingDraft(true)}
+                  className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white">
+                  Review filled Accounting form
+                </button>}
+            </div>
           </div>
         )}
       </section>
+      {reviewingDraft && file && accountingUpload && (
+        <section aria-label="Filled Accounting document form" className="space-y-4">
+          <h2 className="text-lg font-bold text-[#001F3F]">Review Accounting document</h2>
+          <AccountingDocumentUploadForm options={accountingUpload.options} defaultYear={year} defaultMonth={month}
+            defaultCategory="EXPENSES_PURCHASES"
+            assisted={{ file, draft: accountingUpload.draft, onClose: () => setReviewingDraft(false) }} />
+        </section>
+      )}
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="block text-sm font-semibold">

@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
 import { MAX_INVOICE_DRAFT_BYTES } from "@/lib/epoch-ai/finance/invoiceDocument";
+import { findLegacyAccountingOriginal, hashFinanceOriginal } from "@/lib/accounting/accountingUploadDuplicate";
+import { prepareAccountingDocument } from "@/lib/epoch-ai/finance/prepareAccountingDocument";
 import { authOptions } from "@/lib/authOptions";
 import { assessFinanceDocument } from "@/lib/epoch-ai/finance/assessFinanceDocument";
 import {
@@ -57,10 +59,18 @@ export async function POST(request: Request) {
     if (file && file.size > MAX_INVOICE_DRAFT_BYTES) {
       return NextResponse.json({ error: "Choose a document up to 4 MB." }, { status: 413 });
     }
-    const document = file ? await prepareFinanceDocument(file.name, new Uint8Array(await file.arrayBuffer()))
+    const bytes = file ? new Uint8Array(await file.arrayBuffer()) : null;
+    const document = file && bytes ? await prepareFinanceDocument(file.name, bytes)
       : await loadSavedFinanceDocument(savedId ?? "", userId);
-    const assessment = await assessFinanceDocument(document, savedId);
-    return NextResponse.json(assessment, { headers: privateHeaders });
+    const hash = file && bytes && /\.(pdf|docx|xls|xlsx|csv|jpe?g|png)$/i.test(file.name)
+      ? hashFinanceOriginal(bytes) : null;
+    const [assessment, legacyOriginal] = await Promise.all([
+      assessFinanceDocument(document, savedId),
+      file && hash ? findLegacyAccountingOriginal(hash, file) : null,
+    ]);
+    const accountingUpload = file && hash && assessment.module !== "statement"
+      ? await prepareAccountingDocument(assessment, file.name, hash, legacyOriginal) : null;
+    return NextResponse.json({ ...assessment, accountingUpload }, { headers: privateHeaders });
   } catch (error) {
     if (error instanceof FinanceDocumentInputError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
@@ -69,3 +79,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "The document assessment could not be completed." }, { status: 503 });
   }
 }
+
+export type FinanceDocumentReview = Awaited<ReturnType<typeof assessFinanceDocument>> & {
+  accountingUpload: Awaited<ReturnType<typeof prepareAccountingDocument>> | null;
+};
