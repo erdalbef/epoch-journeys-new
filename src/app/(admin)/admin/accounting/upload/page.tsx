@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { db } from "@/lib/db";
+import { accountingCategoryLabels } from "@/lib/accounting/financeDocumentRouting";
 
 export const dynamic = "force-dynamic";
 
@@ -21,45 +22,10 @@ type PageProps = {
   }>;
 };
 
-const accountingCategories = [
-  {
-    value: AccountingCategory.BANK_STATEMENTS,
-    label: "01 – Bank Statements",
-  },
-  {
-    value: AccountingCategory.SALES_INCOME,
-    label: "02 – Sales / Income",
-  },
-  {
-    value: AccountingCategory.EXPENSES_PURCHASES,
-    label: "03 – Expenses / Purchases",
-  },
-  {
-    value: AccountingCategory.CASH,
-    label: "04 – Cash",
-  },
-  {
-    value:
-      AccountingCategory.EMPLOYEES_ACCOUNTABLE_PERSONS,
-    label:
-      "05 – Employees / Accountable Persons",
-  },
-  {
-    value:
-      AccountingCategory.OWNER_PERSONAL_PAYMENTS,
-    label: "06 – Owner / Personal Payments",
-  },
-  {
-    value:
-      AccountingCategory.OTHER_DOCUMENTS,
-    label: "07 – Other Documents",
-  },
-  {
-    value:
-      AccountingCategory.TRIP_GROUP_DOCUMENTATION,
-    label: "08 – Trip / Group Documentation",
-  },
-];
+const accountingCategories = Object.entries(accountingCategoryLabels).map(([value, label], index) => ({
+  value,
+  label: `${String(index + 1).padStart(2, "0")} – ${label}`,
+}));
 
 const documentTypes = [
   {

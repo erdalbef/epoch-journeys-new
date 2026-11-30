@@ -9,15 +9,15 @@ import { readPdfTextRows } from "@/lib/documents/pdfTextRows";
 import { readWordDocument, readExcelDocument } from "@/lib/documents/readOfficeDocument";
 import { normalizeEvidence } from "./savedDocumentMatching";
 
-const MAX_BYTES = 4 * 1024 * 1024;
+export const MAX_SAVED_FINANCE_DOCUMENT_BYTES = 4 * 1024 * 1024;
 
-async function readStoredFile(locator: string): Promise<Uint8Array> {
+export async function readStoredFinanceDocument(locator: string): Promise<Uint8Array> {
   if (locator.startsWith("/uploads/")) {
     const root = await realpath(resolve("public", "uploads"));
     const file = await realpath(resolve("public", locator.slice(1)));
     if (!file.startsWith(root + sep)) throw new Error("Invalid file");
     const info = await stat(file);
-    if (!info.isFile() || info.size > MAX_BYTES) throw new Error("Invalid file");
+    if (!info.isFile() || info.size > MAX_SAVED_FINANCE_DOCUMENT_BYTES) throw new Error("Invalid file");
     return readFile(file);
   }
 
@@ -30,12 +30,12 @@ async function readStoredFile(locator: string): Promise<Uint8Array> {
   if (url.hostname.endsWith(".private.blob.vercel-storage.com")) {
     const file = await get(url.href, { access: "private", abortSignal });
     if (!file?.stream) throw new Error("Original file unavailable");
-    return readBoundedStream(file.stream, MAX_BYTES);
+    return readBoundedStream(file.stream, MAX_SAVED_FINANCE_DOCUMENT_BYTES);
   }
   if (url.hostname.endsWith(".public.blob.vercel-storage.com")) {
     const file = await fetch(url, { cache: "no-store", redirect: "error", signal: abortSignal });
     if (!file.ok || !file.body) throw new Error("Original file unavailable");
-    return readBoundedStream(file.body, MAX_BYTES);
+    return readBoundedStream(file.body, MAX_SAVED_FINANCE_DOCUMENT_BYTES);
   }
   throw new Error("Invalid storage location");
 }
@@ -46,11 +46,12 @@ export type OriginalReviewStatus =
 export async function readReviewDocument(
   document: { storagePath: string; fileSize: number; originalFileName: string },
   references: (string | null)[],
+  onTextRead?: (text: string) => void,
 ): Promise<OriginalReviewStatus> {
-  if (document.fileSize > MAX_BYTES) return "not-checked";
+  if (document.fileSize > MAX_SAVED_FINANCE_DOCUMENT_BYTES) return "not-checked";
   let bytes: Uint8Array;
   try {
-    bytes = await readStoredFile(document.storagePath);
+    bytes = await readStoredFinanceDocument(document.storagePath);
     if (!bytes.length) return "unavailable";
   } catch {
     return "unavailable";
@@ -66,6 +67,8 @@ export async function readReviewDocument(
       text = sections.flatMap(({ blocks }) =>
         blocks.flatMap((block) => "text" in block ? [block.text] : block.rows.flat()),
       ).join(" ");
+    } else if (extension === "txt" || extension === "csv" || extension === "md") {
+      text = Buffer.from(bytes).toString("utf8");
     } else {
       return "available";
     }
@@ -74,6 +77,8 @@ export async function readReviewDocument(
   }
 
   const contents = ` ${normalizeEvidence(text)} `;
+  if (!contents.trim()) return "unreadable";
+  onTextRead?.(contents);
   return references.some((reference) => {
     const normalized = normalizeEvidence(reference);
     return normalized.length >= 5 && contents.includes(` ${normalized} `);

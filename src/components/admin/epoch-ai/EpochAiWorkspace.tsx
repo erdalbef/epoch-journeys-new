@@ -8,6 +8,7 @@ import {
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
 import DocumentConverter from "./DocumentConverter";
+import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
 type Option = { id: string; label: string; detail: string };
 type Message = { role: "user" | "assistant"; content: string };
@@ -38,6 +39,7 @@ export default function EpochAiWorkspace() {
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<Message[]>([]);
   const [document, setDocument] = useState<File | null>(null);
+  const [savedDocument, setSavedDocument] = useState<SavedFinanceDocument | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -107,6 +109,7 @@ export default function EpochAiWorkspace() {
       return;
     }
     setDocument(file);
+    if (file) setSavedDocument(null);
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -126,6 +129,7 @@ export default function EpochAiWorkspace() {
       data.set("contextType", kind);
       data.set("contextId", selected?.id ?? "");
       if (document) data.set("document", document, document.name);
+      if (savedDocument) data.set("savedDocumentId", savedDocument.id);
       const response = await fetch("/api/admin/epoch-ai/chat", { method: "POST", body: data });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Epoch AI request failed.");
@@ -234,7 +238,16 @@ export default function EpochAiWorkspace() {
               className="block w-full text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold" />
             {document && <button type="button" onClick={() => { setDocument(null); if (uploadRef.current) uploadRef.current.value = ""; }}
               className="mt-2 flex items-center gap-1 text-xs font-medium text-[#8B0000]"><X className="h-3 w-3" /> Remove {document.name}</button>}
-            <p className="mt-3 text-[11px] leading-relaxed text-slate-500">Files are sent for this request only. They are not saved in Epoch AI. Reattach for detailed follow-up analysis. Scanned Office files may need OCR outside this initial version.</p>
+            <div className="mt-4 border-t pt-3">
+              <SavedFinanceDocumentPicker selected={savedDocument} disabled={busy} onSelect={(item) => {
+                setSavedDocument(item);
+                if (item) {
+                  setDocument(null);
+                  if (uploadRef.current) uploadRef.current.value = "";
+                  setError("");
+                }
+              }} />
+            </div>
           </section>
           <DocumentConverter />
         </aside>
@@ -242,7 +255,7 @@ export default function EpochAiWorkspace() {
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
             <div className="flex items-center gap-2 text-sm font-bold text-[#001F3F]"><MessageSquareText className="h-5 w-5" /> Assistant</div>
-            <button type="button" onClick={() => { setHistory([]); setError(""); }} className="text-xs font-semibold text-[#8B0000] hover:underline">New conversation</button>
+            <button type="button" onClick={() => { setHistory([]); setError(""); setSavedDocument(null); }} className="text-xs font-semibold text-[#8B0000] hover:underline">New conversation</button>
           </div>
           <div className="max-h-[590px] min-h-[360px] space-y-4 overflow-y-auto p-5" aria-live="polite">
             {history.length === 0 ? (

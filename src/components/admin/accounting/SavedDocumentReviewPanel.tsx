@@ -18,6 +18,7 @@ const reviewLabels: Record<OriginalReviewStatus, string> = {
 const matchLabels = {
   linked: "Recorded link",
   possible: "Possible match",
+  "internal-transfer": "Recorded internal transfer",
   "no-document": "No document found",
 } as const;
 
@@ -39,7 +40,9 @@ function DocumentEvidence({ document }: { document: SavedDocumentReview["awaitin
   );
 }
 
-export default function SavedDocumentReviewPanel({ year, month }: { year: number; month: number }) {
+export default function SavedDocumentReviewPanel({
+  year, month, financeScope = false,
+}: { year: number; month: number; financeScope?: boolean }) {
   const [review, setReview] = useState<SavedDocumentReview | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -49,7 +52,9 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
     setReview(null);
     setError("");
     try {
-      const response = await fetch(`/api/admin/accounting/review-saved-documents?year=${year}&month=${month}`, {
+      const params = new URLSearchParams({ year: String(year), month: String(month) });
+      if (financeScope) params.set("scope", "finance");
+      const response = await fetch(`/api/admin/accounting/review-saved-documents?${params}`, {
         method: "POST",
         cache: "no-store",
       });
@@ -76,7 +81,9 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
         </button>
       </div>
       <p className="mt-2 text-slate-600">
-        Compare this month’s EUR movements by bank payment date with invoices and receipts already saved in Epoch Journeys. Results are for your review.
+        {financeScope
+          ? "Compare imported bank movements with saved Finance evidence and look for ledger payments that lack a statement match. Findings are for your review."
+          : "Compare this month’s EUR movements by bank payment date with invoices and receipts already saved in Epoch Journeys. Results are for your review."}
       </p>
       <div aria-live="polite">
         {error && <p className="mt-3 text-amber-900">{error}</p>}
@@ -87,8 +94,20 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
 
             </p>
             {!review.movementCount && (
-              <p className="text-amber-900">Import EUR bank movements for this month to compare payments with saved documents.</p>
+              <p className="text-amber-900">
+                {financeScope && review.statementCount
+                  ? "No eligible imported movements were found for this month."
+                  : `Import ${financeScope ? "bank" : "EUR bank"} movements for this month to compare payments with saved documents.`}
+              </p>
             )}
+            {review.statementsWithoutMovements.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-amber-900">
+              <p className="font-semibold">Statements on file with no imported movements this month</p>
+              <ul className="mt-1 space-y-1">
+                {review.statementsWithoutMovements.map(({ id, account, currency }) => <li key={id}>
+                  <a className="underline" href={`/admin/finance/bank-statements/${encodeURIComponent(id)}`}>{account} · {currency}</a>
+                </li>)}
+              </ul>
+            </div>}
             {review.originalReviewLimited && <p>Some originals were outside this review’s file or time limits.</p>}
             {review.unavailableOriginals.length > 0 && (
               <details className="rounded-lg border border-amber-200 p-3">
@@ -106,7 +125,8 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
             {review.movementCount > 0 && (
               <details open className="rounded-lg border border-slate-200 p-3">
                 <summary className="cursor-pointer font-semibold">
-                  {review.linkedCount} recorded link(s), {review.possibleCount} movement(s) with possible matches, {review.withoutDocumentCount} with no document found
+                  {review.linkedCount} recorded link(s), {review.possibleCount} possible match(es), {review.withoutDocumentCount} with no document found
+                  {financeScope && ` · ${review.rows.filter((row) => row.evidenceGap).length} evidence check(s)`}
                 </summary>
                 <ul className="mt-3 max-h-[32rem] space-y-3 overflow-y-auto">
                   {review.rows.map((row) => (
@@ -122,6 +142,9 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
                       <p className={row.status === "linked" ? "text-emerald-800" : "text-amber-900"}>
                         {matchLabels[row.status]}{row.matchCount > 1 ? ` (${row.matchCount} documents)` : ""}
                       </p>
+                      {row.evidenceGap && <p className="text-amber-900">
+                        {row.evidenceGap} {row.recordHref && <a href={row.recordHref} className="underline">Open record</a>}
+                      </p>}
                       {row.recordedMatchMismatch && <p className="text-amber-900">The recorded ledger link disagrees with this movement.</p>}
                       {row.documents.length > 0 && (
                         <ul className="mt-2 space-y-2 border-l border-slate-200 pl-3">
@@ -135,11 +158,27 @@ export default function SavedDocumentReviewPanel({ year, month }: { year: number
                 </ul>
               </details>
             )}
-            {review.movementCount > 0 && review.awaitingPayment.length > 0 && (
+            {review.coverage?.limited && <p className="text-amber-900">Only the first 500 ledger entries were checked.</p>}
+            {!!review.coverage?.gaps.length && (
+              <details open className="rounded-lg border border-slate-200 p-3">
+                <summary className="cursor-pointer font-semibold">
+                  {review.coverage.gaps.length} posted ledger movement(s) without a verified statement match
+                </summary>
+                <ul className="mt-3 max-h-[24rem] space-y-2 overflow-y-auto">
+                  {review.coverage.gaps.map((entry) => <li key={entry.id} className="border-b border-slate-100 pb-2">
+                    <p className="font-medium">{entry.date} · {entry.direction === "OUT" ? "Paid" : "Received"} {entry.currency} {entry.amount.toFixed(2)} · {entry.description}</p>
+                    <p className="text-amber-900">{entry.finding}</p>
+                    <a href={`/admin/finance/bank-accounts/${encodeURIComponent(entry.bankAccountId)}`} className="text-[#8B0000] underline">{entry.account}</a>
+                  </li>)}
+                </ul>
+              </details>
+            )}
+            {(review.movementCount > 0 || financeScope) && review.awaitingPayment.length > 0 && (
               <details className="rounded-lg border border-slate-200 p-3">
                 <summary className="cursor-pointer font-semibold">
-                  {review.awaitingPayment.length} saved invoice or receipt record(s) without a link to these movements
+                  {review.awaitingPayment.length} saved invoice or receipt record(s) without a match in these movements
                 </summary>
+                {financeScope && <p className="mt-1 text-xs text-slate-600">These records may be unpaid or paid in another period.</p>}
                 <ul className="mt-3 max-h-[24rem] space-y-2 overflow-y-auto">
                   {review.awaitingPayment.map((document) => (
                     <li key={document.id} className="border-b border-slate-100 pb-2"><DocumentEvidence document={document} /></li>

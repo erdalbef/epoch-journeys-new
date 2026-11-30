@@ -29,7 +29,9 @@ export async function POST(request: Request) {
   try {
     const userId = (await getServerSession(authOptions))?.user?.id;
     if (!userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-    const result = await reviewSavedDocuments(year, month, userId);
+    const result = searchParams.get("scope") === "finance"
+      ? await reviewSavedDocuments(year, month, userId, true)
+      : await reviewSavedDocuments(year, month, userId);
     return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     console.error("EPOCH_ACCOUNTING_DOCUMENT_REVIEW_FAILED", error instanceof Error ? error.name : "Unknown");

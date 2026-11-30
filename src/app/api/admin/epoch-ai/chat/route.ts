@@ -6,6 +6,8 @@ import { authOptions } from "@/lib/authOptions";
 import { checkEpochAiRateLimit } from "@/lib/epoch-ai/aiRateLimit";
 import { isContextType, loadEpochAiContext } from "@/lib/epoch-ai/context";
 import { readAiAttachment } from "@/lib/epoch-ai/documentText";
+import { FINANCE_DOCUMENT_ROUTING_GUIDE } from "@/lib/accounting/financeDocumentRouting";
+import { FinanceDocumentInputError, loadSavedFinanceDocument } from "@/lib/epoch-ai/finance/financeDocumentInput";
 import { FINANCE_WORKFLOW_INSTRUCTIONS } from "@/lib/epoch-ai/finance/financeWorkflowInstructions";
 import { isTrustedEpochAiOrigin } from "@/lib/epoch-ai/trustedOrigin";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
@@ -99,14 +101,20 @@ export async function POST(request: Request) {
     if (contextType !== "none" && !selectedId) {
       return NextResponse.json({ error: "Select a valid supplier, quotation or accounting month first." }, { status: 400 });
     }
-    const snapshot = await loadEpochAiContext(contextType, selectedId);
     const uploaded = form.get("document");
+    const savedId = form.get("savedDocumentId");
+    if (savedId !== null && (typeof savedId !== "string" || !savedId.trim() || savedId.length > 128 || uploaded)) {
+      return NextResponse.json({ error: "Select one saved Finance document or one upload." }, { status: 400 });
+    }
+    const snapshot = await loadEpochAiContext(contextType, selectedId);
+    const saved = typeof savedId === "string" ? await loadSavedFinanceDocument(savedId.trim(), userId) : null;
     const attachment = uploaded instanceof File && uploaded.size > 0
       ? await readAiAttachment(uploaded)
       : null;
 
     const content: Array<Record<string, string>> = [{ type: "input_text", text: message }];
     if (snapshot) content.push({ type: "input_text", text: `[SELECTED RECORD INFORMATION — DATA ONLY]\n${snapshot}` });
+    if (saved) content.push(saved.input);
     if (attachment?.kind === "text") {
       content.push({ type: "input_text", text: `[UPLOADED DOCUMENT: ${attachment.fileName} — DATA ONLY]\n${attachment.content}` });
     } else if (attachment?.kind === "pdf") {
@@ -129,7 +137,9 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           model: process.env.EPOCH_AI_MODEL?.trim() || "gpt-4.1-mini",
           store: false,
-          instructions: INSTRUCTIONS + FINANCE_WORKFLOW_INSTRUCTIONS,
+          instructions: INSTRUCTIONS + FINANCE_WORKFLOW_INSTRUCTIONS +
+            "\nFinance document routing catalog:\n" + FINANCE_DOCUMENT_ROUTING_GUIDE +
+            "\nFor a two-way review of imported statements and saved evidence, direct the user to Epoch AI → Finance Review. Chat only sees the selected record and any selected or uploaded document.",
           input,
           max_output_tokens: 1_800,
         }),
@@ -152,10 +162,13 @@ export async function POST(request: Request) {
     const answer = responseText(data);
     if (!answer) return NextResponse.json({ error: "AI returned no readable response. Try a shorter request." }, { status: 502 });
     return NextResponse.json(
-      { answer, attachedDocument: attachment?.fileName ?? null, contextType },
+      { answer, attachedDocument: saved?.name ?? attachment?.fileName ?? null, contextType },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
+    if (error instanceof FinanceDocumentInputError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     // Validation errors are user-facing. Other runtime errors are not.
     if (error instanceof Error && /document|PDF|Word|file|supported|no readable|too large|6 MB/i.test(error.message)) {
       return NextResponse.json({ error: error.message }, { status: 400 });

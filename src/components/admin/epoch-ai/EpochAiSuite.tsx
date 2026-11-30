@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import EpochAiWorkspace from "./EpochAiWorkspace";
+import EpochFinanceReview from "./EpochFinanceReview";
 import EpochItineraryAssistant from "./EpochItineraryAssistant";
 import EpochPilgrimageStoryAssistant from "./EpochPilgrimageStoryAssistant";
 import EpochTourDocumentImport from "./EpochTourDocumentImport";
@@ -9,10 +10,11 @@ import type { TourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 import type { PilgrimageStoryDraft } from "@/lib/epoch-ai/pilgrimageStoryDraft";
 import { correctTourDraftWeekdays } from "@/lib/epoch-ai/tourDraftWeekdays";
 
-type Tab = "chat" | "import" | "itinerary" | "story";
+type Tab = "chat" | "finance" | "import" | "itinerary" | "story";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "chat", label: "Chat & Analysis" },
+  { id: "finance", label: "Finance Review" },
   { id: "import", label: "Tour Import" },
   { id: "itinerary", label: "Itinerary Builder" },
   { id: "story", label: "Pilgrimage Story" },
@@ -264,13 +266,17 @@ export default function EpochAiSuite() {
         ))}
       </nav>
 
-      <p className="text-sm text-slate-600">
+      {tab !== "finance" && <p className="text-sm text-slate-600">
         Applying a proposal updates the browser working draft. Save as Tour Draft
         creates an unpublished record in Admin Tours after your confirmation.
-      </p>
+      </p>}
 
       <div className={tab === "chat" ? "" : "hidden"}>
         <EpochAiWorkspace />
+      </div>
+
+      <div className={tab === "finance" ? "" : "hidden"}>
+        <EpochFinanceReview />
       </div>
 
       <div className={tab === "import" ? "" : "hidden"}>
