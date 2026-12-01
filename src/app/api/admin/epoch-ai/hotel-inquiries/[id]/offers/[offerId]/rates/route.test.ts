@@ -20,6 +20,7 @@ vi.mock("@/lib/db", () => ({db: {supplier: db.supplier, supplierCommercialEviden
 
 import { GET } from "@/app/api/admin/quotes/supplier-hotels/route";
 import { fillHotelOfferRateDraft, HOTEL_OFFER_RATE_DRAFT_EVENT, HOTEL_OFFER_RATE_IMPORT_EVENT, hotelOfferPriceQualifier, OFFER_RATE_SOURCE, prepareHotelOfferRateDraft } from "@/lib/epoch-ai/hotelOfferRateDraft";
+import { suggestHotelDinnerChoices } from "@/lib/epoch-ai/hotelDinnerChoices";
 import { readHotelOfferRateEvent } from "@/lib/epoch-ai/hotelOfferWorkflow";
 import { POST } from "./route";
 
@@ -158,6 +159,54 @@ describe("Supplier rates from reviewed hotel offers", () => {
     const record = db.tx.supplierCommercialEvidenceEvent.create.mock.calls[0][0].data;
     expect(record.eventType).toBe(HOTEL_OFFER_RATE_DRAFT_EVENT);
     expect(readHotelOfferRateEvent(record)).toMatchObject({ratesSaved: false, savedDraft: {unit: "", doubleTwin: "239"}});
+  });
+
+  it("prefills the two dinner choices and the conditional room rates separately", () => {
+    const dinner = suggestHotelDinnerChoices({
+      halfBoard: "Dinner options: 3-course dinner at 595 SEK, 2-course dinner at 695 SEK",
+      single: "1280 SEK per single room B&B, 1180 SEK per single room with dinner",
+      doubleTwin: "1360 SEK per double room B&B, 1260 SEK per double room with dinner",
+      triple: "1760 SEK per triple room B&B, 1660 SEK per triple room with dinner",
+    }, "SEK", "PER_ROOM_PER_NIGHT");
+    expect(dinner).toEqual({
+      roomRates: {single: "1180", doubleTwin: "1260", triple: "1660"},
+      choices: [{label: "Three-course dinner", amount: "595"}, {label: "Two-course dinner", amount: "695"}],
+    });
+  });
+
+  it("publishes reviewed dinner choices for the same stay without replacing approved room rates", async () => {
+    expect((await save(approval)).status).toBe(201);
+    const [{data}] = db.tx.supplierRate.createMany.mock.calls[0];
+    const original = db.tx.supplierCommercialEvidenceEvent.create.mock.calls[0][0].data;
+    db.tx.supplierRate.createMany.mockClear();
+    db.tx.supplierCommercialEvidence.findFirst.mockReset().mockResolvedValue({
+      ...currentOffer, hotelInquiry: {tourId: "balkans", supplierId: "hotel", destination: "Belgrade",
+        checkIn: "2027-05-17", checkOut: "2027-05-19"},
+    });
+    db.tx.supplierCommercialEvidenceEvent.findFirst.mockResolvedValue({id: "prior", detail: original.detail});
+    const dinnerChoices = {
+      roomRates: {single: "179", doubleTwin: "219", triple: ""},
+      choices: [{label: "Three-course dinner", amount: "35"}, {label: "Two-course dinner", amount: "40"}],
+    };
+    const payload = {confirmation: "APPROVE_HOTEL_DINNER_CHOICES", revision: "prior", dinnerChoices};
+    expect((await save({...payload, revision: "outdated"})).status).toBe(409);
+    expect((await save(payload)).status).toBe(201);
+    expect(db.tx.supplierRate.createMany).not.toHaveBeenCalled();
+    const approved = {...db.tx.supplierCommercialEvidenceEvent.create.mock.calls[1][0].data, id: "new"};
+    expect(readHotelOfferRateEvent(approved)).toMatchObject({ratesSaved: true, dinnerChoices});
+    db.supplier.findMany.mockResolvedValue([{services: [{rates: data.map((rate: object, index: number) => ({...rate, id: String(index)}))}]}]);
+    db.eligibleOffers.mockResolvedValue([{...currentOffer, acceptanceStatus: "RECORDED_ACCEPTED", events: [approved]}]);
+    const response = await quote("&tourId=balkans&startDate=2027-05-17&endDate=2027-05-19");
+    const result = await response.json();
+    expect(result.hotels[0]).toMatchObject({
+      effectiveCost: {singlePerPersonPerNight: 201, doubleTwinPerPersonPerNight: 121.5},
+      dinnerChoices: [
+        {label: "Three-course dinner", dinnerPerPerson: 35, singlePerPerson: 216, doubleTwinPerPerson: 146.5, triplePerPerson: null},
+        {label: "Two-course dinner", dinnerPerPerson: 40, singlePerPerson: 221, doubleTwinPerPerson: 151.5, triplePerPerson: null},
+      ],
+    });
+    const wrongStay = await quote("&tourId=balkans&startDate=2027-05-18&endDate=2027-05-19");
+    expect((await wrongStay.json()).hotels).toEqual([]);
   });
 
   it("still requires explicit approval before writing rates or a draft", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findUsableQuotePreparationRates } from "./epochQuotePreparation";
 import { convertHotelRateToEuro, parseEcbEuroRates } from "./hotelQuoteExchange";
-import { quoteHotelSnapshot, type QuoteSupplierHotelResult } from "./hotelQuoteSelection";
+import { applyHotelDinnerChoice, quoteHotelSnapshot, type QuoteSupplierHotelResult } from "./hotelQuoteSelection";
 
 const feed = `<?xml version="1.0"?>
 <gesmes:Envelope><Cube><Cube time='2026-11-30'>
@@ -50,6 +50,23 @@ describe("EUR hotel quotation conversion", () => {
       supplierRateExchange: {source: "ECB", sourceCurrency: "SEK", unitsPerEuro: 11.232, date: "2026-11-30"},
       doubleTwinPerPerson: 57.69, triplePerPerson: 0,
     });
+  });
+
+  it("converts both dinner choices and switches between each HB total and the original B&B prices", () => {
+    const converted = convertHotelRateToEuro({...offer, dinnerChoices: [
+      {label: "Three-course dinner", dinnerPerPerson: 595, singlePerPerson: 1775, doubleTwinPerPerson: 1225, triplePerPerson: 1148.33},
+      {label: "Two-course dinner", dinnerPerPerson: 695, singlePerPerson: 1875, doubleTwinPerPerson: 1325, triplePerPerson: 1248.33},
+    ]}, reference);
+    const snapshot = quoteHotelSnapshot(converted, "Jönköping");
+    const [threeCourse, twoCourse] = snapshot.supplierDinnerChoices ?? [];
+    expect(threeCourse).toMatchObject({dinnerPerPerson: 52.97, singlePerPerson: 158.03, doubleTwinPerPerson: 109.06, triplePerPerson: 102.24});
+    expect(twoCourse).toMatchObject({dinnerPerPerson: 61.88, doubleTwinPerPerson: 117.97});
+    expect(applyHotelDinnerChoice(snapshot, threeCourse)).toMatchObject({
+      supplierSelectedDinnerChoice: "Three-course dinner", supplierSelectedMealBasis: "HB",
+      doubleTwinPerPerson: 109.06, supplierDinnerSelected: false, supplierDinnerMeals: 0,
+    });
+    expect(applyHotelDinnerChoice(snapshot, twoCourse).doubleTwinPerPerson).toBe(117.97);
+    expect(applyHotelDinnerChoice(snapshot)).toMatchObject({supplierSelectedMealBasis: "BB", doubleTwinPerPerson: 57.69});
   });
 
   it("preserves unsupported currency, missing exchange rates and separately denominated city tax for review", () => {

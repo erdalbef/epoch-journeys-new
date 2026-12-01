@@ -56,6 +56,13 @@ export function convertHotelRateToEuro(result: QuoteSupplierHotelResult, referen
   return {
     ...result,
     currencyConversion,
+    dinnerChoices: result.dinnerChoices?.map(choice => ({
+      label: choice.label,
+      dinnerPerPerson: roundToEuro(choice.dinnerPerPerson),
+      singlePerPerson: toEuro(choice.singlePerPerson),
+      doubleTwinPerPerson: toEuro(choice.doubleTwinPerPerson),
+      triplePerPerson: toEuro(choice.triplePerPerson),
+    })),
     rate: {
       ...rate,
       currency: "EUR",

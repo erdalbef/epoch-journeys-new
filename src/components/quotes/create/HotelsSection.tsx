@@ -9,7 +9,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
-import { hotelQuoteExchangeLabel, quoteHotelSnapshot, type HotelQuoteExchange, type QuoteSupplierHotelResult } from "@/lib/quotes/hotelQuoteSelection";
+import { applyHotelDinnerChoice, hotelQuoteExchangeLabel, quoteHotelSnapshot, type HotelQuoteExchange, type QuoteHotelDinnerChoice, type QuoteSupplierHotelResult } from "@/lib/quotes/hotelQuoteSelection";
 import { hotelExtraDisplay, hotelExtraOverlapWarnings, type HotelExtraService } from "@/lib/quotes/hotelExtraDisplay";
 
 type HotelRow = {
@@ -41,6 +41,8 @@ type HotelRow = {
   supplierMealBasis?: string | null;
   // Frozen supplier cost components for BB/HB comparison.
   supplierSelectedMealBasis?: "BB" | "HB";
+  supplierDinnerChoices?: QuoteHotelDinnerChoice[];
+  supplierSelectedDinnerChoice?: string;
   supplierBaseSinglePerNight?: number;
   supplierBaseDoubleTwinPerNight?: number;
   supplierBaseTriplePerNight?: number;
@@ -483,10 +485,12 @@ export default function HotelsSection({
             index,
           ) => {
             const extraDisplay = hotelExtraDisplay(row);
-            const hasPricedHotelExtras = extraDisplay.dinner || extraDisplay.porterage || extraDisplay.drinks;
+            const dinnerChoices = row.supplierDinnerChoices ?? [];
+            const hasDinnerChoices = dinnerChoices.length > 0;
+            const hasPricedHotelExtras = hasDinnerChoices || extraDisplay.dinner || extraDisplay.porterage || extraDisplay.drinks;
             const overlapWarnings = hotelExtraOverlapWarnings(row, perPersonServices);
             const supplierIncludesHB = /^(HB|HALF[ _-]?BOARD)$/i.test(row.supplierMealBasis || "") || row.supplierDinnerIncluded === true;
-            const hasLegacyHbUpgrade = Boolean(row.supplierRateId && row.supplierSelectedMealBasis === "HB" && !supplierIncludesHB);
+            const hasLegacyHbUpgrade = Boolean(row.supplierRateId && row.supplierSelectedMealBasis === "HB" && !supplierIncludesHB && !row.supplierSelectedDinnerChoice);
 
             const singleTotal =
               hotelCostPerPerson(
@@ -1053,7 +1057,7 @@ export default function HotelsSection({
 
                         {row.supplierRateId && (
                           <span>
-                            Selected: {row.supplierSelectedMealBasis || (/^(HB|HALF[ _-]?BOARD)$/i.test(row.supplierMealBasis || "") ? "HB" : "BB")}
+                            Selected: {row.supplierSelectedDinnerChoice ? `HB · ${row.supplierSelectedDinnerChoice}` : row.supplierSelectedMealBasis || (/^(HB|HALF[ _-]?BOARD)$/i.test(row.supplierMealBasis || "") ? "HB" : "BB")}
                           </span>
                         )}
                         {row.supplierRateValidFrom &&
@@ -1100,7 +1104,25 @@ export default function HotelsSection({
                                 : `${formatMoney(Number(row.supplierCityTaxAmount), row.supplierCityTaxCurrency || row.supplierRateCurrency || currency)} / ${rateUnitLabel(row.supplierCityTaxUnit || "unit not specified")}. Already included once in the displayed room total only when its unit and currency are supported; otherwise verify and add separately without duplication.`}
                             </p>
                           )}
-                          {extraDisplay.dinner ? (
+                          {hasDinnerChoices && (
+                            <fieldset className="space-y-2 rounded-md border p-3">
+                              <legend className="px-1 font-semibold">Hotel dinner</legend>
+                              <p className="text-xs text-slate-600">A dinner choice uses the hotel’s room price for that package and includes one dinner per guest for each night.</p>
+                              <label className="flex items-center gap-2">
+                                <input type="radio" name={`hotel-dinner-${index}`} checked={!row.supplierSelectedDinnerChoice}
+                                  onChange={() => onUpdateHotel(index, applyHotelDinnerChoice(row))} />
+                                Bed and breakfast
+                              </label>
+                              {dinnerChoices.map(choice => (
+                                <label key={choice.label} className="flex items-center gap-2">
+                                  <input type="radio" name={`hotel-dinner-${index}`} checked={row.supplierSelectedDinnerChoice === choice.label}
+                                    onChange={() => onUpdateHotel(index, applyHotelDinnerChoice(row, choice))} />
+                                  {choice.label} · {formatMoney(choice.dinnerPerPerson, row.supplierRateCurrency || currency)} per person
+                                </label>
+                              ))}
+                            </fieldset>
+                          )}
+                          {!hasDinnerChoices && extraDisplay.dinner ? (
                             <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
                               <label className="flex items-center gap-2">
                                 <input type="checkbox" checked={Boolean(row.supplierDinnerSelected)} onChange={e => onUpdateHotel(index, { supplierDinnerSelected: e.target.checked, supplierDinnerMeals: e.target.checked ? Math.max(1, row.supplierDinnerMeals || 0) : 0 })} />

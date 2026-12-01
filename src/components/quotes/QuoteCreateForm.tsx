@@ -27,7 +27,7 @@ import { suggestedItineraryQuoteDates } from "@/lib/quotes/epochQuotePreparation
 import { fetchQuoteBriefItinerary, labeledQuoteBriefItinerary } from "@/lib/quotes/briefItineraryDraft";
 import { mergeItineraryDraftRows, type prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
 import type { HotelProcurementSchedule } from "@/lib/epoch-ai/hotelProcurementSchedule";
-import { quoteHotelSnapshot, type HotelQuoteExchange } from "@/lib/quotes/hotelQuoteSelection";
+import { quoteHotelDinnerChoices, quoteHotelSnapshot, type HotelQuoteExchange, type QuoteHotelDinnerChoice } from "@/lib/quotes/hotelQuoteSelection";
 import { isOperationalCostCategory, operationalDisplayBasis, readOperationalRateSource } from "@/lib/quotes/operationalSupplierRates";
 
 import OperationalCostsSection, {
@@ -166,6 +166,8 @@ type HotelRow = {
   supplierMealBasis?: string | null;
   // Frozen supplier cost components for BB/HB comparison.
   supplierSelectedMealBasis?: "BB" | "HB";
+  supplierDinnerChoices?: QuoteHotelDinnerChoice[];
+  supplierSelectedDinnerChoice?: string;
   supplierBaseSinglePerNight?: number;
   supplierBaseDoubleTwinPerNight?: number;
   supplierBaseTriplePerNight?: number;
@@ -2390,6 +2392,8 @@ export default function QuoteCreateForm({
             // loses the hotel's priced Dinner offering (e.g. 2 x EUR 40)
             // even though its original costing snapshot still includes it.
             supplierSelectedMealBasis: row.supplierSelectedMealBasis ?? undefined,
+            supplierDinnerChoices: quoteHotelDinnerChoices.safeParse(row.supplierDinnerChoices).data,
+            supplierSelectedDinnerChoice: row.supplierSelectedDinnerChoice ?? undefined,
             supplierBaseSinglePerNight: row.supplierBaseSinglePerNight == null ? undefined : toNumber(row.supplierBaseSinglePerNight),
             supplierBaseDoubleTwinPerNight: row.supplierBaseDoubleTwinPerNight == null ? undefined : toNumber(row.supplierBaseDoubleTwinPerNight),
             supplierBaseTriplePerNight: row.supplierBaseTriplePerNight == null ? undefined : toNumber(row.supplierBaseTriplePerNight),
@@ -4474,6 +4478,8 @@ export default function QuoteCreateForm({
               // The PDF and quote editor must use the SAME frozen price and
               // unit that were used in the saved financial calculation.
               supplierSelectedMealBasis: row.supplierSelectedMealBasis ?? null,
+              supplierDinnerChoices: row.supplierDinnerChoices ?? null,
+              supplierSelectedDinnerChoice: row.supplierSelectedDinnerChoice ?? null,
               supplierBaseSinglePerNight: row.supplierBaseSinglePerNight ?? null,
               supplierBaseDoubleTwinPerNight: row.supplierBaseDoubleTwinPerNight ?? null,
               supplierBaseTriplePerNight: row.supplierBaseTriplePerNight ?? null,

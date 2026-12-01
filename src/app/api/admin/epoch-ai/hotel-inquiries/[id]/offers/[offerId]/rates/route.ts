@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { canSaveHotelRoomRates, HOTEL_OFFER_RATE_DRAFT_EVENT, HOTEL_OFFER_RATE_IMPORT_EVENT, hotelOfferRateApproval, hotelOfferRateWarnings, hotelOfferPriceQualifier, OFFER_RATE_SOURCE, offerChargeFields } from "@/lib/epoch-ai/hotelOfferRateDraft";
 import { currentHotelOfferBlock, hotelOfferSourceReference, hotelOfferStaySelect, loadHotelOfferWorkflow, recordedHotelOfferStay, verifiedHotelOfferTerms } from "@/lib/epoch-ai/hotelOfferWorkflow";
+import { approveHotelDinnerChoices, dinnerRoomTypes } from "@/lib/epoch-ai/hotelDinnerChoices";
 import { manualHotelOfferScope } from "@/lib/epoch-ai/receivedHotelOffer";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
@@ -19,8 +20,10 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
   if (!actorId) return reply({error: "Admin identity required."}, 403);
   if (!(await isRequestWithinLimit(request, 8192))) return reply({error: "Rate approval is too large."}, 413);
 
-  const parsed = hotelOfferRateApproval.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) {
+  const body: unknown = await request.json().catch(() => null);
+  const parsed = hotelOfferRateApproval.safeParse(body);
+  const mealApproval = approveHotelDinnerChoices.safeParse(body);
+  if (!parsed.success && !mealApproval.success) {
     return reply({error: "Check the supplied rate values and confirm that you reviewed the offer."}, 400);
   }
   const {id, offerId} = await params;
@@ -45,11 +48,10 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
       });
       if (!offer) return reply({error: "Offer not found for this hotel stay."}, 404);
       const existing = await tx.supplierCommercialEvidenceEvent.findFirst({
-        where: {evidenceId: offer.id, eventType: HOTEL_OFFER_RATE_IMPORT_EVENT}, select: {id: true},
+        where: {evidenceId: offer.id, eventType: HOTEL_OFFER_RATE_IMPORT_EVENT},
+        orderBy: [{createdAt: "desc"}, {id: "desc"}], select: {id: true, detail: true},
       });
-      if (existing) return reply({alreadySaved: true, supplierId: offer.supplierId});
-
-      const rates = {...parsed.data, supplierConfirmation: parsed.data.supplierConfirmation || hotelOfferSourceReference(offer)};
+      if (existing && !mealApproval.success) return reply({alreadySaved: true, supplierId: offer.supplierId});
       const terms = verifiedHotelOfferTerms(offer);
       if (!terms) {
         return reply({error: "Use a reviewed, current offer to approve rates."}, 409);
@@ -64,6 +66,31 @@ export async function POST(request: Request, {params}: {params: Promise<{id: str
         where: {id: offer.supplierId}, select: {id: true, name: true, type: true, status: true, country: true},
       });
       if (!supplier || supplier.type !== "HOTEL") return reply({error: "Hotel supplier not found."}, 404);
+      if (mealApproval.success) {
+        if (!existing?.detail) return reply({error: "Approve the hotel's B&B room rates first."}, 409);
+        const previous = JSON.parse(existing.detail);
+        const originalRates = hotelOfferRateApproval.safeParse(previous?.rates);
+        if (!originalRates.success || originalRates.data.mealBasis !== "BB" || !canSaveHotelRoomRates(originalRates.data)) {
+          return reply({error: "Dinner choices require approved B&B room rates."}, 409);
+        }
+        const {dinnerChoices, revision} = mealApproval.data;
+        if (dinnerRoomTypes.some(type => dinnerChoices.roomRates[type] && !originalRates.data[type])) {
+          return reply({error: "Enter room prices with dinner only for room types with approved B&B prices."}, 400);
+        }
+        if (JSON.stringify(previous.dinnerChoices) === JSON.stringify(dinnerChoices)) {
+          return reply({savedDinnerChoices: true}, 200);
+        }
+        if (revision !== existing.id) return reply({error: "The offer rates changed. Reload the offer before saving the dinner choices."}, 409);
+        const warnings = hotelOfferRateWarnings(originalRates.data, terms).filter(warning =>
+          !dinnerChoices.choices.length || !warning.startsWith("Half-board supplement"));
+        await tx.supplierCommercialEvidenceEvent.create({data: {
+          evidenceId: offer.id, actorId, eventType: HOTEL_OFFER_RATE_IMPORT_EVENT,
+          detail: JSON.stringify({...previous, dinnerChoices, warnings}),
+        }});
+        return reply({savedDinnerChoices: true}, 201);
+      }
+      if (!parsed.success) return reply({error: "Check the supplied rate values."}, 400);
+      const rates = {...parsed.data, supplierConfirmation: parsed.data.supplierConfirmation || hotelOfferSourceReference(offer)};
       const activate = supplier.status === "INACTIVE" && rates.activateSupplier;
       if (supplier.status !== "ACTIVE" && supplier.status !== "INACTIVE") {
         return reply({error: "Rates cannot be imported for this supplier status."}, 409);

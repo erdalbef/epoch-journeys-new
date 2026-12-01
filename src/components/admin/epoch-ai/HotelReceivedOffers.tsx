@@ -3,6 +3,8 @@
 import { useState } from "react";
 import HotelOfferRateDraft, { SupplierRatesLink } from "./HotelOfferRateDraft";
 import OfferDeadlines from "./OfferDeadlines";
+import HotelOfferDinnerChoices from "./HotelOfferDinnerChoices";
+import type { HotelDinnerChoices } from "@/lib/epoch-ai/hotelDinnerChoices";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { HotelOfferRateApproval } from "@/lib/epoch-ai/hotelOfferRateDraft";
@@ -23,6 +25,8 @@ type Offer = {
   stay: {checkIn: string; checkOut: string} | null;
   ratesSaved: boolean;
   savedDraft?: HotelOfferRateApproval;
+  approvedRoomRate?: {currency: string; unit: string; revision: string};
+  dinnerChoices?: HotelDinnerChoices;
   warnings: string[];
   supplierConfirmation: string;
   approvalBlock: string | null;
@@ -199,6 +203,14 @@ export default function HotelReceivedOffers(props: ({ inquiryId: string } | { ma
                 reference={offer.supplierConfirmation} savedDraft={offer.savedDraft}
                 supplierInactive={offer.supplierStatus === "INACTIVE"} analysisUrl={`${url}/${encodeURIComponent(offer.id)}${query}`}/>}
             </details> : null}
+        {offer.approvedRoomRate && !offer.approvalBlock && offer.reviewedTerms && (
+          <HotelOfferDinnerChoices key={offer.approvedRoomRate.revision} rate={offer.approvedRoomRate}
+            saved={offer.dinnerChoices} terms={offer.reviewedTerms} url={`${url}/${encodeURIComponent(offer.id)}/rates${query}`}
+            onSaved={async () => {
+              await load();
+              setStatus("Dinner choices saved for this hotel stay.");
+            }} />
+        )}
         {offer.ratesSaved && Boolean(offer.warnings?.length) && (
           <ul className="list-disc pl-5 text-amber-900">{offer.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
         )}

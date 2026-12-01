@@ -700,10 +700,10 @@ export async function GET(
     const today = new Date().toISOString().slice(0, 10);
     const offerStatuses = [...workflow?.currentBySupplier.values() ?? []].map(offer => {
       const status = hotelOfferRateReadiness(offer, checkIn ?? "", today);
-      const {ratesSaved, warnings} = readHotelOfferRateEvent(offer.events[0]);
+      const {ratesSaved, warnings, dinnerChoices} = readHotelOfferRateEvent(offer.events[0]);
       return {
         offerId: offer.id, supplierId: offer.supplierId, supplierName: offer.supplier.name,
-        status, nextStep: hotelOfferRateNextSteps[status], ratesSaved, warnings,
+        status, nextStep: hotelOfferRateNextSteps[status], ratesSaved, warnings, dinnerChoices,
       };
     });
     const offerStatusesBySupplier = new Map(offerStatuses.map(offer => [offer.supplierId, offer]));
@@ -818,7 +818,7 @@ export async function GET(
                       );
                     });
 
-                    const calculateRoom = (roomType: "SINGLE" | "DOUBLE_TWIN" | "TRIPLE", occupancy: 1 | 2 | 3) => {
+                    const calculateRoom = (roomType: "SINGLE" | "DOUBLE_TWIN" | "TRIPLE", occupancy: 1 | 2 | 3, withDinner?: string) => {
                       const roomRate = matchingRoomRate(roomType);
                       if (!roomRate) {
                         return { amount: null, status: "INCOMPLETE" as EffectiveCostStatus };
@@ -826,7 +826,7 @@ export async function GET(
                       return effectiveHotelCost({
                         occupancy,
                         currency: roomRate.currency,
-                        baseAmount: decimalNumber(roomRate.amount) ?? 0,
+                        baseAmount: (decimalNumber(withDinner || roomRate.amount) ?? 0),
                         baseUnit: roomRate.unit,
                         dinnerIncluded: roomRate.dinnerIncluded,
                         mealBasis: roomRate.mealBasis,
@@ -874,7 +874,25 @@ export async function GET(
                             ),
                           };
 
+                    const offerMeals = rate.rateSource === OFFER_RATE_SOURCE && rate.mealBasis === "BB"
+                      ? offerStatusesBySupplier.get(rate.supplierId)?.dinnerChoices : undefined;
+                    const choiceBase = offerMeals && {
+                      single: calculateRoom("SINGLE", 1, offerMeals.roomRates.single).amount,
+                      doubleTwin: calculateRoom("DOUBLE_TWIN", 2, offerMeals.roomRates.doubleTwin).amount,
+                      triple: calculateRoom("TRIPLE", 3, offerMeals.roomRates.triple).amount,
+                    };
+                    const dinnerChoices = choiceBase && offerMeals?.choices.map(({label, amount}) => {
+                      const dinnerPerPerson = Number(amount);
+                      const withDinner = (room: number | null) => room === null ? null : roundMoney(room + dinnerPerPerson);
+                      return {
+                        label, dinnerPerPerson,
+                        singlePerPerson: withDinner(choiceBase.single),
+                        doubleTwinPerPerson: withDinner(choiceBase.doubleTwin),
+                        triplePerPerson: withDinner(choiceBase.triple),
+                      };
+                    });
                     return {
+                      dinnerChoices,
                       supplier: {
                         id:
                           supplier.id,
@@ -1142,7 +1160,7 @@ export async function GET(
         },
 
         hotels,
-        offerStatuses,
+        offerStatuses: offerStatuses.map(({dinnerChoices: _choices, ...status}) => status),
       },
       {
         status: 200,

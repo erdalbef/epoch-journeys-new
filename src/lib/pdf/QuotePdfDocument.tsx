@@ -386,7 +386,9 @@ function getSavedHotels(summary: unknown): SavedHotel[] {
       hasSelectedExtras,
       estimated: savedString(h.supplierRateValidity) === "EXPIRED_ESTIMATE" || h.supplierRateRequiresReconfirmation === true,
       supplierIncludedPorterage: h.supplierPorterageIncluded === true,
-      mealBasis: savedString(h.supplierSelectedMealBasis) || savedString(h.supplierMealBasis),
+      mealBasis: savedString(h.supplierSelectedDinnerChoice)
+        ? `HB · ${savedString(h.supplierSelectedDinnerChoice)}`
+        : savedString(h.supplierSelectedMealBasis) || savedString(h.supplierMealBasis),
       cityTaxPerPayingTraveler, cityTaxDescription, selectedHotelExtras,
     };
   });

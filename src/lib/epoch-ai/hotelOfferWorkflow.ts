@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { hotelOfferDeadlines } from "./hotelOfferDeadlines";
 import { HOTEL_OFFER_RATE_DRAFT_EVENT, HOTEL_OFFER_RATE_IMPORT_EVENT, hotelOfferRateApproval, hotelOfferStay } from "./hotelOfferRateDraft";
 import { hotelOfferTerms, manualHotelOfferStay } from "./receivedHotelOffer";
+import { hotelDinnerChoices } from "./hotelDinnerChoices";
 
 type OfferClient = Pick<PrismaClient, "supplierCommercialEvidence">;
 
@@ -50,16 +51,24 @@ export const hotelOfferRateEventSelect = {
   where: {eventType: {in: [HOTEL_OFFER_RATE_IMPORT_EVENT, HOTEL_OFFER_RATE_DRAFT_EVENT]}},
   orderBy: [{createdAt: "desc"}, {id: "desc"}],
   take: 1,
-  select: {eventType: true, detail: true},
+  select: {id: true, eventType: true, detail: true},
 } satisfies Prisma.SupplierCommercialEvidence$eventsArgs;
 
-export function readHotelOfferRateEvent(event?: {eventType: string; detail: string | null}) {
+export function readHotelOfferRateEvent(event?: {id?: string; eventType: string; detail: string | null}) {
   const ratesSaved = event?.eventType === HOTEL_OFFER_RATE_IMPORT_EVENT;
   try {
     const data = JSON.parse(event?.detail ?? "{}");
     const rates = hotelOfferRateApproval.safeParse(data?.rates);
     const warnings = Array.isArray(data?.warnings) ? data.warnings.filter((item: unknown): item is string => typeof item === "string") : [];
-    return {ratesSaved, savedDraft: !ratesSaved && rates.success ? rates.data : undefined, warnings};
+    const dinnerChoices = hotelDinnerChoices.safeParse(data?.dinnerChoices);
+    const approvedRoomRate = ratesSaved && event?.id && rates.success && rates.data.mealBasis === "BB" &&
+      rates.data.currency && rates.data.unit ? {
+        revision: event.id, currency: rates.data.currency, unit: rates.data.unit,
+      } : undefined;
+    return {
+      ratesSaved, savedDraft: !ratesSaved && rates.success ? rates.data : undefined, warnings,
+      approvedRoomRate, dinnerChoices: approvedRoomRate && dinnerChoices.success ? dinnerChoices.data : undefined,
+    };
   } catch {
     return {ratesSaved, savedDraft: undefined, warnings: [] as string[]};
   }
