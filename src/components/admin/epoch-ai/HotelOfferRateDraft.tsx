@@ -31,13 +31,16 @@ export default function HotelOfferRateDraft({terms, url, analysisUrl, checkIn, c
   const approvalRequirementsId = useId();
   const router = useRouter();
   const singleNight = Date.parse(checkOut) - Date.parse(checkIn) === 86_400_000;
-  const [draft, setDraft] = useState(() => savedDraft ? {
-    currency: savedDraft.currency, unit: savedDraft.unit, mealBasis: savedDraft.mealBasis,
-    taxIncluded: typeof savedDraft.taxIncluded === "boolean" ? (savedDraft.taxIncluded ? "yes" : "no") : savedDraft.taxIncluded,
-    doubleTwin: savedDraft.doubleTwin, single: savedDraft.single, triple: savedDraft.triple, extraBed: savedDraft.extraBed,
-    halfBoard: savedDraft.halfBoard, beverages: savedDraft.beverages, cityTax: savedDraft.cityTax, cityTaxIncluded: savedDraft.cityTaxIncluded,
-    porterage: savedDraft.porterage,
-  } : prepareHotelOfferRateDraft(terms, singleNight));
+  const [draft, setDraft] = useState(() => {
+    const reviewedRates = prepareHotelOfferRateDraft(terms, singleNight);
+    return savedDraft ? fillHotelOfferRateDraft({
+      currency: savedDraft.currency, unit: savedDraft.unit, mealBasis: savedDraft.mealBasis,
+      taxIncluded: typeof savedDraft.taxIncluded === "boolean" ? (savedDraft.taxIncluded ? "yes" : "no") : savedDraft.taxIncluded,
+      doubleTwin: savedDraft.doubleTwin, single: savedDraft.single, triple: savedDraft.triple, extraBed: savedDraft.extraBed,
+      halfBoard: savedDraft.halfBoard, beverages: savedDraft.beverages, cityTax: savedDraft.cityTax, cityTaxIncluded: savedDraft.cityTaxIncluded,
+      porterage: savedDraft.porterage,
+    }, reviewedRates, terms) : reviewedRates;
+  });
   const [sources, setSources] = useState<RateExtraction["sources"]>({});
   const [extracting, setExtracting] = useState(false);
   const [supplierConfirmation, setSupplierConfirmation] = useState(savedDraft?.supplierConfirmation || reference);

@@ -95,6 +95,34 @@ describe("Drafting rates from original hotel offers", () => {
     expect(fetchModel).not.toHaveBeenCalled();
   });
 
+  it("prefills Icelandic room prices when the original attachment cannot be read", async () => {
+    findFirst.mockResolvedValue({
+      ...verifiedOffer,
+      reviewedTerms: {...verifiedOffer.reviewedTerms,
+        doubleTwin: "56,210 ISK per room per night",
+        single: "ISK 47,630 per room per night",
+        beverages: "2-course dinner from the group menu is 10,900 ISK per person; 3-course dinner is 12,400 ISK per person",
+        cityTax: "Lodging tax is 800 ISK per room night for this year; projected increase to 842 ISK next year, subject to parliamentary approval",
+        porterage: "Standard hours (08:00 – 20:00): 1,900 ISK per person, each way; After-hours (20:00 – 08:00): 1,900 ISK per person, each way",
+        other: "Breakfast included. VAT excluded.",
+      },
+      sourceDocument: {originalFileName: "OFFER.DOCX", fileSize: 2000,
+        storagePath: "https://store.private.blob.vercel-storage.com/iceland.docx"},
+    });
+    readFinanceFile.mockResolvedValue(null);
+    const response = await draft();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      rateDraft: {draft: {
+        currency: "ISK", doubleTwin: "56210", single: "47630", triple: "", mealBasis: "BB",
+        unit: "PER_ROOM_PER_NIGHT", taxIncluded: "no", cityTax: {amount: "", unit: ""},
+        beverages: {amount: "", unit: ""}, porterage: {amount: "", unit: ""},
+      }},
+      sourceWarning: expect.stringContaining("used the reviewed terms"),
+    });
+    expect(fetchModel).not.toHaveBeenCalled();
+  });
+
   it("returns reviewed rate values with a warning when the original cannot be processed", async () => {
     findFirst.mockResolvedValue({
       ...verifiedOffer,

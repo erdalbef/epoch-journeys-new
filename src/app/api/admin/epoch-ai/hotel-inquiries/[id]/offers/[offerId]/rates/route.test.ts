@@ -161,6 +161,30 @@ describe("Supplier rates from reviewed hotel offers", () => {
     expect(readHotelOfferRateEvent(record)).toMatchObject({ratesSaved: false, savedDraft: {unit: "", doubleTwin: "239"}});
   });
 
+  it("supports grouped room amounts and preserves the other fields of a saved draft", () => {
+    const reviewed = {...terms,
+      doubleTwin: "DKK 1.250,50 per room per night",
+      single: "1 100,50 DKK per room per night",
+      triple: "",
+    };
+    const source = prepareHotelOfferRateDraft(reviewed);
+    expect(source).toMatchObject({currency: "DKK", doubleTwin: "1250.50", single: "1100.50"});
+    expect(fillHotelOfferRateDraft({...source, single: "", doubleTwin: "1200"}, source, reviewed))
+      .toMatchObject({single: "1100.50", doubleTwin: "1200"});
+    expect(prepareHotelOfferRateDraft({...reviewed, doubleTwin: "1,25,500 DKK per room per night"}).doubleTwin).toBe("");
+  });
+
+  it("prefills grouped ISK dinner menus from saved offer terms", () => {
+    const dinner = suggestHotelDinnerChoices({
+      ...terms, halfBoard: "",
+      beverages: "2-course dinner from the group menu is 10,900 ISK per person; 3-course dinner is 12,400 ISK per person",
+    }, "ISK", "PER_ROOM_PER_NIGHT");
+    expect(dinner.choices).toEqual([
+      {label: "Two-course dinner", amount: "10900"},
+      {label: "Three-course dinner", amount: "12400"},
+    ]);
+  });
+
   it("prefills the two dinner choices and the conditional room rates separately", () => {
     const dinner = suggestHotelDinnerChoices({
       halfBoard: "Dinner options: 3-course dinner at 595 SEK, 2-course dinner at 695 SEK",

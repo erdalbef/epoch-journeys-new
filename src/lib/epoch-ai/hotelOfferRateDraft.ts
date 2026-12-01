@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hotelOfferAmountPattern, normalizeHotelOfferAmount } from "./hotelOfferMoney";
 import { manualHotelOfferStay, type HotelOfferTerms } from "./receivedHotelOffer";
 
 export const OFFER_RATE_SOURCE = "REVIEWED_HOTEL_OFFER";
@@ -11,6 +12,7 @@ export const offerChargeFields = {
   halfBoard: "Half-board supplement", beverages: "Dinner beverages", cityTax: "City tax", porterage: "Porterage",
 } as const;
 type OfferChargeKey = keyof typeof offerChargeFields;
+const projectedTax = /\b(?:projected|proposed|subject to (?:parliamentary )?approval)\b/i;
 
 const money = z.string().regex(/^\d{1,9}(?:\.\d{1,2})?$/).refine(value => Number(value) > 0);
 const optionalMoney = z.union([z.literal(""), money]);
@@ -73,7 +75,9 @@ export function hotelOfferRateWarnings(rates: HotelOfferRateApproval, terms: Hot
   if (!rates.cityTaxIncluded && !rates.cityTax.amount) {
     warnings.push(/\binsurance\b/i.test(terms.cityTax)
       ? `Confirm whether the combined charge is included or extra. Supplier wording: ${terms.cityTax}`
-      : "City tax is unspecified or unconfirmed and is excluded from the costing.");
+      : projectedTax.test(terms.cityTax)
+        ? "Confirm the lodging tax and billing unit applicable on the stay dates."
+        : "City tax is unspecified or unconfirmed and is excluded from the costing.");
   }
   return warnings;
 }
@@ -99,14 +103,22 @@ export function hotelOfferStay(city: string, checkIn: string, checkOut: string) 
   return stay.success ? {city, checkIn, checkOut} : null;
 }
 
+const currencyCode = [
+  ...Intl.supportedValuesOf("currency"), "[Ee][Uu][Rr]", "[Uu][Ss][Dd]", "[Gg][Bb][Pp]", "[Cc][Hh][Ff]",
+].join("|");
+const writtenPrices = new RegExp(
+  String.raw`(?:\b(${currencyCode})\s*|([€£])\s*)(${hotelOfferAmountPattern})(?!\d|[.,]\d)|(?<![\d.,])(${hotelOfferAmountPattern})\s*(${currencyCode})\b`,
+  "g",
+);
+
 function quotedPrice(text: string, preferGroup = false) {
   if (/\$|\d\s*(?:[–—-]|\b(?:to|or)\b)\s*\d/i.test(text)) return null;
-  const prices = [...text.matchAll(/(?:\b(EUR|USD|GBP|CHF)\s*|([€£])\s*)(\d{1,9}(?:[.,]\d{1,2})?)(?!\d|[.,]\d)|(?<![\d.,])(\d{1,9}(?:[.,]\d{1,2})?)\s*(EUR|USD|GBP|CHF)\b(?!\s*\d)/gi)];
+  const prices = [...text.matchAll(writtenPrices)];
   if (!prices.length) return null;
   const currencies: Record<string, string> = {"€": "EUR", "£": "GBP"};
   const values = prices.map(([, prefix, symbol, amount, reversed, suffix]) => ({
     currency: (prefix ?? suffix ?? currencies[symbol]).toUpperCase(),
-    amount: (amount ?? reversed).replace(",", "."),
+    amount: normalizeHotelOfferAmount(amount ?? reversed),
   }));
   const categories = prices.map(match =>
     /^\s*\(\s*(FIT|GROUP)\s*\)/i.exec(text.slice(match.index + match[0].length))?.[1].toUpperCase());
@@ -122,7 +134,7 @@ function quotedPrice(text: string, preferGroup = false) {
 export function hotelOfferPriceQualifier(text: string) {
   if (/\b(?:from|start(?:s|ing) at|minimum)\b/i.test(text)) return "Starting price";
   if (/\b(?:approx\w*|estimated?|about|around)\b|[~≈]/i.test(text)) return "Approximate";
-  if (/\b(?:up to|to be confirmed|indicative|subject to change)\b/i.test(text)) return "Indicative";
+  if (/\b(?:up to|to be confirmed|indicative|projected|proposed|subject to (?:change|(?:parliamentary )?approval))\b/i.test(text)) return "Indicative";
   return null;
 }
 
@@ -133,7 +145,7 @@ function exactPrice(text: string, preferGroup = false) {
 function quotedUnit(text: string, charge = false) {
   const person = /\bper (?:person|guest|pax)\b|\/(?:person|guest|pax)\b/i.test(text);
   const room = /\bper room\b|\/room\b/i.test(text);
-  const night = /\b(?:per|each) night\b|\/night\b/i.test(text);
+  const night = /\b(?:per|each) night\b|\bper room[- ]night\b|\/night\b/i.test(text);
   const meal = /\bper (?:meal|dinner)\b|\/(?:meal|dinner)\b/i.test(text);
   if ((person && room) || (night && meal) || (charge && room && meal)) return "";
   if (person && night) return "PER_PERSON_PER_NIGHT";
@@ -145,6 +157,7 @@ function quotedUnit(text: string, charge = false) {
 
 export function hotelOfferChargeUnit(text: string, key: OfferChargeKey) {
   if (/\b(?:per|each) (?:bag|piece|day|group)\b|\/(?:bag|piece|day|group)\b|\bnot (?:charged )?per\b/i.test(text)) return "";
+  if (key === "porterage" && /\b(?:each|one|per) way\b/i.test(text)) return "";
   const unit = quotedUnit(text, true);
   return key !== "cityTax" || unit === "PER_ROOM_PER_NIGHT" || unit === "PER_PERSON_PER_NIGHT" ? unit : "";
 }
@@ -175,10 +188,13 @@ export function prepareHotelOfferRateDraft(terms: HotelOfferTerms, singleNight =
     (singleNight && !unit && !/\b(?:per|each)\b|\//i.test(roomTexts[index].text))) ? roomUnit : "";
   const chargeDraft = (key: OfferChargeKey) => {
     const text = terms[key];
+    const isDinnerMenu = /\b[23]\s*[-–]?\s*course\s+dinner\b/i.test(text);
+    if (key === "beverages" && isDinnerMenu) return {amount: "", unit: ""};
     const value = amount(quotedPrice(text));
     return {amount: value, unit: value ? hotelOfferChargeUnit(nightlyText(text), key) : ""};
   };
   const combinedTaxAndInsurance = /\binsurance\b/i.test(terms.cityTax);
+  const pendingTaxChange = projectedTax.test(terms.cityTax);
   const cityTaxIncluded = !combinedTaxAndInsurance && (
     (/\bcity tax (?:is )?included\b/i.test(terms.cityTax) && !/\b(?:not|excluded?)\b/i.test(terms.cityTax)) ||
     /\b(?:no (?:city|local) tax|(?:city|local) tax (?:does not apply|is not charged))\b/i.test(terms.cityTax)
@@ -197,7 +213,7 @@ export function prepareHotelOfferRateDraft(terms: HotelOfferTerms, singleNight =
     halfBoard: chargeDraft("halfBoard"),
     beverages: chargeDraft("beverages"),
     cityTaxIncluded,
-    cityTax: cityTaxIncluded || combinedTaxAndInsurance ? {amount: "", unit: ""} : chargeDraft("cityTax"),
+    cityTax: cityTaxIncluded || combinedTaxAndInsurance || pendingTaxChange ? {amount: "", unit: ""} : chargeDraft("cityTax"),
     porterage: chargeDraft("porterage"),
   };
 }
