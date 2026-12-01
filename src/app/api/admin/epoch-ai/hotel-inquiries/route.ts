@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { Role, SupplierType } from "@prisma/client";
 import { db } from "@/lib/db";
 import { authOptions } from "@/lib/authOptions";
+import { loadHotelInquiryDeliveryHistory } from "@/lib/epoch-ai/hotelInquiryDeliveryHistory";
 import { validateHotelInquiry } from "@/lib/epoch-ai/hotelInquiryHistory";
 import { reviewHotelInquiryContent } from "@/lib/epoch-ai/hotelInquiryApprovalGate";
 
@@ -14,7 +15,12 @@ export async function GET(req:Request){
  const tourId=new URL(req.url).searchParams.get("tourId");
  if(!tourId||tourId.length>128)return NextResponse.json({error:"Tour required"},{status:400});
  const entries=await db.hotelInquiry.findMany({where:{tourId},select:{id:true,supplierId:true,recipient:true,subject:true,body:true,destination:true,checkIn:true,checkOut:true,rooms:true,status:true,createdAt:true,approvedAt:true,supplier:{select:{name:true}}},orderBy:{createdAt:"desc"},take:100});
- return NextResponse.json({entries});
+ const history = new URL(req.url).searchParams.get("delivery") === "history";
+ if (!history) return NextResponse.json({entries});
+ const deliveryByInquiry = await loadHotelInquiryDeliveryHistory(db, entries.map(entry => ({...entry, tourId})));
+ return NextResponse.json({
+  entries: entries.map(entry => ({...entry, delivery: deliveryByInquiry.get(entry.id)})),
+ }, {headers: {"Cache-Control": "no-store"}});
 }
 export async function POST(req:Request){
   const requestOrigin = req.headers.get("origin");
