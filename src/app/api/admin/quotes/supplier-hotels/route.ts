@@ -6,6 +6,8 @@ import {
 import { NextResponse } from "next/server";
 
 import { db } from "@/lib/db";
+import { convertHotelRateToEuro, loadEcbEuroRates } from "@/lib/quotes/hotelQuoteExchange";
+import type { QuoteSupplierHotelResult } from "@/lib/quotes/hotelQuoteSelection";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import { hotelOfferRateNextSteps, hotelOfferRateReadiness, loadHotelOfferWorkflow, readHotelOfferRateEvent } from "@/lib/epoch-ai/hotelOfferWorkflow";
 import { OFFER_RATE_SOURCE } from "@/lib/epoch-ai/hotelOfferRateDraft";
@@ -714,7 +716,7 @@ export async function GET(
     const needsOfferReconfirmation = (rate: HotelRate) => rate.rateSource === OFFER_RATE_SOURCE &&
       offerStatusesBySupplier.get(rate.supplierId)?.status === "RECONFIRM";
 
-    const hotels =
+    const hotelResults: QuoteSupplierHotelResult[] =
       suppliers
         .flatMap(
           (supplier) =>
@@ -1046,9 +1048,19 @@ export async function GET(
                   },
                 ),
             ),
-        )
+        );
+    const quoteCurrency = clean(searchParams.get("quoteCurrency")).toUpperCase();
+    const fxRates = quoteCurrency === "EUR" && hotelResults.some(({rate}) => rate.currency.toUpperCase() !== "EUR")
+      ? await loadEcbEuroRates()
+      : null;
+    const hotels = (fxRates ? hotelResults.map(result => convertHotelRateToEuro(result, fxRates)) : hotelResults)
         .sort(
           (a, b) => {
+            if (quoteCurrency) {
+              const currencyMatch = Number(b.rate.currency.toUpperCase() === quoteCurrency) -
+                Number(a.rate.currency.toUpperCase() === quoteCurrency);
+              if (currencyMatch) return currencyMatch;
+            }
             if (
               a.rateValidity !==
               b.rateValidity
@@ -1068,6 +1080,10 @@ export async function GET(
                 : 1;
             }
 
+            if (quoteCurrency && a.rate.currency.toUpperCase() !== b.rate.currency.toUpperCase()) {
+              return a.rate.currency.toUpperCase().localeCompare(b.rate.currency.toUpperCase());
+            }
+
             const aCost =
               a.effectiveCost
                 .doubleTwinPerPersonPerNight ??
@@ -1078,10 +1094,7 @@ export async function GET(
                 .doubleTwinPerPersonPerNight ??
               Number.POSITIVE_INFINITY;
 
-            if (
-              aCost !==
-              bCost
-            ) {
+            if (aCost !== bCost) {
               return (
                 aCost -
                 bCost

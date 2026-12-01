@@ -27,7 +27,7 @@ import { suggestedItineraryQuoteDates } from "@/lib/quotes/epochQuotePreparation
 import { fetchQuoteBriefItinerary, labeledQuoteBriefItinerary } from "@/lib/quotes/briefItineraryDraft";
 import { mergeItineraryDraftRows, type prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
 import type { HotelProcurementSchedule } from "@/lib/epoch-ai/hotelProcurementSchedule";
-import { supplierHotelSnapshot } from "@/lib/quotes/supplierHotelSelection";
+import { quoteHotelSnapshot, type HotelQuoteExchange } from "@/lib/quotes/hotelQuoteSelection";
 import { isOperationalCostCategory, operationalDisplayBasis, readOperationalRateSource } from "@/lib/quotes/operationalSupplierRates";
 
 import OperationalCostsSection, {
@@ -155,6 +155,7 @@ type HotelRow = {
   supplierRateId?: string;
   supplierRateName?: string;
   supplierRateCurrency?: string;
+  supplierRateExchange?: HotelQuoteExchange;
   supplierRateValidFrom?: string;
   supplierRateValidTo?: string;
   supplierRateValidity?:
@@ -173,6 +174,7 @@ type HotelRow = {
   supplierDinnerUnit?: string | null;
   supplierCityTaxCurrency?: string | null;
   supplierCityTaxUnit?: string | null;
+  supplierCityTaxNeedsReview?: boolean;
   supplierCityTaxIncluded?: boolean | null;
   supplierCityTaxAmount?: number | null;
   supplierPorterageIncluded?: boolean | null;
@@ -2359,6 +2361,7 @@ export default function QuoteCreateForm({
             supplierRateCurrency:
               row.supplierRateCurrency ||
               "",
+            supplierRateExchange: row.supplierRateExchange,
 
             supplierRateValidFrom:
               row.supplierRateValidFrom ||
@@ -2395,6 +2398,7 @@ export default function QuoteCreateForm({
             supplierDinnerUnit: row.supplierDinnerUnit ?? null,
             supplierCityTaxCurrency: row.supplierCityTaxCurrency ?? null,
             supplierCityTaxUnit: row.supplierCityTaxUnit ?? null,
+            supplierCityTaxNeedsReview: row.supplierCityTaxNeedsReview === true,
 
             supplierCityTaxIncluded:
               row.supplierCityTaxIncluded ??
@@ -3551,7 +3555,7 @@ export default function QuoteCreateForm({
         nights: stay.nights,
         stayCheckIn: stay.checkIn,
         stayCheckOut: stay.checkOut,
-        ...(rate ? supplierHotelSnapshot(rate, stay.city) : {}),
+        ...(rate ? quoteHotelSnapshot(rate, stay.city) : {}),
       })));
       setPreparedHotelBasis(quotePreparationBasis);
     }
@@ -4442,6 +4446,7 @@ export default function QuoteCreateForm({
               supplierRateCurrency:
                 row.supplierRateCurrency ||
                 null,
+              supplierRateExchange: row.supplierRateExchange ?? null,
 
               supplierRateValidFrom:
                 row.supplierRateValidFrom ||
@@ -4477,6 +4482,7 @@ export default function QuoteCreateForm({
               supplierDinnerUnit: row.supplierDinnerUnit ?? null,
               supplierCityTaxCurrency: row.supplierCityTaxCurrency ?? null,
               supplierCityTaxUnit: row.supplierCityTaxUnit ?? null,
+              supplierCityTaxNeedsReview: row.supplierCityTaxNeedsReview === true,
 
               supplierCityTaxIncluded:
                 row.supplierCityTaxIncluded ??

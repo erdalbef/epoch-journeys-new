@@ -9,7 +9,7 @@ import {
   Star,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supplierHotelSnapshot, type SupplierHotelResult } from "@/lib/quotes/supplierHotelSelection";
+import { hotelQuoteExchangeLabel, quoteHotelSnapshot, type HotelQuoteExchange, type QuoteSupplierHotelResult } from "@/lib/quotes/hotelQuoteSelection";
 import { hotelExtraDisplay, hotelExtraOverlapWarnings, type HotelExtraService } from "@/lib/quotes/hotelExtraDisplay";
 
 type HotelRow = {
@@ -30,6 +30,7 @@ type HotelRow = {
   supplierRateId?: string;
   supplierRateName?: string;
   supplierRateCurrency?: string;
+  supplierRateExchange?: HotelQuoteExchange;
   supplierRateValidFrom?: string;
   supplierRateValidTo?: string;
   supplierRateValidity?:
@@ -108,7 +109,7 @@ type Props = {
 type SearchState = {
   loading: boolean;
   error: string;
-  results: SupplierHotelResult[];
+  results: QuoteSupplierHotelResult[];
   searchedCity: string;
 };
 
@@ -186,7 +187,7 @@ function roomCostAvailable(value: number | null, status: string) {
   return value !== null && Number.isFinite(value) && status === "COMPLETE";
 }
 
-function hasUsableRoomCost(result: SupplierHotelResult) {
+function hasUsableRoomCost(result: QuoteSupplierHotelResult) {
   const cost = result.effectiveCost;
   return (
     roomCostAvailable(cost.singlePerPersonPerNight, cost.singleStatus) ||
@@ -307,6 +308,7 @@ export default function HotelsSection({
       }
 
       if (tourId) params.set("tourId", tourId);
+      params.set("quoteCurrency", currency);
 
       const response =
         await fetch(
@@ -328,7 +330,7 @@ export default function HotelsSection({
           )) as {
           ok?: boolean;
           error?: string;
-          hotels?: SupplierHotelResult[];
+          hotels?: QuoteSupplierHotelResult[];
         } | null;
 
       if (
@@ -395,7 +397,7 @@ export default function HotelsSection({
 
   function selectSupplierHotel(
     index: number,
-    result: SupplierHotelResult,
+    result: QuoteSupplierHotelResult,
   ) {
     const {checkIn, checkOut} = searchDates(index);
     const effectiveCheckIn = checkIn || startDate;
@@ -411,7 +413,7 @@ export default function HotelsSection({
       currency.toUpperCase()
     ) {
       toast.error(
-        `This supplier rate is in ${result.rate.currency}, while the quote is in ${currency}. Currency conversion is not automatic.`,
+        `This supplier rate is in ${result.rate.currency}, while the quote is in ${currency}. A conversion is unavailable for this quote.`,
       );
 
       return;
@@ -430,7 +432,7 @@ export default function HotelsSection({
     }
 
     onUpdateHotel(index, {
-      ...supplierHotelSnapshot(result, hotels[index]?.destination ?? ""),
+      ...quoteHotelSnapshot(result, hotels[index]?.destination ?? ""),
       stayCheckIn: checkIn || undefined,
       stayCheckOut: checkOut || undefined,
       ...(result.rate.staySpecific ? {nights: (Date.parse(effectiveCheckOut) - Date.parse(effectiveCheckIn)) / 86_400_000} : {}),
@@ -879,6 +881,9 @@ export default function HotelsSection({
                                     </p>
                                   )}
 
+                                  {result.currencyConversion && (
+                                    <p className="mt-3 text-xs font-medium text-amber-900">{hotelQuoteExchangeLabel(result.currencyConversion)}</p>
+                                  )}
                                   {result.cityTaxNeedsReview && (
                                     <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" role="alert">
                                       City tax is stated in Supplier CRM but its unit or currency cannot be used in this quotation. The room price is available; the unverified tax has NOT been added. Verify the tax and enter any applicable amount separately before issuing the proposal. Avoid charging it twice.
@@ -898,7 +903,7 @@ export default function HotelsSection({
                                       {
                                         currency
                                       }
-                                      . Automatic currency conversion is disabled.
+                                      . A conversion is unavailable for this quote.
                                     </p>
                                   )}
 
@@ -1034,6 +1039,8 @@ export default function HotelsSection({
                             }
                           </span>
                         )}
+
+                        {row.supplierRateExchange && <span>{hotelQuoteExchangeLabel(row.supplierRateExchange)}</span>}
 
                         {row.supplierMealBasis && (
                           <span>

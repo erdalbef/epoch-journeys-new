@@ -14,19 +14,19 @@ import {
 import { stableHotelIdentity } from "@/lib/epoch-ai/hotelExecutiveBrief";
 import { prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
 import { fetchQuoteBriefItinerary, type QuoteBriefItinerary } from "@/lib/quotes/briefItineraryDraft";
-import type { SupplierHotelResult } from "@/lib/quotes/supplierHotelSelection";
+import { hotelQuoteExchangeLabel, type QuoteSupplierHotelResult } from "@/lib/quotes/hotelQuoteSelection";
 
 type PendingHotelOffer = { offerId: string; supplierId: string; supplierName: string; status: string; nextStep: string };
 
 type HotelProposal = {
   stay: QuotePreparationStay;
-  rates: SupplierHotelResult[];
+  rates: QuoteSupplierHotelResult[];
   selectedRateId: string;
   issue?: string;
   pendingOffers?: PendingHotelOffer[];
 };
 
-export type PreparedQuoteHotel = { stay: QuotePreparationStay; rate?: SupplierHotelResult };
+export type PreparedQuoteHotel = { stay: QuotePreparationStay; rate?: QuoteSupplierHotelResult };
 
 type Props = {
   tour?: QuotePreparationTour;
@@ -61,7 +61,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
         const open = {stay, rates: [], selectedRateId: ""};
         if (!stay.checkIn || !stay.checkOut) return {...open, issue: "Hotel dates need review."};
         const params = new URLSearchParams({
-          tourId, city: stay.city, startDate: stay.checkIn, endDate: stay.checkOut, pax: String(groupSize),
+          tourId, city: stay.city, startDate: stay.checkIn, endDate: stay.checkOut, pax: String(groupSize), quoteCurrency: currency,
           ...(stay.country ? {country: stay.country} : {}),
         });
         try {
@@ -72,17 +72,21 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
           if (!response.ok || !data.ok || !Array.isArray(data.hotels)) {
             return {...open, issue: "Supplier CRM lookup failed. Retry or check rates in Hotels."};
           }
-          const rates = findUsableQuotePreparationRates(data.hotels, stay, currency);
+          const rates: QuoteSupplierHotelResult[] = findUsableQuotePreparationRates(data.hotels, stay, currency);
           const plannedHotel = stay.hotelName;
           const preferred = plannedHotel
             ? rates.filter(rate => stableHotelIdentity(rate.supplier.name) === stableHotelIdentity(plannedHotel))
             : rates;
           return {
-            stay, rates, selectedRateId: preferred.length === 1 && preferred[0].effectiveCost.singlePerPersonPerNight !== null
+            stay, rates, selectedRateId: preferred.length === 1 && !preferred[0].currencyConversion && preferred[0].effectiveCost.singlePerPersonPerNight !== null
               ? preferred[0].rate.id : "",
             pendingOffers: Array.isArray(data.offerStatuses) ? (data.offerStatuses as PendingHotelOffer[])
               .filter(offer => offer.status !== "READY") : [],
-            issue: rates.length ? undefined : "No usable accommodation rate covers this stay in the quote currency.",
+            issue: rates.length ? undefined : data.hotels.some((hotel: QuoteSupplierHotelResult) =>
+              hotel.rate.currency.toUpperCase() !== currency.toUpperCase() &&
+              findUsableQuotePreparationRates([hotel], stay, hotel.rate.currency).length > 0)
+              ? "A supplier rate covers this stay in another currency. Review it in Hotels."
+              : "No usable accommodation rate covers this stay in the quote currency.",
           };
         } catch (error) {
           if (controller.signal.aborted) throw error;
@@ -162,8 +166,8 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
                         position === index ? {...hotel, selectedRateId: id} : hotel)});
                     }} className="ml-2 max-w-full rounded border p-2">
                       <option value="">Leave rate pending</option>
-                      {rates.map(({supplier, rate, effectiveCost}) => (
-                        <option key={rate.id} value={rate.id}>{supplier.name} · {rate.name} · {rate.currency} {effectiveCost.doubleTwinPerPersonPerNight} Double/Twin per person/night</option>
+                      {rates.map(({supplier, rate, effectiveCost, currencyConversion}) => (
+                        <option key={rate.id} value={rate.id}>{supplier.name} · {rate.name} · {rate.currency} {effectiveCost.doubleTwinPerPersonPerNight} Double/Twin per person/night{currencyConversion ? ` · from ${currencyConversion.sourceCurrency}` : ""}</option>
                       ))}
                     </select>
                   </label>
@@ -183,6 +187,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
                   {selected.rate.minimumRooms ? ` Minimum: ${selected.rate.minimumRooms} rooms.` : ""}
                   {selected.rate.rateRestrictions ? ` Rate restrictions: ${selected.rate.rateRestrictions}` : ""}
                 </p> : null}
+                {selected?.currencyConversion && <p className="text-xs text-amber-900">{hotelQuoteExchangeLabel(selected.currencyConversion)}</p>}
                 {selected?.offerWarnings?.length ? (
                   <ul className="list-disc pl-5 text-xs text-amber-900">{selected.offerWarnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
                 ) : null}

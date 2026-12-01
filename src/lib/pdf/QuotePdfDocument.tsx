@@ -362,14 +362,14 @@ function getSavedHotels(summary: unknown): SavedHotel[] {
       .some((value) => value === true);
     const taxUnit = savedString(h.supplierCityTaxUnit).toUpperCase();
     const cityTaxAmount = savedAmount(h.supplierCityTaxAmount);
-    const taxPerTravelerNight = h.supplierCityTaxIncluded === false
+    const taxPerTravelerNight = h.supplierCityTaxIncluded === false && h.supplierCityTaxNeedsReview !== true
       ? taxUnit === "PER_PERSON_PER_NIGHT" ? cityTaxAmount
         : taxUnit === "PER_ROOM_PER_NIGHT" ? cityTaxAmount / 2 : 0
       : 0;
     const cityTaxPerPayingTraveler = taxPerTravelerNight * nights;
     const cityTaxDescription = cityTaxPerPayingTraveler > 0
       ? `City tax: ${formatMoney(taxPerTravelerNight, savedString(h.supplierCityTaxCurrency) || savedString(h.supplierRateCurrency) || "EUR")} pp/night; ${formatMoney(cityTaxPerPayingTraveler, savedString(h.supplierCityTaxCurrency) || savedString(h.supplierRateCurrency) || "EUR")} pp/stay (included in room rate)`
-      : "";
+      : h.supplierCityTaxNeedsReview === true ? "City tax requires review." : "";
     const selectedHotelExtras: string[] = [];
     if (h.supplierDinnerSelected === true) selectedHotelExtras.push(`Dinner x${Math.floor(savedAmount(h.supplierDinnerMeals))} at ${formatMoney(savedAmount(h.supplierDinnerAmount), savedString(h.supplierRateCurrency) || "EUR")}`);
     if (h.supplierPorterageSelected === true) selectedHotelExtras.push(`Porterage at ${formatMoney(savedAmount(h.supplierPorterageAmount), savedString(h.supplierRateCurrency) || "EUR")}`);
