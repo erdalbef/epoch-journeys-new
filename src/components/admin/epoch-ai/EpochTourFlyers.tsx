@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
 import {
   flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_WIDTH,
   tourFlyerSchema, type FlyerTourSource, type TourFlyerDraft,
@@ -80,6 +81,8 @@ export default function EpochTourFlyers({
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<TourMatch[]>([]);
   const [draft, setDraft] = useState<TourFlyerDraft | null>(null);
+  const [bookingDetails, setBookingDetails] = useState("");
+  const [parsedDetails, setParsedDetails] = useState<ReturnType<typeof parseFlyerDetails> | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState("");
@@ -91,6 +94,8 @@ export default function EpochTourFlyers({
 
   const startDraft = useCallback((tour: FlyerTourSource) => {
     setDraft(flyerSourceDraft(tour));
+    setBookingDetails("");
+    setParsedDetails(null);
     setPhotos(tour.photos);
     setFiles([]);
     if (fileInput.current) fileInput.current.value = "";
@@ -224,6 +229,48 @@ export default function EpochTourFlyers({
       )}
       {draft && (
         <form className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2" onSubmit={download}>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
+            <label className="block text-sm font-semibold text-[#001F3F]">
+              Paste reservations and payment details
+              <textarea
+                value={bookingDetails}
+                onChange={(event) => { setBookingDetails(event.target.value); setParsedDetails(null); }}
+                rows={5}
+                maxLength={8000}
+                className={inputStyle}
+                placeholder="Paste the contact, spiritual director, price, and payment terms as one block."
+              />
+            </label>
+            <button type="button" className={`mt-2 ${secondary}`}
+              disabled={!bookingDetails.trim() || searching || exporting}
+              onClick={() => {
+                const parsed = parseFlyerDetails(bookingDetails);
+                setDraft((current) => current && { ...current, ...parsed.fields });
+                setParsedDetails(parsed);
+              }}>
+              Fill flyer details
+            </button>
+            {parsedDetails && (
+              <div role="status" className="mt-2 space-y-1 text-sm text-slate-700">
+                <p>{Object.keys(parsedDetails.fields).length
+                  ? "Review the filled fields below."
+                  : "No matching flyer details were found in the pasted text."}</p>
+                {parsedDetails.paymentTotal && (
+                  <p>Pasted payments total <strong>{parsedDetails.paymentTotal}</strong>.
+                    {!parsedDetails.fields.price && " Enter the confirmed tour price separately."}</p>
+                )}
+                {parsedDetails.missingDateYear && <p>Confirm the year for deadlines that omit it.</p>}
+                {parsedDetails.skipped.length > 0 && (
+                  <details>
+                    <summary>Review lines that need manual entry</summary>
+                    <ul className="ml-5 list-disc">
+                      {parsedDetails.skipped.map((line, index) => <li key={index}>{line}</li>)}
+                    </ul>
+                  </details>
+                )}
+              </div>
+            )}
+          </div>
           {fields.map(({ key, label, rows, max, required, placeholder }) => {
             const update = (value: string) => setDraft({ ...draft, [key]: value });
             return (
