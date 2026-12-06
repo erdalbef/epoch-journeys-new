@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer } from "./FlyerWorkflows";
 import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
 import {
   flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_MAX_BYTES, FLYER_BANNER_WIDTH,
@@ -9,7 +10,7 @@ import {
 
 type TourMatch = { id: string; title: string; tourCode: string | null; destinations: string[] };
 export type FlyerSearch = { query: string };
-const endpoint = "/api/admin/epoch-ai/tour-flyers";
+const endpoint = flyerEndpoint;
 const inputStyle = "mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm font-normal";
 const primary = "rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -34,9 +35,13 @@ const fields: { key: keyof TourFlyerDraft; label: string; rows?: number; max: nu
 function loadImage(source: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
+    const timeout = window.setTimeout(() => reject(new Error("A destination photo took too long to load.")), 6000);
     image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("A destination photo could not be loaded. You can upload it directly."));
+    image.onload = () => { window.clearTimeout(timeout); resolve(image); };
+    image.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error("A destination photo could not be loaded. You can upload it directly."));
+    };
     image.src = source;
   });
 }
@@ -93,6 +98,9 @@ export default function EpochTourFlyers({
   const [parsedDetails, setParsedDetails] = useState<ReturnType<typeof parseFlyerDetails> | null>(null);
   const [photos, setPhotos] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
+  const [mode, setMode] = useState<"new" | "repeat">("new");
+  const [approvedBanner, setApprovedBanner] = useState<Blob>();
+  const [sourceRevision, setSourceRevision] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [searching, setSearching] = useState(false);
@@ -106,6 +114,8 @@ export default function EpochTourFlyers({
     setParsedDetails(null);
     setPhotos(tour.photos);
     setFiles([]);
+    setApprovedBanner(undefined);
+    setSourceRevision((revision) => revision + 1);
     if (fileInput.current) fileInput.current.value = "";
     setStatus(`Loaded itinerary for ${tour.title}.`);
   }, []);
@@ -160,19 +170,21 @@ export default function EpochTourFlyers({
       setError(checked.error.issues[0].message);
       return;
     }
-    if (!photos.length && !files.length) {
+    if (!approvedBanner && !photos.length && !files.length) {
       setError("Add destination photos or a previous flyer PDF for the banner.");
       return;
     }
 
     const objectUrls: string[] = [];
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const save = submitter?.getAttribute("value") === "save";
     setExporting(true);
     setError("");
     setStatus("");
     try {
       let reused: Blob | undefined;
       let exactBanner: Blob | undefined;
-      const previousFlyer = files.length === 1 && isPreviousFlyer(files[0]) ? files[0] : null;
+      const previousFlyer = !approvedBanner && files.length === 1 && isPreviousFlyer(files[0]) ? files[0] : null;
       if (previousFlyer) {
         const { extractPreviousFlyerBanner, MAX_PREVIOUS_FLYER_BYTES } = await import("@/lib/epoch-ai/previousFlyerBanner");
         if (previousFlyer.size > MAX_PREVIOUS_FLYER_BYTES) {
@@ -186,7 +198,7 @@ export default function EpochTourFlyers({
         if (distance < 0.025 && reused.size <= FLYER_BANNER_MAX_BYTES) exactBanner = reused;
       }
 
-      let banner = exactBanner;
+      let banner = approvedBanner ?? exactBanner;
       if (!banner) {
         for (const image of reused ? [reused] : files) objectUrls.push(URL.createObjectURL(image));
         const sources = objectUrls.length ? objectUrls : photos.map((photo) => {
@@ -206,12 +218,14 @@ export default function EpochTourFlyers({
         const payload = await response.json().catch(() => null);
         throw new Error(payload?.error || payload?.message || "Could not prepare the flyer.");
       }
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = flyerFilename(checked.data.title);
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const file = await response.blob();
+      const filename = flyerFilename(checked.data.title);
+      if (save) {
+        await saveWordFlyer(file, filename);
+        setStatus("Word flyer added to Saved flyers. Open Repeat a tour to use it again.");
+        return;
+      }
+      downloadFlyer(file, filename);
       setStatus("Word draft downloaded. Review the two-page print layout before distributing it.");
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "Could not prepare the flyer.");
@@ -224,7 +238,12 @@ export default function EpochTourFlyers({
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold text-[#001F3F]">Glory Tours Flyer</h2>
-      <p className="mt-1 text-sm text-slate-600">Load a tour itinerary and fill in the details for this group.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className={mode === "new" ? primary : secondary} aria-pressed={mode === "new"}
+          onClick={() => setMode("new")}>New destination</button>
+        <button type="button" className={mode === "repeat" ? primary : secondary} aria-pressed={mode === "repeat"}
+          onClick={() => setMode("repeat")}>Repeat a tour</button>
+      </div>
       <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();
         void findTours(query.trim());
@@ -255,7 +274,8 @@ export default function EpochTourFlyers({
           ))}
         </ul>
       )}
-      {draft && (
+      {mode === "repeat" && <RepeatFlyer itinerary={draft?.itinerary ?? ""} />}
+      {draft && mode === "new" && (
         <form className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2" onSubmit={download}>
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:col-span-2">
             <label className="block text-sm font-semibold text-[#001F3F]">
@@ -314,6 +334,13 @@ export default function EpochTourFlyers({
               </label>
             );
           })}
+          <DestinationBanner key={sourceRevision} draft={draft} makeBanner={makeBanner} onBannerChange={(banner) => {
+            setApprovedBanner(banner);
+            if (banner) {
+              setFiles([]);
+              if (fileInput.current) fileInput.current.value = "";
+            }
+          }} />
           <label className="text-sm font-medium sm:col-span-2">
             Destination banner photos or previous flyer PDF
             <input ref={fileInput} className={inputStyle} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple
@@ -329,20 +356,22 @@ export default function EpochTourFlyers({
                       : "";
                 if (error) event.target.value = "";
                 setFiles(error ? [] : selected);
+                if (!error && selected.length) setApprovedBanner(undefined);
                 setError(error);
               }} />
             <span className="mt-1 block text-xs font-normal text-slate-600">
-              {files.length === 1 && isPreviousFlyer(files[0])
+              {approvedBanner ? "Uses the reviewed destination banner." : files.length === 1 && isPreviousFlyer(files[0])
                 ? "The banner on the first page will be reused when you download the flyer."
                 : files.length ? `${files.length} uploaded photo(s) selected.`
                   : photos.length ? "Uses the saved tour photos. Choose replacement photos or a previous flyer PDF to change the banner."
                     : "Upload one to four JPG, PNG or WebP photos, or one previous flyer PDF."}
             </span>
           </label>
-          <div className="sm:col-span-2">
+          <div className="flex flex-wrap gap-2 sm:col-span-2">
             <button type="submit" className={primary} disabled={exporting || searching}>
               {exporting ? "Preparing flyer…" : "Download Word flyer"}
             </button>
+            <button type="submit" value="save" className={secondary} disabled={exporting || searching}>Save Word flyer</button>
           </div>
         </form>
       )}

@@ -1,6 +1,10 @@
+import { randomUUID } from "node:crypto";
+import { get, list, put } from "@vercel/blob";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { readWordDocument } from "@/lib/documents/readOfficeDocument";
 import { buildGloryToursFlyer } from "@/lib/epoch-ai/buildGloryToursFlyer";
+import { MAX_SAVED_FLYER_BYTES, WORD_FLYER_TYPE } from "@/lib/epoch-ai/repeatTourFlyer";
 import { flyerFilename, FLYER_BANNER_MAX_BYTES, tourFlyerSchema } from "@/lib/epoch-ai/tourFlyerDraft";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
@@ -9,9 +13,65 @@ export const runtime = "nodejs";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const itineraryFilter = { not: null };
+const savedPrefix = "epoch-ai/tour-flyers/";
+const savedKey = /^\d{13}-[a-f0-9-]{36}\/([a-z0-9-]{1,100}\.docx)$/;
 
 function errorResponse(error: string, status: number) {
   return NextResponse.json({ error }, { status, headers });
+}
+
+async function savedFlyers(params: URLSearchParams) {
+  const key = params.get("savedKey");
+  if (key !== null) {
+    const filename = savedKey.exec(key)?.[1];
+    if (!filename) return errorResponse("Invalid saved flyer.", 400);
+    const file = await get(savedPrefix + key, { access: "private" });
+    if (!file || file.statusCode !== 200) return errorResponse("Saved flyer not found.", 404);
+    return new Response(file.stream, {
+      headers: { ...headers, "Content-Type": WORD_FLYER_TYPE, "Content-Disposition": `attachment; filename="${filename}"` },
+    });
+  }
+  const cursor = params.get("cursor") || undefined;
+  const result = await list({ prefix: savedPrefix, limit: 25, cursor });
+  const flyers = result.blobs.flatMap(({ pathname, uploadedAt }) => {
+    const key = pathname.slice(savedPrefix.length);
+    const filename = savedKey.exec(key)?.[1];
+    return filename ? [{ key, filename, uploadedAt }] : [];
+  });
+  return NextResponse.json({ flyers, cursor: result.hasMore ? result.cursor : null }, { headers });
+}
+
+async function saveFlyer(request: Request) {
+  if (!(await isRequestWithinLimit(request, MAX_SAVED_FLYER_BYTES + 16 * 1024))) {
+    return errorResponse("Choose a Word flyer up to 4 MB.", 413);
+  }
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse("Could not read the uploaded Word flyer.", 400);
+  }
+  const file = form.get("document");
+  if (!(file instanceof File) || !/\.docx$/i.test(file.name) || !file.size || file.size > MAX_SAVED_FLYER_BYTES) {
+    return errorResponse("Choose a Word .docx flyer up to 4 MB.", 400);
+  }
+  const bytes = Buffer.from(await file.arrayBuffer());
+  try {
+    await readWordDocument(bytes);
+  } catch {
+    return errorResponse("Choose a readable Word .docx flyer.", 400);
+  }
+  const filename = file.name.toLowerCase().replace(/\.docx$/, "").normalize("NFKD").replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-").slice(0, 90).replace(/^-+|-+$/g, "") || "glory-tours-flyer";
+  const order = String(9_999_999_999_999 - Date.now()).padStart(13, "0");
+  const key = `${order}-${randomUUID()}/${filename}.docx`;
+  try {
+    await put(savedPrefix + key, bytes, { access: "private", addRandomSuffix: false, contentType: WORD_FLYER_TYPE });
+    return NextResponse.json({ key }, { status: 201, headers });
+  } catch (error) {
+    console.error("EPOCH_TOUR_FLYER_SAVE_ERROR", error instanceof Error ? error.name : "Unknown");
+    return errorResponse("Could not save the flyer. You can still download the Word copy.", 503);
+  }
 }
 
 export async function GET(request: Request) {
@@ -19,6 +79,14 @@ export async function GET(request: Request) {
   if (denied) return denied;
 
   const params = new URL(request.url).searchParams;
+  if (params.has("saved") || params.has("savedKey")) {
+    try {
+      return await savedFlyers(params);
+    } catch (error) {
+      console.error("EPOCH_TOUR_FLYER_LIBRARY_ERROR", error instanceof Error ? error.name : "Unknown");
+      return errorResponse("Could not open Saved flyers. Try again shortly.", 503);
+    }
+  }
   const id = params.get("id")?.trim();
   const q = params.get("q")?.trim().slice(0, 150) ?? "";
   try {
@@ -73,6 +141,7 @@ export async function POST(request: Request) {
   if (!request.headers.get("content-type")?.startsWith("multipart/form-data;")) {
     return errorResponse("Send the flyer as form data.", 415);
   }
+  if (new URL(request.url).searchParams.has("save")) return saveFlyer(request);
   if (!(await isRequestWithinLimit(request, FLYER_BANNER_MAX_BYTES + 192 * 1024))) {
     return errorResponse("The flyer export is too large.", 413);
   }
