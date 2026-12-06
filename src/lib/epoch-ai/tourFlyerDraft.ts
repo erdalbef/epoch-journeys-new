@@ -21,6 +21,7 @@ export const tourFlyerSchema = z.object({
   itinerary: field(24000).min(1, "Load a tour itinerary."),
   travelDates: field(110).min(1, "Enter the travel dates."),
   inclusions: field(1300),
+  exclusions: field(1000).default(""),
   priest: field(120).min(1, "Enter the priest's name."),
   groupLeader: field(120).min(1, "Enter the group leader's name."),
   groupLeaderContact: field(150),
@@ -39,6 +40,7 @@ export type FlyerTourSource = {
   destinations: string;
   itinerary: string;
   inclusions: string;
+  exclusions?: string;
   photos: string[];
 };
 
@@ -50,6 +52,7 @@ export function flyerSourceDraft(source: FlyerTourSource): TourFlyerDraft {
     destinations: source.destinations,
     itinerary: source.itinerary,
     inclusions: source.inclusions,
+    exclusions: source.exclusions ?? "",
     travelDates: dates ? formatter.formatRange(new Date(dates.startDate), new Date(dates.endDate)) : "",
     priest: "",
     groupLeader: "",
@@ -74,6 +77,14 @@ export function flyerItinerary(itinerary: string) {
   const opening = text.slice(0, text.indexOf(days[0].heading)).trim();
   const entries = days.map(({ heading, block }) => ({ heading: heading.trim(), body: block.trim() }));
   return opening ? [{ heading: "", body: opening }, ...entries] : entries;
+}
+
+export function flyerTravelDates(draft: TourFlyerDraft) {
+  if (/\b(?:days?|nights?)\b/i.test(draft.travelDates)) return draft.travelDates;
+  const dates = itineraryTravelDates(normalizeItinerary(draft.itinerary));
+  if (!dates) return draft.travelDates;
+  const nights = Math.round((Date.parse(dates.endDate) - Date.parse(dates.startDate)) / 86_400_000);
+  return nights > 0 ? `${draft.travelDates} (${nights + 1} days / ${nights} ${nights === 1 ? "night" : "nights"})` : draft.travelDates;
 }
 
 export function flyerRequestTour(message: string) {

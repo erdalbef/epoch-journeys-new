@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
-import { describe, expect, it } from "vitest";
-import { buildGloryToursFlyer } from "./buildGloryToursFlyer";
+import { describe, expect, it, vi } from "vitest";
+import { applyFlyerCondensation, buildGloryToursFlyer, condenseGloryItinerary } from "./buildGloryToursFlyer";
 import { flyerFilename, flyerRequestTour, flyerSourceDraft, tourFlyerSchema } from "./tourFlyerDraft";
 
 const itinerary = "### **Day 1, May 7, 2027 — Sarajevo**\nArrive and meet the group.\n\nDay 2, May 8, 2027 — Kotor\nVisit Our Lady of the Rocks & celebrate Mass.";
@@ -38,6 +38,7 @@ describe("Glory Tours flyer", () => {
     expect(xml.match(/Example &amp; Co/g)).toHaveLength(2);
     expect(xml).toContain("group@example.org");
     expect(xml).toContain("$4,100 per person");
+    expect(xml).toContain("(2 days / 1 night)");
     expect(xml).toContain("Balance $2,600 on March 5");
     expect(xml).toContain("TERMS AND CONDITIONS");
     expect(xml).toContain("w:pageBreakBefore");
@@ -47,20 +48,61 @@ describe("Glory Tours flyer", () => {
     expect(await output.file("word/media/image1.jpg")!.async("uint8array")).toEqual(sampleBanner);
   });
 
-  it("places linked credits under the banner without adding text to the image", async () => {
+  it("places linked credits below the registration form and keeps the exclusions separate", async () => {
     const template = await JSZip.loadAsync(await readFile("src/lib/epoch-ai/templates/glory-tours-flyer.docx"));
     const banner = await template.file("word/media/image1.jpg")!.async("uint8array");
-    const output = await JSZip.loadAsync(await buildGloryToursFlyer(draft, banner, [
+    const output = await JSZip.loadAsync(await buildGloryToursFlyer({ ...draft, exclusions: "Lunches and gratuities." }, banner, [
       { panel: 2, author: "Photographer & Co.", commonsPageId: 12345 },
     ]));
     const xml = await output.file("word/document.xml")!.async("string");
     const relationships = await output.file("word/_rels/document.xml.rels")!.async("string");
-    expect(xml.indexOf("Photo credits")).toBeGreaterThan(xml.indexOf("</w:drawing>"));
-    expect(xml.indexOf("Photo credits")).toBeLessThan(xml.indexOf("Sarajevo, Kotor"));
+    expect(xml.indexOf("Photo credits")).toBeGreaterThan(xml.lastIndexOf("</w:tbl>"));
+    expect(xml).toContain("TOUR PRICE INCLUDES:");
+    expect(xml).toContain("NOT INCLUDED:");
+    expect(xml).toContain("Lunches and gratuities.");
     expect(xml).toContain("2. Photographer &amp; Co.");
     expect(xml).toContain('r:id="rIdFlyerPhoto2"');
     expect(relationships).toContain("https://commons.wikimedia.org/?curid=12345");
     expect(relationships).toContain("https://creativecommons.org/licenses/by/4.0/");
     expect(await output.file("word/media/image1.jpg")!.async("uint8array")).toEqual(banner);
+  });
+
+  it("refuses an overfilled layout and rejects descriptions that drop Mass or invent stops", async () => {
+    const longItinerary = `Day 1, May 7, 2027 — Sarajevo\n${"Visit the cathedral and explore the old town. ".repeat(270)}`;
+    await expect(buildGloryToursFlyer({ ...draft, itinerary: longItinerary }, new Uint8Array())).rejects.toMatchObject({
+      canShortenItinerary: true,
+    });
+    const original = "Day 1, May 7, 2027 — Kotor\nCelebrate Mass in Kotor in the historic cathedral. Dinner and overnight in Kotor.";
+    expect(applyFlyerCondensation(original, ["Celebrate Mass in Rome. Dinner and overnight in Kotor."])).toBeNull();
+    expect(applyFlyerCondensation(original, ["Celebrate Mass in Kotor. Dinner in Kotor."])).toBeNull();
+    expect(applyFlyerCondensation(original, ["Celebrate Mass in Kotor cathedral. Dinner and overnight in Kotor."]))
+      .toBe("Day 1, May 7, 2027 — Kotor\nCelebrate Mass in Kotor cathedral. Dinner and overnight in Kotor.");
+  });
+
+  it("checks an itinerary shortened by the AI provider against the two-page layout", async () => {
+    const heading = "Day 1, May 7, 2027 — Kotor";
+    const essential = "Celebrate Mass in Kotor cathedral. Dinner and overnight in Kotor.";
+    const original = `${heading}\nCelebrate Mass in the historic Kotor cathedral. Dinner and overnight in Kotor. ${"time for prayer and reflection. ".repeat(380)}`;
+    vi.stubEnv("OPENAI_API_KEY", "fixture-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify({ bodies: [essential] }) }] }],
+    })));
+    try {
+      const shortened = await condenseGloryItinerary(original, new AbortController().signal);
+      expect(shortened).toBe(`${heading}\n${essential}`);
+      const template = await JSZip.loadAsync(await readFile("src/lib/epoch-ai/templates/glory-tours-flyer.docx"));
+      const banner = await template.file("word/media/image1.jpg")!.async("uint8array");
+      await expect(buildGloryToursFlyer({ ...draft, itinerary: original }, banner)).rejects.toMatchObject({
+        canShortenItinerary: true,
+      });
+      const document = await JSZip.loadAsync(await buildGloryToursFlyer({ ...draft, itinerary: shortened! }, banner));
+      const xml = await document.file("word/document.xml")!.async("string");
+      expect(xml).toContain(essential);
+      expect(xml).toContain("$4,100 per person");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
