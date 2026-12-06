@@ -87,8 +87,9 @@ export async function openRepeatTourFlyer(bytes: ArrayBuffer) {
   } catch {
     throw new Error("Choose a valid Word .docx flyer.");
   }
-  const xml = await zip.file(DOCUMENT)?.async("string");
-  if (!xml || xml.length > 1_000_000) throw new Error("The Word flyer has no supported document body.");
+  const originalXml = await zip.file(DOCUMENT)?.async("string");
+  if (!originalXml || originalXml.length > 1_000_000) throw new Error("The Word flyer has no supported document body.");
+  const xml: string = originalXml;
   const root = parseXml(xml).documentElement;
   if (!root) throw new Error("The Word flyer has no supported document body.");
   const paragraphs = paragraphsOf(root);
