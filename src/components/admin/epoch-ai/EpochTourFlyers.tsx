@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer } from "./FlyerWorkflows";
+import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer, type BannerPhoto } from "./FlyerWorkflows";
 import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
 import {
   flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_MAX_BYTES, FLYER_BANNER_WIDTH,
@@ -55,22 +55,35 @@ function isBannerPhoto(file: File) {
 }
 
 async function makeBanner(sources: string[]) {
-  const images = await Promise.all(sources.map(loadImage));
+  return composeBanner(await Promise.all(sources.map(async (source) => ({ image: await loadImage(source) }))));
+}
+
+function composeBanner(photos: BannerPhoto[]) {
   const canvas = document.createElement("canvas");
   canvas.width = FLYER_BANNER_WIDTH;
   canvas.height = FLYER_BANNER_HEIGHT;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the banner on this browser.");
 
-  images.forEach((photo, index) => {
-    const left = Math.round((index * canvas.width) / images.length);
-    const width = Math.round(((index + 1) * canvas.width) / images.length) - left;
+  photos.forEach(({ image: photo, credit }, index) => {
+    const left = Math.round((index * canvas.width) / photos.length);
+    const width = Math.round(((index + 1) * canvas.width) / photos.length) - left;
     const scale = Math.max(width / photo.naturalWidth, canvas.height / photo.naturalHeight);
     const cropWidth = width / scale;
     const cropHeight = canvas.height / scale;
     context.drawImage(photo,
       (photo.naturalWidth - cropWidth) / 2, (photo.naturalHeight - cropHeight) / 2,
       cropWidth, cropHeight, left, 0, width, canvas.height);
+    if (credit) {
+      const lineHeight = 19;
+      const top = canvas.height - credit.length * lineHeight - 10;
+      context.fillStyle = "#001f3f";
+      context.fillRect(left, top, width, canvas.height - top);
+      context.fillStyle = "#fff";
+      context.font = "16px Arial, sans-serif";
+      context.textBaseline = "top";
+      credit.forEach((line, row) => context.fillText(line, left + 9, top + 5 + row * lineHeight, width - 18));
+    }
   });
 
   return new Promise<Blob>((resolve, reject) => {
@@ -334,7 +347,7 @@ export default function EpochTourFlyers({
               </label>
             );
           })}
-          <DestinationBanner key={sourceRevision} draft={draft} makeBanner={makeBanner} onBannerChange={(banner) => {
+          <DestinationBanner key={sourceRevision} draft={draft} loadPhoto={loadImage} composeBanner={composeBanner} onBannerChange={(banner) => {
             setApprovedBanner(banner);
             if (banner) {
               setFiles([]);
