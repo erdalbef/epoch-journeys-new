@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { itineraryProcurementStays } from "@/lib/epoch-ai/hotelStayCities";
 import { MAX_SAVED_FLYER_BYTES, type openRepeatTourFlyer } from "@/lib/epoch-ai/repeatTourFlyer";
-import type { TourFlyerDraft } from "@/lib/epoch-ai/tourFlyerDraft";
+import { flyerItinerary, type TourFlyerDraft } from "@/lib/epoch-ai/tourFlyerDraft";
 
 export const flyerEndpoint = "/api/admin/epoch-ai/tour-flyers";
 export const flyerButton = "rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50";
@@ -181,52 +181,109 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
   );
 }
 
-type Photo = { place: string; image: string; source: string; license: string; author: string };
+export type BannerPhoto = { image: HTMLImageElement; credit?: string[] };
+type Photo = { place: string; urls: string[]; source: string; license: string; author: string; credit?: string[] };
 type CommonsImage = {
   index: number;
+  pageid: number;
   title: string;
   imageinfo?: {
-    mime?: string; thumburl?: string; descriptionurl?: string; size?: number;
+    mime?: string; url?: string; thumburl?: string; descriptionurl?: string; size?: number;
     width?: number; height?: number; extmetadata?: Record<string, { value?: string }>;
   }[];
 };
+
+const CC_BY_4 = "https://creativecommons.org/licenses/by/4.0/";
 
 function httpsFrom(value: string | undefined, host: string) {
   if (!value) return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.origin === `https://${host}` ? url.href : null;
+    return url.origin === `https://${host}` ? url.href : null;
   } catch {
     return null;
   }
 }
 
-async function publicPhotos(place: string, signal: AbortSignal): Promise<Photo[]> {
+function metadataText(value: string | undefined) {
+  if (!value) return "";
+  const template = document.createElement("template");
+  template.innerHTML = value;
+  return (template.content.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
+function commonsPhoto(place: string, page: CommonsImage): Photo | null {
+  const info = page.imageinfo?.[0];
+  const metadata = info?.extmetadata;
+  const license = metadata?.LicenseShortName?.value?.trim();
+  if (!license || !info || !["image/jpeg", "image/png", "image/webp"].includes(info.mime ?? "") ||
+      (info.width ?? 0) < 750 || (info.height ?? 0) < 350 ||
+      metadataText(metadata?.Restrictions?.value) ||
+      /\b(map|flag|logo|drawing|portrait|illustration|stamp|emblem|coat of arms)\b/i.test(page.title)) return null;
+
+  const source = httpsFrom(info.descriptionurl, "commons.wikimedia.org");
+  const original = (info.size ?? Infinity) <= 6 * 1024 * 1024 ? httpsFrom(info.url, "upload.wikimedia.org") : null;
+  const urls = [...new Set([httpsFrom(info.thumburl, "upload.wikimedia.org"), original].filter((url): url is string => Boolean(url)))];
+  if (!source || !urls.length) return null;
+
+  const artist = metadataText(metadata?.Artist?.value);
+  if (/^(?:CC0(?: 1\.0)?|Public domain)$/i.test(license)) {
+    return { place, urls, source, license, author: artist || "See source" };
+  }
+
+  const licenseUrl = httpsFrom(metadata?.LicenseUrl?.value, "creativecommons.org");
+  if (license !== "CC BY 4.0" || (licenseUrl !== CC_BY_4 && licenseUrl + "/" !== CC_BY_4)) return null;
+  const author = metadataText(metadata?.Attribution?.value) || artist;
+  if (!author || /^(?:unknown|anonymous|not provided)$/i.test(author) || author.length > 64 ||
+      !Number.isSafeInteger(page.pageid) || page.pageid < 1) return null;
+  return {
+    place, urls, source, license, author,
+    credit: [`Photo by ${author} · cropped · CC BY 4.0`, `https://commons.wikimedia.org/?curid=${page.pageid}`, CC_BY_4],
+  };
+}
+
+async function commonsPhotos(place: string, licenseFilter: string) {
   const query = new URLSearchParams({
-    action: "query", generator: "search", gsrnamespace: "6", gsrlimit: "35", gsrsearch: `${place} filetype:bitmap`,
+    action: "query", generator: "search", gsrnamespace: "6", gsrlimit: "32",
+    gsrsearch: `${place} filetype:bitmap${licenseFilter}`,
     prop: "imageinfo", iiprop: "url|mime|size|extmetadata", iiurlwidth: "960",
-    iiextmetadatafilter: "LicenseShortName|Artist|Restrictions|ObjectName|ImageDescription",
+    iiextmetadatafilter: "LicenseShortName|LicenseUrl|Artist|Attribution|Restrictions",
     format: "json", formatversion: "2", origin: "*",
   });
   const response = await fetch(`https://commons.wikimedia.org/w/api.php?${query}`, {
-    credentials: "omit", signal, headers: { "Api-User-Agent": "EpochJourneysTourFlyers/1.0 (https://www.epochjourneys.com)" },
+    credentials: "omit", signal: AbortSignal.timeout(10000),
+    headers: { "Api-User-Agent": "EpochJourneysTourFlyers/1.0 (https://www.epochjourneys.com)" },
   });
-  if (!response.ok) throw new Error("The destination photo search is unavailable. Try again or upload approved photos.");
+  if (!response.ok) throw new Error("Could not reach Wikimedia Commons.");
   const data: { error?: unknown; query?: { pages?: CommonsImage[] } } = await response.json();
-  if (data.error) throw new Error("The destination photo search is unavailable. Try again or upload approved photos.");
-  const pages = data.query?.pages ?? [];
-  return pages.sort((left, right) => left.index - right.index).flatMap((page) => {
-    const info = page.imageinfo?.[0];
-    const metadata = info?.extmetadata;
-    const license = metadata?.LicenseShortName?.value?.trim();
-    const image = httpsFrom(info?.thumburl, "upload.wikimedia.org");
-    const source = httpsFrom(info?.descriptionurl, "commons.wikimedia.org");
-    if (!license || !/^(?:CC0(?: 1\.0)?|Public domain)$/i.test(license) || !image || !source ||
-        info?.mime !== "image/jpeg" || (info.width ?? 0) < 750 || (info.height ?? 0) < 350 ||
-        metadata?.Restrictions?.value?.trim() || /(?:\bmap\b|\bflag\b|\blogo\b|\bdrawing\b|\bportrait\b|\billustration\b)/i.test(page.title)) return [];
-    const author = new DOMParser().parseFromString(metadata?.Artist?.value ?? "", "text/html").body.textContent?.trim();
-    return [{ place, image, source, license, author: author?.slice(0, 180) || "See source" }];
+  if (data.error) throw new Error("Wikimedia Commons could not complete the photo search.");
+  const rank = ({ title, index }: CommonsImage) =>
+    index - (/panoram|cityscape|skyline|view|old town|waterfront|harbou?r|\bbay\b/i.test(title) ? 15 : 0);
+  return (data.query?.pages ?? []).sort((left, right) => rank(left) - rank(right)).flatMap((page) => {
+    const photo = commonsPhoto(place, page);
+    return photo ? [photo] : [];
   });
+}
+
+async function findPhoto(place: string, loadPhoto: (source: string) => Promise<HTMLImageElement>) {
+  const seen = new Set<string>();
+  let matches = 0;
+  let successfulSearch = false;
+  for (const filter of [" incategory:CC-BY-4.0", ""]) {
+    const photos = await commonsPhotos(place, filter).catch(() => null);
+    if (!photos) continue;
+    successfulSearch = true;
+    for (const photo of photos.slice(0, 5)) {
+      if (seen.has(photo.source)) continue;
+      seen.add(photo.source);
+      matches++;
+      for (const url of photo.urls) {
+        const image = await loadPhoto(url).catch(() => null);
+        if (image) return { photo, image, issue: "" };
+      }
+    }
+  }
+  return { issue: !successfulSearch ? "photo service unavailable" : matches ? "photo files failed to load" : "no eligible photos" };
 }
 
 function photoLocations(draft: TourFlyerDraft) {
@@ -236,12 +293,30 @@ function photoLocations(draft: TourFlyerDraft) {
   return Array.from({ length: 4 }, (_, index) => locations[Math.round(index * (locations.length - 1) / 3)]).join("\n");
 }
 
-export function DestinationBanner({ draft, makeBanner, onBannerChange }: {
+function catholicLandmark(draft: TourFlyerDraft) {
+  const locations = photoLocations(draft).split("\n").filter(Boolean);
+  for (const { heading, body } of flyerItinerary(draft.itinerary)) {
+    const memorial = /\b(?:Memorial House of Mother Teresa|Mother Teresa(?:['’]s)? Memorial House)\b/i.exec(body)?.[0];
+    const venue = /\bMass at (?:the )?((?:Sts?\.|[\p{L}\p{M}\p{N} ’'–-]){4,85})/iu.exec(body)?.[1]
+      .split(/\s+(?:followed by|before|where|then|and (?:continue|visit|transfer|return))\b/i)[0].trim();
+    const site = memorial || (venue && /\b(cathedral|basilica|church|shrine|abbey|chapel|monastery)\b/i.test(venue) &&
+      !/^(?:a|another|local|hotel|parish)\b/i.test(venue) ? venue : "");
+    if (site) {
+      const city = locations.find((location) => heading.toLowerCase().includes(location.toLowerCase()));
+      return city && !site.toLowerCase().includes(city.toLowerCase()) ? `${site}, ${city}` : site;
+    }
+  }
+  return "";
+}
+
+export function DestinationBanner({ draft, loadPhoto, composeBanner, onBannerChange }: {
   draft: TourFlyerDraft;
-  makeBanner: (sources: string[]) => Promise<Blob>;
+  loadPhoto: (source: string) => Promise<HTMLImageElement>;
+  composeBanner: (photos: BannerPhoto[]) => Promise<Blob>;
   onBannerChange: (banner: Blob | undefined) => void;
 }) {
   const [places, setPlaces] = useState(() => photoLocations(draft));
+  const [landmark, setLandmark] = useState(() => catholicLandmark(draft));
   const [proposal, setProposal] = useState<{ file: Blob; photos: Photo[]; missing: string[] }>();
   const [preview, setPreview] = useState("");
   const [approved, setApproved] = useState(false);
@@ -257,8 +332,10 @@ export function DestinationBanner({ draft, makeBanner, onBannerChange }: {
 
   async function search() {
     const requested = [...new Set(places.split(/\n|;/).map((place) => place.trim()).filter(Boolean))];
-    if (requested.length < 1 || requested.length > 4) {
-      setError("Enter one to four locations, one on each line.");
+    const catholicSite = landmark.trim();
+    const queries = [...new Set([...(catholicSite ? [catholicSite] : []), ...requested])];
+    if (!queries.length || requested.length > 4) {
+      setError("Enter a Catholic site or up to four destinations, one on each line.");
       return;
     }
     setSearching(true);
@@ -267,30 +344,29 @@ export function DestinationBanner({ draft, makeBanner, onBannerChange }: {
     setApproved(false);
     onBannerChange(undefined);
     try {
-      const signal = AbortSignal.timeout(12000);
-      const alternatives = await Promise.all(requested.map((place) => publicPhotos(place, signal)));
+      const results = await Promise.all(queries.map((place) => findPhoto(place, loadPhoto)));
+      const selected: { photo: Photo; image: HTMLImageElement }[] = [];
       const used = new Set<string>();
-      const selected: Photo[] = [];
       const missing: string[] = [];
-      for (const [index, candidates] of alternatives.entries()) {
-        let chosen = false;
-        for (const photo of candidates.slice(0, 4)) {
-          if (used.has(photo.image)) continue;
-          try {
-            await makeBanner([photo.image]);
-            selected.push(photo);
-            used.add(photo.image);
-            chosen = true;
-            break;
-          } catch {
-            // A candidate thumbnail may be missing or temporarily unavailable.
-          }
+      for (const [index, result] of results.entries()) {
+        if (!result.photo || !result.image || used.has(result.photo.source)) {
+          missing.push(`${queries[index]} (${result.issue || "same photo as another stop"})`);
+          continue;
         }
-        if (!chosen) missing.push(requested[index]);
+        used.add(result.photo.source);
+        selected.push({ photo: result.photo, image: result.image });
       }
-      if (!selected.length) throw new Error("No usable public-domain or CC0 photos were found. Try a nearby landmark or upload approved photos.");
-      const file = await makeBanner(selected.map(({ image }) => image));
-      setProposal({ file, photos: selected, missing });
+      if (!selected.length) {
+        throw new Error(`Could not make a banner. ${missing.join("; ")}. Try a specific landmark or add your own approved photos.`);
+      }
+      // Give the pilgrimage site a panel between broader destination views.
+      if (selected[0].photo.place === catholicSite && selected.length > 1) {
+        const [first, second] = selected;
+        [selected[0], selected[1]] = [second, first];
+      }
+      const panels = selected.length > 4 ? [...selected.slice(0, 3), selected.at(-1)!] : selected;
+      const file = await composeBanner(panels.map(({ image, photo }) => ({ image, credit: photo.credit })));
+      setProposal({ file, photos: panels.map(({ photo }) => photo), missing });
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "Could not find destination photos.");
     } finally {
@@ -301,11 +377,17 @@ export function DestinationBanner({ draft, makeBanner, onBannerChange }: {
   return <div className={`sm:col-span-2 ${section}`}>
     <label className="font-semibold text-[#001F3F]">Find photos for a destination banner
       <textarea className={input} rows={3} value={places} maxLength={300} disabled={searching}
-        placeholder="One destination, city or landmark per line" onChange={(event) => {
+        placeholder="One destination or city per line" onChange={(event) => {
           setPlaces(event.target.value); setProposal(undefined); setApproved(false); onBannerChange(undefined);
         }} />
     </label>
-    <div><button type="button" className={flyerButton} disabled={searching || !places.trim()} onClick={() => void search()}>
+    <label className="font-medium">Catholic site to feature
+      <input className={input} value={landmark} maxLength={140} disabled={searching}
+        placeholder="Church, shrine or other pilgrimage site" onChange={(event) => {
+          setLandmark(event.target.value); setProposal(undefined); setApproved(false); onBannerChange(undefined);
+        }} />
+    </label>
+    <div><button type="button" className={flyerButton} disabled={searching || (!places.trim() && !landmark.trim())} onClick={() => void search()}>
       {searching ? "Finding photos…" : "Find photos and make banner"}
     </button></div>
     {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -313,7 +395,7 @@ export function DestinationBanner({ draft, makeBanner, onBannerChange }: {
       {/* This object URL is a local, user-reviewable JPEG. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={preview} width="1780" height="312" className="w-full rounded-lg" alt="Proposed destination banner" />
-      {proposal.missing.length > 0 && <p>Photos could not be found for {proposal.missing.join(", ")}.</p>}
+      {proposal.missing.length > 0 && <p>Photos unavailable for {proposal.missing.join(", ")}.</p>}
       <ul className="space-y-1">
         {proposal.photos.map((photo) => <li key={photo.source}>
           {photo.place} · {photo.author} · {photo.license} · <a className="underline" href={photo.source} target="_blank" rel="noreferrer">Source and license</a>
