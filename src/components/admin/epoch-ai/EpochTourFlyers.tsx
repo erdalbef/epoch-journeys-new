@@ -3,7 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
 import {
-  flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_WIDTH,
+  flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_MAX_BYTES, FLYER_BANNER_WIDTH,
   tourFlyerSchema, type FlyerTourSource, type TourFlyerDraft,
 } from "@/lib/epoch-ai/tourFlyerDraft";
 
@@ -39,6 +39,14 @@ function loadImage(source: string) {
     image.onerror = () => reject(new Error("A destination photo could not be loaded. You can upload it directly."));
     image.src = source;
   });
+}
+
+function isPreviousFlyer(file: File) {
+  return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+}
+
+function isBannerPhoto(file: File) {
+  return ["image/jpeg", "image/png", "image/webp"].includes(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
 }
 
 async function makeBanner(sources: string[]) {
@@ -153,23 +161,43 @@ export default function EpochTourFlyers({
       return;
     }
     if (!photos.length && !files.length) {
-      setError("Add destination photos for the banner.");
+      setError("Add destination photos or a previous flyer PDF for the banner.");
       return;
     }
 
-    const objectUrls = files.map((file) => URL.createObjectURL(file));
+    const objectUrls: string[] = [];
     setExporting(true);
     setError("");
     setStatus("");
     try {
-      const sources = objectUrls.length ? objectUrls : photos.map((photo) => {
-        const url = new URL(photo, window.location.origin);
-        if (url.origin !== window.location.origin && url.protocol !== "https:") {
-          throw new Error("Upload the destination photos directly.");
+      let reused: Blob | undefined;
+      let exactBanner: Blob | undefined;
+      const previousFlyer = files.length === 1 && isPreviousFlyer(files[0]) ? files[0] : null;
+      if (previousFlyer) {
+        const { extractPreviousFlyerBanner, MAX_PREVIOUS_FLYER_BYTES } = await import("@/lib/epoch-ai/previousFlyerBanner");
+        if (previousFlyer.size > MAX_PREVIOUS_FLYER_BYTES) {
+          throw new Error("Choose a previous flyer PDF under 25 MB.");
         }
-        return url.href;
-      });
-      const banner = await makeBanner(sources);
+        const { bytes, distance } = await extractPreviousFlyerBanner(
+          new Uint8Array(await previousFlyer.arrayBuffer()),
+          FLYER_BANNER_WIDTH / FLYER_BANNER_HEIGHT,
+        );
+        reused = new Blob([new Uint8Array(bytes)], { type: "image/jpeg" });
+        if (distance < 0.025 && reused.size <= FLYER_BANNER_MAX_BYTES) exactBanner = reused;
+      }
+
+      let banner = exactBanner;
+      if (!banner) {
+        for (const image of reused ? [reused] : files) objectUrls.push(URL.createObjectURL(image));
+        const sources = objectUrls.length ? objectUrls : photos.map((photo) => {
+          const url = new URL(photo, window.location.origin);
+          if (url.origin !== window.location.origin && url.protocol !== "https:") {
+            throw new Error("Upload the destination photos directly.");
+          }
+          return url.href;
+        });
+        banner = await makeBanner(sources);
+      }
       const form = new FormData();
       form.set("flyer", JSON.stringify(checked.data));
       form.set("banner", banner, "destination-banner.jpg");
@@ -287,23 +315,28 @@ export default function EpochTourFlyers({
             );
           })}
           <label className="text-sm font-medium sm:col-span-2">
-            Destination banner photos
-            <input ref={fileInput} className={inputStyle} type="file" accept="image/jpeg,image/png,image/webp" multiple
+            Destination banner photos or previous flyer PDF
+            <input ref={fileInput} className={inputStyle} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" multiple
               onChange={(event) => {
                 const selected = Array.from(event.target.files ?? []);
-                if (selected.length > 4) {
-                  setError("Select up to four destination photos.");
-                  event.target.value = "";
-                  setFiles([]);
-                } else {
-                  setFiles(selected);
-                  setError("");
-                }
+                const pdfs = selected.filter(isPreviousFlyer);
+                const error = pdfs.length && selected.length !== 1
+                  ? "Choose one previous flyer PDF by itself."
+                  : selected.length > 4
+                    ? "Select up to four destination photos."
+                    : !pdfs.length && selected.some((file) => !isBannerPhoto(file))
+                      ? "Choose JPG, PNG or WebP photos, or one previous flyer PDF."
+                      : "";
+                if (error) event.target.value = "";
+                setFiles(error ? [] : selected);
+                setError(error);
               }} />
             <span className="mt-1 block text-xs font-normal text-slate-600">
-              {files.length ? `${files.length} uploaded photo(s) selected.`
-                : photos.length ? "Uses the saved tour photos. Upload replacements to change the banner."
-                : "Upload one to four JPEG, PNG or WebP photos."}
+              {files.length === 1 && isPreviousFlyer(files[0])
+                ? "The banner on the first page will be reused when you download the flyer."
+                : files.length ? `${files.length} uploaded photo(s) selected.`
+                  : photos.length ? "Uses the saved tour photos. Choose replacement photos or a previous flyer PDF to change the banner."
+                    : "Upload one to four JPG, PNG or WebP photos, or one previous flyer PDF."}
             </span>
           </label>
           <div className="sm:col-span-2">
