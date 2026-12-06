@@ -296,6 +296,13 @@ export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8A
   const includes = marker("{{INCLUSIONS}}");
   const includesTitle = marker("Tour Price Includes");
   includesTitle.parentNode!.removeChild(includesTitle);
+  function highlightYellow(run: Element) {
+    const properties = run.getElementsByTagNameNS(WORD, "rPr")[0];
+    const highlight = properties.getElementsByTagNameNS(WORD, "highlight")[0] ?? document.createElementNS(WORD, "w:highlight");
+    highlight.setAttributeNS(WORD, "w:val", "yellow");
+    if (!highlight.parentNode) properties.appendChild(highlight);
+  }
+  highlightYellow(marker("{{TRAVEL_DATES}}").getElementsByTagNameNS(WORD, "r")[0]);
   function packageLine(paragraph: Element, label: string, body: string) {
     const run = paragraph.getElementsByTagNameNS(WORD, "r")[0];
     const lead = run.cloneNode(true) as Element;
@@ -303,6 +310,7 @@ export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8A
     const emphasis = lead.getElementsByTagNameNS(WORD, "rPr")[0];
     const firstSize = emphasis.getElementsByTagNameNS(WORD, "sz")[0];
     emphasis.insertBefore(document.createElementNS(WORD, "w:b"), firstSize ?? null);
+    highlightYellow(lead);
     paragraph.insertBefore(lead, run);
     const text = run.getElementsByTagNameNS(WORD, "t")[0];
     text.setAttribute("xml:space", "preserve");
