@@ -2,11 +2,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { DOMParser, XMLSerializer, type Element } from "@xmldom/xmldom";
 import JSZip from "jszip";
-import { flyerItinerary, type TourFlyerDraft } from "./tourFlyerDraft";
+import { flyerItinerary, FLYER_PHOTO_LICENSE, type FlyerBannerCredit, type TourFlyerDraft } from "./tourFlyerDraft";
 
 const WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const WORD_2010 = "http://schemas.microsoft.com/office/word/2010/wordml";
 const WORD_DOCUMENT = "word/document.xml";
+const WORD_RELS = "word/_rels/document.xml.rels";
+const RELATIONSHIP = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const PACKAGE_RELATIONSHIP = "http://schemas.openxmlformats.org/package/2006/relationships";
 const BANNER_IMAGE = "word/media/image1.jpg";
 const TEMPLATE_PATH = path.join(process.cwd(), "src/lib/epoch-ai/templates/glory-tours-flyer.docx");
 
@@ -19,7 +22,67 @@ function fillText(paragraph: Element, token: string, value: string) {
   text.setAttribute("xml:space", "preserve");
 }
 
-export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8Array) {
+async function addPhotoCredits(zip: JSZip, anchor: Element, credits: FlyerBannerCredit[]) {
+  const relationshipsXml = await zip.file(WORD_RELS)?.async("string");
+  if (!relationshipsXml) throw new Error("Glory Tours template is missing its relationships.");
+  const relationships = new DOMParser().parseFromString(relationshipsXml, "application/xml");
+  const document = anchor.ownerDocument;
+  const paragraph = document.createElementNS(WORD, "w:p");
+  const properties = document.createElementNS(WORD, "w:pPr");
+  paragraph.appendChild(properties);
+  const spacing = document.createElementNS(WORD, "w:spacing");
+  spacing.setAttributeNS(WORD, "w:before", "0");
+  spacing.setAttributeNS(WORD, "w:after", "35");
+  properties.appendChild(spacing);
+
+  function addRun(text: string, link?: { id: string; target: string }) {
+    const run = document.createElementNS(WORD, "w:r");
+    const style = document.createElementNS(WORD, "w:rPr");
+    const color = document.createElementNS(WORD, "w:color");
+    color.setAttributeNS(WORD, "w:val", link ? "001F3F" : "424C59");
+    const size = document.createElementNS(WORD, "w:sz");
+    size.setAttributeNS(WORD, "w:val", "16");
+    style.appendChild(color);
+    style.appendChild(size);
+    run.appendChild(style);
+    const value = document.createElementNS(WORD, "w:t");
+    value.setAttribute("xml:space", "preserve");
+    value.textContent = text;
+    run.appendChild(value);
+    if (!link) {
+      paragraph.appendChild(run);
+      return;
+    }
+    const underline = document.createElementNS(WORD, "w:u");
+    underline.setAttributeNS(WORD, "w:val", "single");
+    style.appendChild(underline);
+    const relationship = relationships.createElementNS(PACKAGE_RELATIONSHIP, "Relationship");
+    relationship.setAttribute("Id", link.id);
+    relationship.setAttribute("Type", `${RELATIONSHIP}/hyperlink`);
+    relationship.setAttribute("Target", link.target);
+    relationship.setAttribute("TargetMode", "External");
+    relationships.documentElement!.appendChild(relationship);
+    const hyperlink = document.createElementNS(WORD, "w:hyperlink");
+    hyperlink.setAttributeNS(RELATIONSHIP, "r:id", link.id);
+    hyperlink.appendChild(run);
+    paragraph.appendChild(hyperlink);
+  }
+
+  addRun("Photo credits · ");
+  addRun("CC BY 4.0", { id: "rIdFlyerLicense", target: FLYER_PHOTO_LICENSE });
+  addRun(" · cropped");
+  for (const credit of [...credits].sort((a, b) => a.panel - b.panel)) {
+    addRun(`  |  ${credit.panel}. ${credit.author} `);
+    addRun(`(Wikimedia #${credit.commonsPageId})`, {
+      id: `rIdFlyerPhoto${credit.panel}`,
+      target: `https://commons.wikimedia.org/?curid=${credit.commonsPageId}`,
+    });
+  }
+  anchor.parentNode!.insertBefore(paragraph, anchor);
+  zip.file(WORD_RELS, new XMLSerializer().serializeToString(relationships));
+}
+
+export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8Array, credits: FlyerBannerCredit[] = []) {
   const zip = await JSZip.loadAsync(await readFile(TEMPLATE_PATH));
   const xml = await zip.file(WORD_DOCUMENT)?.async("string");
   if (!xml || !zip.file(BANNER_IMAGE)) throw new Error("Glory Tours template is incomplete.");
@@ -32,6 +95,8 @@ export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8A
     if (!paragraph) throw new Error("Glory Tours template is missing a field.");
     return paragraph;
   }
+
+  if (credits.length) await addPhotoCredits(zip, marker("{{DESTINATIONS}}"), credits);
 
   const heading = marker("{{DAY_HEADING}}");
   const body = marker("{{DAY_BODY}}");
