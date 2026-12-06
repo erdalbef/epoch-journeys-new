@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { readWordDocument } from "@/lib/documents/readOfficeDocument";
 import { buildGloryToursFlyer } from "@/lib/epoch-ai/buildGloryToursFlyer";
 import { MAX_SAVED_FLYER_BYTES, WORD_FLYER_TYPE } from "@/lib/epoch-ai/repeatTourFlyer";
-import { flyerFilename, FLYER_BANNER_MAX_BYTES, tourFlyerSchema } from "@/lib/epoch-ai/tourFlyerDraft";
+import { flyerBannerCreditsSchema, flyerFilename, FLYER_BANNER_MAX_BYTES, tourFlyerSchema } from "@/lib/epoch-ai/tourFlyerDraft";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
@@ -148,17 +148,25 @@ export async function POST(request: Request) {
 
   let form: FormData;
   let payload: unknown;
+  let creditsPayload: unknown = [];
   try {
     form = await request.formData();
     const raw = form.get("flyer");
     if (typeof raw !== "string") return errorResponse("Flyer details are required.", 400);
     payload = JSON.parse(raw);
+    const rawCredits = form.get("bannerCredits");
+    if (rawCredits !== null) {
+      if (typeof rawCredits !== "string" || rawCredits.length > 4096) return errorResponse("Banner photo credits are invalid.", 400);
+      creditsPayload = JSON.parse(rawCredits);
+    }
   } catch {
     return errorResponse("The flyer details could not be read.", 400);
   }
 
   const result = tourFlyerSchema.safeParse(payload);
   if (!result.success) return errorResponse(result.error.issues[0].message, 400);
+  const credits = flyerBannerCreditsSchema.safeParse(creditsPayload);
+  if (!credits.success) return errorResponse("Banner photo credits are invalid.", 400);
 
   const photo = form.get("banner");
   if (!photo || typeof photo === "string" || photo.type !== "image/jpeg" || photo.size > FLYER_BANNER_MAX_BYTES) {
@@ -170,7 +178,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const document = await buildGloryToursFlyer(result.data, banner);
+    const document = await buildGloryToursFlyer(result.data, banner, credits.data);
     return new Response(new Uint8Array(document), {
       headers: {
         ...headers,

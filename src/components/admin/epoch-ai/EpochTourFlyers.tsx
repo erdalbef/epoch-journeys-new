@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer, type BannerPhoto } from "./FlyerWorkflows";
+import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer, type ReviewedBanner } from "./FlyerWorkflows";
 import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
 import {
   flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_MAX_BYTES, FLYER_BANNER_WIDTH,
@@ -55,35 +55,26 @@ function isBannerPhoto(file: File) {
 }
 
 async function makeBanner(sources: string[]) {
-  return composeBanner(await Promise.all(sources.map(async (source) => ({ image: await loadImage(source) }))));
+  return composeBanner(await Promise.all(sources.map(loadImage)));
 }
 
-function composeBanner(photos: BannerPhoto[]) {
+function composeBanner(photos: HTMLImageElement[]) {
   const canvas = document.createElement("canvas");
   canvas.width = FLYER_BANNER_WIDTH;
   canvas.height = FLYER_BANNER_HEIGHT;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Could not prepare the banner on this browser.");
 
-  photos.forEach(({ image: photo, credit }, index) => {
+  photos.forEach((photo, index) => {
     const left = Math.round((index * canvas.width) / photos.length);
     const width = Math.round(((index + 1) * canvas.width) / photos.length) - left;
     const scale = Math.max(width / photo.naturalWidth, canvas.height / photo.naturalHeight);
     const cropWidth = width / scale;
     const cropHeight = canvas.height / scale;
+    const verticalPosition = photo.naturalHeight > photo.naturalWidth ? 0.3 : 0.5;
     context.drawImage(photo,
-      (photo.naturalWidth - cropWidth) / 2, (photo.naturalHeight - cropHeight) / 2,
+      (photo.naturalWidth - cropWidth) / 2, (photo.naturalHeight - cropHeight) * verticalPosition,
       cropWidth, cropHeight, left, 0, width, canvas.height);
-    if (credit) {
-      const lineHeight = 19;
-      const top = canvas.height - credit.length * lineHeight - 10;
-      context.fillStyle = "#001f3f";
-      context.fillRect(left, top, width, canvas.height - top);
-      context.fillStyle = "#fff";
-      context.font = "16px Arial, sans-serif";
-      context.textBaseline = "top";
-      credit.forEach((line, row) => context.fillText(line, left + 9, top + 5 + row * lineHeight, width - 18));
-    }
   });
 
   return new Promise<Blob>((resolve, reject) => {
@@ -112,7 +103,7 @@ export default function EpochTourFlyers({
   const [photos, setPhotos] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [mode, setMode] = useState<"new" | "repeat">("new");
-  const [approvedBanner, setApprovedBanner] = useState<Blob>();
+  const [approvedBanner, setApprovedBanner] = useState<ReviewedBanner>();
   const [sourceRevision, setSourceRevision] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
@@ -211,7 +202,7 @@ export default function EpochTourFlyers({
         if (distance < 0.025 && reused.size <= FLYER_BANNER_MAX_BYTES) exactBanner = reused;
       }
 
-      let banner = approvedBanner ?? exactBanner;
+      let banner = approvedBanner?.file ?? exactBanner;
       if (!banner) {
         for (const image of reused ? [reused] : files) objectUrls.push(URL.createObjectURL(image));
         const sources = objectUrls.length ? objectUrls : photos.map((photo) => {
@@ -226,6 +217,7 @@ export default function EpochTourFlyers({
       const form = new FormData();
       form.set("flyer", JSON.stringify(checked.data));
       form.set("banner", banner, "destination-banner.jpg");
+      if (approvedBanner?.credits.length) form.set("bannerCredits", JSON.stringify(approvedBanner.credits));
       const response = await fetch(endpoint, { method: "POST", body: form });
       if (!response.ok) {
         const payload = await response.json().catch(() => null);
@@ -347,7 +339,8 @@ export default function EpochTourFlyers({
               </label>
             );
           })}
-          <DestinationBanner key={sourceRevision} draft={draft} loadPhoto={loadImage} composeBanner={composeBanner} onBannerChange={(banner) => {
+          <DestinationBanner key={sourceRevision} draft={draft} loadPhoto={loadImage} composeBanner={composeBanner}
+            approvedFile={approvedBanner?.file} onBannerChange={(banner) => {
             setApprovedBanner(banner);
             if (banner) {
               setFiles([]);

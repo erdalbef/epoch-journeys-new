@@ -46,4 +46,21 @@ describe("Glory Tours flyer", () => {
       .toBe(await template.file("word/styles.xml")!.async("string"));
     expect(await output.file("word/media/image1.jpg")!.async("uint8array")).toEqual(sampleBanner);
   });
+
+  it("places linked credits under the banner without adding text to the image", async () => {
+    const template = await JSZip.loadAsync(await readFile("src/lib/epoch-ai/templates/glory-tours-flyer.docx"));
+    const banner = await template.file("word/media/image1.jpg")!.async("uint8array");
+    const output = await JSZip.loadAsync(await buildGloryToursFlyer(draft, banner, [
+      { panel: 2, author: "Photographer & Co.", commonsPageId: 12345 },
+    ]));
+    const xml = await output.file("word/document.xml")!.async("string");
+    const relationships = await output.file("word/_rels/document.xml.rels")!.async("string");
+    expect(xml.indexOf("Photo credits")).toBeGreaterThan(xml.indexOf("</w:drawing>"));
+    expect(xml.indexOf("Photo credits")).toBeLessThan(xml.indexOf("Sarajevo, Kotor"));
+    expect(xml).toContain("2. Photographer &amp; Co.");
+    expect(xml).toContain('r:id="rIdFlyerPhoto2"');
+    expect(relationships).toContain("https://commons.wikimedia.org/?curid=12345");
+    expect(relationships).toContain("https://creativecommons.org/licenses/by/4.0/");
+    expect(await output.file("word/media/image1.jpg")!.async("uint8array")).toEqual(banner);
+  });
 });

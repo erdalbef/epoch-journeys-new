@@ -5,6 +5,15 @@ const field = (max: number) => z.string().trim().max(max);
 export const FLYER_BANNER_MAX_BYTES = 900_000;
 export const FLYER_BANNER_WIDTH = 1780;
 export const FLYER_BANNER_HEIGHT = 312;
+export const FLYER_PHOTO_LICENSE = "https://creativecommons.org/licenses/by/4.0/";
+
+export const flyerBannerCreditsSchema = z.array(z.object({
+  panel: z.number().int().min(1).max(4),
+  author: field(64).min(1).refine((value) => !/[\p{Cc}\p{Cs}]/u.test(value)),
+  commonsPageId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+})).max(4).refine((credits) => new Set(credits.map(({ panel }) => panel)).size === credits.length);
+
+export type FlyerBannerCredit = z.infer<typeof flyerBannerCreditsSchema>[number];
 
 export const tourFlyerSchema = z.object({
   title: field(150).min(1, "Enter a flyer title."),
