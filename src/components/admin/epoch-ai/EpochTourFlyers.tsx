@@ -29,6 +29,7 @@ const fields: { key: keyof TourFlyerDraft; label: string; rows?: number; max: nu
   { key: "deposit", label: "Deposit amount and due date", max: 150 },
   { key: "paymentSchedule", label: "Payment schedule", max: 700, rows: 4, required: true, placeholder: "Enter each remaining payment on its own line with the amount and due date." },
   { key: "inclusions", label: "Tour price includes", max: 1300, rows: 3 },
+  { key: "exclusions", label: "Not included", max: 1000, rows: 2 },
   { key: "itinerary", label: "Itinerary for the flyer", max: 24000, rows: 12, required: true },
 ];
 
@@ -225,13 +226,18 @@ export default function EpochTourFlyers({
       }
       const file = await response.blob();
       const filename = flyerFilename(checked.data.title);
+      const shortened = response.headers.get("X-Epoch-Flyer-Itinerary") === "shortened";
       if (save) {
         await saveWordFlyer(file, filename);
-        setStatus("Word flyer added to Saved flyers. Open Repeat a tour to use it again.");
+        setStatus(shortened
+          ? "Word flyer saved. Review the shortened day descriptions before sharing."
+          : "Word flyer added to Saved flyers. Open Repeat a tour to use it again.");
         return;
       }
       downloadFlyer(file, filename);
-      setStatus("Word draft downloaded. Review the two-page print layout before distributing it.");
+      setStatus(shortened
+        ? "Word draft downloaded. Epoch AI shortened the day descriptions to fit two pages. Review before sharing."
+        : "Word draft downloaded. Review the two-page print layout before distributing it.");
     } catch (issue) {
       setError(issue instanceof Error ? issue.message : "Could not prepare the flyer.");
     } finally {
