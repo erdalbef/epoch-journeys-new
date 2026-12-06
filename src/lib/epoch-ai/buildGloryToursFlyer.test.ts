@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import JSZip from "jszip";
 import { describe, expect, it, vi } from "vitest";
 import { applyFlyerCondensation, buildGloryToursFlyer, condenseGloryItinerary } from "./buildGloryToursFlyer";
-import { flyerFilename, flyerRequestTour, flyerSourceDraft, tourFlyerSchema } from "./tourFlyerDraft";
+import { flyerFilename, flyerRequestTour, flyerSourceDraft, flyerTravelDates, tourFlyerSchema } from "./tourFlyerDraft";
 
 const itinerary = "### **Day 1, May 7, 2027 — Sarajevo**\nArrive and meet the group.\n\nDay 2, May 8, 2027 — Kotor\nVisit Our Lady of the Rocks & celebrate Mass.";
 const source = { title: "Balkans Pilgrimage", destinations: "Sarajevo, Kotor", itinerary, inclusions: "Coach transfers", photos: [] };
@@ -38,7 +38,9 @@ describe("Glory Tours flyer", () => {
     expect(xml.match(/Example &amp; Co/g)).toHaveLength(2);
     expect(xml).toContain("group@example.org");
     expect(xml).toContain("$4,100 per person");
-    expect(xml).toContain("(2 days / 1 night)");
+    expect(xml).toContain("May 7 – 8, 2027 (1 night / 2 days)");
+    expect(flyerTravelDates({ ...draft, travelDates: "May 7–19, 2027 (13 days / 12 nights)" }))
+      .toBe("May 7 – 19, 2027 (12 nights / 13 days)");
     expect(xml).toContain("Balance $2,600 on March 5");
     expect(xml).toContain("TERMS AND CONDITIONS");
     expect(xml).toContain("w:pageBreakBefore");
@@ -59,6 +61,10 @@ describe("Glory Tours flyer", () => {
     expect(xml.indexOf("Photo credits")).toBeGreaterThan(xml.lastIndexOf("</w:tbl>"));
     expect(xml).toContain("TOUR PRICE INCLUDES:");
     expect(xml).toContain("NOT INCLUDED:");
+    for (const label of ["May 7 – 8, 2027", "TOUR PRICE INCLUDES:", "NOT INCLUDED:"]) {
+      const labelRun = xml.match(/<w:r>[^]*?<\/w:r>/g)?.find((run) => run.includes(label));
+      expect(labelRun).toContain('w:highlight w:val="yellow"');
+    }
     expect(xml).toContain("Lunches and gratuities.");
     expect(xml).toContain("2. Photographer &amp; Co.");
     expect(xml).toContain('r:id="rIdFlyerPhoto2"');
