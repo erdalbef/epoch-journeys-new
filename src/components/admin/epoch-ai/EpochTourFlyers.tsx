@@ -1,0 +1,273 @@
+"use client";
+
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  flyerFilename, flyerSourceDraft, FLYER_BANNER_HEIGHT, FLYER_BANNER_WIDTH,
+  tourFlyerSchema, type FlyerTourSource, type TourFlyerDraft,
+} from "@/lib/epoch-ai/tourFlyerDraft";
+
+type TourMatch = { id: string; title: string; tourCode: string | null; destinations: string[] };
+export type FlyerSearch = { query: string };
+const endpoint = "/api/admin/epoch-ai/tour-flyers";
+const inputStyle = "mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm font-normal";
+const primary = "rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
+const secondary = "rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold disabled:opacity-50";
+
+const fields: { key: keyof TourFlyerDraft; label: string; rows?: number; max: number; required?: boolean; placeholder?: string }[] = [
+  { key: "title", label: "Flyer title", max: 150, required: true },
+  { key: "destinations", label: "Destinations", max: 300 },
+  { key: "travelDates", label: "Travel dates", max: 110, required: true },
+  { key: "priest", label: "Priest / spiritual director", max: 120, required: true },
+  { key: "groupLeader", label: "Group leader", max: 120, required: true },
+  { key: "groupLeaderContact", label: "Group leader phone and email", max: 150 },
+  { key: "price", label: "Tour price and basis", max: 140, required: true, placeholder: "$5,900 per person" },
+  { key: "priceNote", label: "Additional price or group-size note", max: 140 },
+  { key: "earlyDiscount", label: "Early registration discount", max: 140 },
+  { key: "singleSupplement", label: "Single supplement", max: 80 },
+  { key: "deposit", label: "Deposit amount and due date", max: 150 },
+  { key: "paymentSchedule", label: "Payment schedule", max: 700, rows: 4, required: true, placeholder: "Enter each remaining payment on its own line with the amount and due date." },
+  { key: "inclusions", label: "Tour price includes", max: 1300, rows: 3 },
+  { key: "itinerary", label: "Itinerary for the flyer", max: 24000, rows: 12, required: true },
+];
+
+function loadImage(source: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("A destination photo could not be loaded. You can upload it directly."));
+    image.src = source;
+  });
+}
+
+async function makeBanner(sources: string[]) {
+  const images = await Promise.all(sources.map(loadImage));
+  const canvas = document.createElement("canvas");
+  canvas.width = FLYER_BANNER_WIDTH;
+  canvas.height = FLYER_BANNER_HEIGHT;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare the banner on this browser.");
+
+  images.forEach((photo, index) => {
+    const left = Math.round((index * canvas.width) / images.length);
+    const width = Math.round(((index + 1) * canvas.width) / images.length) - left;
+    const scale = Math.max(width / photo.naturalWidth, canvas.height / photo.naturalHeight);
+    const cropWidth = width / scale;
+    const cropHeight = canvas.height / scale;
+    context.drawImage(photo,
+      (photo.naturalWidth - cropWidth) / 2, (photo.naturalHeight - cropHeight) / 2,
+      cropWidth, cropHeight, left, 0, width, canvas.height);
+  });
+
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not prepare the JPEG banner.")), "image/jpeg", 0.88);
+  });
+}
+
+async function readTourResponse(params: URLSearchParams, signal: AbortSignal) {
+  const response = await fetch(`${endpoint}?${params}`, { cache: "no-store", signal });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || data?.message || "Could not load tours.");
+  return data;
+}
+
+export default function EpochTourFlyers({
+  request, workingSource,
+}: {
+  request: FlyerSearch | null;
+  workingSource: FlyerTourSource;
+}) {
+  const [query, setQuery] = useState("");
+  const [matches, setMatches] = useState<TourMatch[]>([]);
+  const [draft, setDraft] = useState<TourFlyerDraft | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const pendingSearch = useRef<AbortController | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const startDraft = useCallback((tour: FlyerTourSource) => {
+    setDraft(flyerSourceDraft(tour));
+    setPhotos(tour.photos);
+    setFiles([]);
+    if (fileInput.current) fileInput.current.value = "";
+    setStatus(`Loaded itinerary for ${tour.title}.`);
+  }, []);
+
+  const findTours = useCallback(async (term: string, id?: string) => {
+    pendingSearch.current?.abort();
+    const controller = new AbortController();
+    pendingSearch.current = controller;
+    setSearching(true);
+    setError("");
+    setStatus("");
+    setMatches([]);
+    try {
+      let selectedId = id;
+      if (!selectedId) {
+        const data = await readTourResponse(new URLSearchParams({ q: term }), controller.signal);
+        const found = data.tours as TourMatch[];
+        if (controller.signal.aborted) return;
+        setMatches(found);
+        if (!found.length) {
+          setStatus("No saved tour with an itinerary matches this name.");
+          return;
+        }
+        if (found.length === 1) selectedId = found[0].id;
+      }
+      if (selectedId) {
+        const data = await readTourResponse(new URLSearchParams({ id: selectedId }), controller.signal);
+        if (!controller.signal.aborted) {
+          startDraft(data.tour as FlyerTourSource);
+          setMatches([]);
+        }
+      }
+    } catch (issue) {
+      if (!controller.signal.aborted) setError(issue instanceof Error ? issue.message : "Could not load tours.");
+    } finally {
+      if (!controller.signal.aborted) setSearching(false);
+    }
+  }, [startDraft]);
+
+  useEffect(() => {
+    if (!request) return;
+    setQuery(request.query);
+    void findTours(request.query);
+    return () => pendingSearch.current?.abort();
+  }, [request, findTours]);
+
+  async function download(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draft || exporting) return;
+    const checked = tourFlyerSchema.safeParse(draft);
+    if (!checked.success) {
+      setError(checked.error.issues[0].message);
+      return;
+    }
+    if (!photos.length && !files.length) {
+      setError("Add destination photos for the banner.");
+      return;
+    }
+
+    const objectUrls = files.map((file) => URL.createObjectURL(file));
+    setExporting(true);
+    setError("");
+    setStatus("");
+    try {
+      const sources = objectUrls.length ? objectUrls : photos.map((photo) => {
+        const url = new URL(photo, window.location.origin);
+        if (url.origin !== window.location.origin && url.protocol !== "https:") {
+          throw new Error("Upload the destination photos directly.");
+        }
+        return url.href;
+      });
+      const banner = await makeBanner(sources);
+      const form = new FormData();
+      form.set("flyer", JSON.stringify(checked.data));
+      form.set("banner", banner, "destination-banner.jpg");
+      const response = await fetch(endpoint, { method: "POST", body: form });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        throw new Error(payload?.error || payload?.message || "Could not prepare the flyer.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = flyerFilename(checked.data.title);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setStatus("Word draft downloaded. Review the two-page print layout before distributing it.");
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : "Could not prepare the flyer.");
+    } finally {
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      setExporting(false);
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 className="text-lg font-bold text-[#001F3F]">Glory Tours Flyer</h2>
+      <p className="mt-1 text-sm text-slate-600">Load a tour itinerary and fill in the details for this group.</p>
+      <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => {
+        event.preventDefault();
+        void findTours(query.trim());
+      }}>
+        <label className="min-w-56 flex-1 text-sm font-medium">
+          Tour name or code
+          <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={150}
+            className={inputStyle} placeholder="Enter a tour name or code" />
+        </label>
+        <button type="submit" className={secondary} disabled={searching || exporting}>Find tour</button>
+        <button type="button" className={secondary}
+          disabled={!workingSource.title.trim() || !workingSource.itinerary.trim() || searching || exporting}
+          onClick={() => { setMatches([]); setError(""); startDraft(workingSource); }}>
+          Use current AI itinerary
+        </button>
+      </form>
+      {searching && <p role="status" className="mt-3 text-sm text-slate-600">Looking up the itinerary…</p>}
+      {matches.length > 0 && (
+        <ul className="mt-3 divide-y rounded-lg border">
+          {matches.map((tour) => (
+            <li key={tour.id}>
+              <button type="button" className="block w-full p-3 text-left text-sm hover:bg-slate-50"
+                onClick={() => void findTours("", tour.id)}>
+                <span className="font-semibold">{tour.title}</span>
+                <span className="mt-0.5 block text-slate-600">{[tour.tourCode, ...tour.destinations].filter(Boolean).join(", ")}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {draft && (
+        <form className="mt-5 grid gap-4 border-t pt-5 sm:grid-cols-2" onSubmit={download}>
+          {fields.map(({ key, label, rows, max, required, placeholder }) => {
+            const update = (value: string) => setDraft({ ...draft, [key]: value });
+            return (
+              <label key={key} className={`text-sm font-medium ${rows ? "sm:col-span-2" : ""}`}>
+                {label}
+                {rows ? (
+                  <textarea className={inputStyle} value={draft[key]} onChange={(event) => update(event.target.value)}
+                    rows={rows} maxLength={max} required={required} placeholder={placeholder} />
+                ) : (
+                  <input className={inputStyle} value={draft[key]} onChange={(event) => update(event.target.value)}
+                    maxLength={max} required={required} placeholder={placeholder} />
+                )}
+              </label>
+            );
+          })}
+          <label className="text-sm font-medium sm:col-span-2">
+            Destination banner photos
+            <input ref={fileInput} className={inputStyle} type="file" accept="image/jpeg,image/png,image/webp" multiple
+              onChange={(event) => {
+                const selected = Array.from(event.target.files ?? []);
+                if (selected.length > 4) {
+                  setError("Select up to four destination photos.");
+                  event.target.value = "";
+                  setFiles([]);
+                } else {
+                  setFiles(selected);
+                  setError("");
+                }
+              }} />
+            <span className="mt-1 block text-xs font-normal text-slate-600">
+              {files.length ? `${files.length} uploaded photo(s) selected.`
+                : photos.length ? "Uses the saved tour photos. Upload replacements to change the banner."
+                : "Upload one to four JPEG, PNG or WebP photos."}
+            </span>
+          </label>
+          <div className="sm:col-span-2">
+            <button type="submit" className={primary} disabled={exporting || searching}>
+              {exporting ? "Preparing flyer…" : "Download Word flyer"}
+            </button>
+          </div>
+        </form>
+      )}
+      {status && <p role="status" className="mt-3 text-sm text-slate-700">{status}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+    </section>
+  );
+}

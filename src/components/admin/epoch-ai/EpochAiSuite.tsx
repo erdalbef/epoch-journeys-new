@@ -6,11 +6,12 @@ import EpochFinanceReview from "./EpochFinanceReview";
 import EpochItineraryAssistant from "./EpochItineraryAssistant";
 import EpochPilgrimageStoryAssistant from "./EpochPilgrimageStoryAssistant";
 import EpochTourDocumentImport from "./EpochTourDocumentImport";
+import EpochTourFlyers, { type FlyerSearch } from "./EpochTourFlyers";
 import type { TourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 import type { PilgrimageStoryDraft } from "@/lib/epoch-ai/pilgrimageStoryDraft";
 import { correctTourDraftWeekdays } from "@/lib/epoch-ai/tourDraftWeekdays";
 
-type Tab = "chat" | "finance" | "import" | "itinerary" | "story";
+type Tab = "chat" | "finance" | "import" | "itinerary" | "story" | "flyers";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "chat", label: "Chat & Analysis" },
@@ -18,6 +19,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: "import", label: "Tour Import" },
   { id: "itinerary", label: "Itinerary Builder" },
   { id: "story", label: "Pilgrimage Story" },
+  { id: "flyers", label: "Tour Flyers" },
 ];
 
 const DRAFT_STORAGE_KEY = "epoch-ai-working-draft-v1";
@@ -61,6 +63,7 @@ function isStoredDraft(value: unknown): value is StoredDraft {
 }
 export default function EpochAiSuite() {
   const [tab, setTab] = useState<Tab>("chat");
+  const [flyerSearch, setFlyerSearch] = useState<FlyerSearch | null>(null);
   const [title, setTitle] = useState("");
   const [duration, setDuration] = useState(12);
   const [destinations, setDestinations] = useState("");
@@ -266,13 +269,16 @@ export default function EpochAiSuite() {
         ))}
       </nav>
 
-      {tab !== "finance" && <p className="text-sm text-slate-600">
+      {tab !== "finance" && tab !== "flyers" && <p className="text-sm text-slate-600">
         Applying a proposal updates the browser working draft. Save as Tour Draft
         creates an unpublished record in Admin Tours after your confirmation.
       </p>}
 
       <div className={tab === "chat" ? "" : "hidden"}>
-        <EpochAiWorkspace />
+        <EpochAiWorkspace onFlyerRequest={(query) => {
+          setFlyerSearch({ query });
+          setTab("flyers");
+        }} />
       </div>
 
       <div className={tab === "finance" ? "" : "hidden"}>
@@ -419,7 +425,11 @@ export default function EpochAiSuite() {
         )}
       </div>
 
-      {tab !== "chat" && (
+      <div className={tab === "flyers" ? "" : "hidden"}>
+        <EpochTourFlyers request={flyerSearch} workingSource={{ title, destinations, itinerary, inclusions: "", photos: [] }} />
+      </div>
+
+      {tab !== "chat" && tab !== "flyers" && (
         <section className="rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="font-bold text-[#001F3F]">
             Current working draft

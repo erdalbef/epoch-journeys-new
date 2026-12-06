@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
+import { flyerRequestTour } from "@/lib/epoch-ai/tourFlyerDraft";
 import DocumentConverter from "./DocumentConverter";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
@@ -27,7 +28,7 @@ const recordSearch = {
   accounting: { label: "Search accounting months", placeholder: "YYYY or YYYY-MM", empty: "accounting months", recent: "Recent accounting months" },
 } as const;
 
-export default function EpochAiWorkspace() {
+export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: (tour: string) => void }) {
   const [kind, setKind] = useState<RecordKind>("none");
   const [search, setSearch] = useState("");
   const [options, setOptions] = useState<Option[]>([]);
@@ -116,6 +117,13 @@ export default function EpochAiWorkspace() {
     event.preventDefault();
     const prompt = question.trim();
     if (prompt.length < 2 || busy) return;
+    const flyerTour = flyerRequestTour(prompt);
+    if (flyerTour && onFlyerRequest && kind === "none" && !document && !savedDocument) {
+      setQuestion("");
+      setError("");
+      onFlyerRequest(flyerTour);
+      return;
+    }
     if (kind !== "none" && !selected) {
       setError("Select a supplier, quotation or accounting month from the results first.");
       return;
