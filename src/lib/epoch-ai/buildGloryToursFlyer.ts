@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { DOMParser, XMLSerializer, type Element } from "@xmldom/xmldom";
+import { DOMParser, XMLSerializer, type Document, type Element } from "@xmldom/xmldom";
 import JSZip from "jszip";
 import { flyerItinerary, FLYER_PHOTO_LICENSE, type FlyerBannerCredit, type TourFlyerDraft } from "./tourFlyerDraft";
 
@@ -22,11 +22,10 @@ function fillText(paragraph: Element, token: string, value: string) {
   text.setAttribute("xml:space", "preserve");
 }
 
-async function addPhotoCredits(zip: JSZip, anchor: Element, credits: FlyerBannerCredit[]) {
+async function addPhotoCredits(zip: JSZip, document: Document, anchor: Element, credits: FlyerBannerCredit[]) {
   const relationshipsXml = await zip.file(WORD_RELS)?.async("string");
   if (!relationshipsXml) throw new Error("Glory Tours template is missing its relationships.");
   const relationships = new DOMParser().parseFromString(relationshipsXml, "application/xml");
-  const document = anchor.ownerDocument;
   const paragraph = document.createElementNS(WORD, "w:p");
   const properties = document.createElementNS(WORD, "w:pPr");
   paragraph.appendChild(properties);
@@ -96,7 +95,7 @@ export async function buildGloryToursFlyer(draft: TourFlyerDraft, banner: Uint8A
     return paragraph;
   }
 
-  if (credits.length) await addPhotoCredits(zip, marker("{{DESTINATIONS}}"), credits);
+  if (credits.length) await addPhotoCredits(zip, document, marker("{{DESTINATIONS}}"), credits);
 
   const heading = marker("{{DAY_HEADING}}");
   const body = marker("{{DAY_BODY}}");
