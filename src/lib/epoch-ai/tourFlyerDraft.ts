@@ -80,11 +80,23 @@ export function flyerItinerary(itinerary: string) {
 }
 
 export function flyerTravelDates(draft: TourFlyerDraft) {
-  if (/\b(?:days?|nights?)\b/i.test(draft.travelDates)) return draft.travelDates;
+  const dateLabel = draft.travelDates.replace(/\s*[–—]\s*/g, " – ");
+  const stated = /\s*\(?(\d+)\s+(days?|nights?)\s*(?:\/|–|-)\s*(\d+)\s+(days?|nights?)\s*\)?\s*$/i.exec(dateLabel);
+  const formatDuration = (nights: number, days: number) =>
+    `${nights} ${nights === 1 ? "night" : "nights"} / ${days} ${days === 1 ? "day" : "days"}`;
+  if (stated) {
+    const firstIsNights = /^night/i.test(stated[2]);
+    if (firstIsNights !== /^night/i.test(stated[4])) {
+      const nights = Number(stated[firstIsNights ? 1 : 3]);
+      const days = Number(stated[firstIsNights ? 3 : 1]);
+      return `${dateLabel.slice(0, stated.index).trimEnd()} (${formatDuration(nights, days)})`;
+    }
+  }
+  if (/\b(?:days?|nights?)\b/i.test(dateLabel)) return dateLabel;
   const dates = itineraryTravelDates(normalizeItinerary(draft.itinerary));
-  if (!dates) return draft.travelDates;
+  if (!dates) return dateLabel;
   const nights = Math.round((Date.parse(dates.endDate) - Date.parse(dates.startDate)) / 86_400_000);
-  return nights > 0 ? `${draft.travelDates} (${nights + 1} days / ${nights} ${nights === 1 ? "night" : "nights"})` : draft.travelDates;
+  return nights > 0 ? `${dateLabel} (${formatDuration(nights, nights + 1)})` : dateLabel;
 }
 
 export function flyerRequestTour(message: string) {
