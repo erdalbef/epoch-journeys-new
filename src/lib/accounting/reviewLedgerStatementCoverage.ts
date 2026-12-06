@@ -16,9 +16,10 @@ export async function reviewLedgerStatementCoverage(
   dates: ReturnType<typeof accountingMonthDates>,
   movements: ReviewMovement[],
   accountIdsWithImportedMovements: string[],
+  bankAccountId?: string,
 ) {
   const ledger = await db.bankTransaction.findMany({
-    where: { transactionDate: dates, status: "POSTED", type: { not: "OPENING_BALANCE" } },
+    where: { bankAccountId, transactionDate: dates, status: "POSTED", type: { not: "OPENING_BALANCE" } },
     orderBy: [{ transactionDate: "asc" }, { id: "asc" }],
     take: MAX_LEDGER_ROWS + 1,
     select: {

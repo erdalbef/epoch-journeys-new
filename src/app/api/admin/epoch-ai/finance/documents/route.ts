@@ -5,6 +5,7 @@ import { MAX_INVOICE_DRAFT_BYTES } from "@/lib/epoch-ai/finance/invoiceDocument"
 import { findLegacyAccountingOriginal, hashFinanceOriginal } from "@/lib/accounting/accountingUploadDuplicate";
 import { prepareAccountingDocument } from "@/lib/epoch-ai/finance/prepareAccountingDocument";
 import { authOptions } from "@/lib/authOptions";
+import { findDocumentBankCandidates } from "@/lib/epoch-ai/finance/findDocumentBankCandidates";
 import { assessFinanceDocument } from "@/lib/epoch-ai/finance/assessFinanceDocument";
 import {
   FinanceDocumentInputError, loadSavedFinanceDocument, prepareFinanceDocument, searchSavedFinanceDocuments,
@@ -68,9 +69,12 @@ export async function POST(request: Request) {
       assessFinanceDocument(document, savedId),
       file && hash ? findLegacyAccountingOriginal(hash, file) : null,
     ]);
-    const accountingUpload = file && hash && assessment.module !== "statement"
-      ? await prepareAccountingDocument(assessment, file.name, hash, legacyOriginal) : null;
-    return NextResponse.json({ ...assessment, accountingUpload }, { headers: privateHeaders });
+    const [accountingUpload, bankCandidates] = await Promise.all([
+      file && hash && assessment.module !== "statement"
+        ? prepareAccountingDocument(assessment, file.name, hash, legacyOriginal) : null,
+      findDocumentBankCandidates(assessment).catch(() => null),
+    ]);
+    return NextResponse.json({ ...assessment, accountingUpload, bankCandidates }, { headers: privateHeaders });
   } catch (error) {
     if (error instanceof FinanceDocumentInputError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
@@ -82,4 +86,5 @@ export async function POST(request: Request) {
 
 export type FinanceDocumentReview = Awaited<ReturnType<typeof assessFinanceDocument>> & {
   accountingUpload: Awaited<ReturnType<typeof prepareAccountingDocument>> | null;
+  bankCandidates: Awaited<ReturnType<typeof findDocumentBankCandidates>> | null;
 };

@@ -16,7 +16,7 @@ const MAX_ORIGINAL_READS = 30;
 const PURCHASE_INVOICE_TYPES = ["SUPPLIER_INVOICE", "EXPENSE_INVOICE", "EXPENSE_RECEIPT"] as const satisfies readonly FinanceDocumentType[];
 const INVOICE_TYPES = [...PURCHASE_INVOICE_TYPES, "INVOICE"] as const;
 const REVIEWABLE_TYPES = [...INVOICE_TYPES, "SUPPLIER_PAYMENT_PROOF", "CUSTOMER_PAYMENT_PROOF",
-  "CUSTOMER_REFUND_PROOF", "BANK_TRANSFER_PROOF", "SUPPLIER_CREDIT_NOTE", "CREDIT_NOTE"] as const;
+  "CUSTOMER_REFUND_PROOF", "BANK_TRANSFER_PROOF", "SUPPLIER_CREDIT_NOTE", "CREDIT_NOTE", "PERSONAL_WITHDRAWAL"] as const;
 
 const documentSelect = {
   id: true, title: true, originalFileName: true, storagePath: true, fileSize: true, type: true, accountingSubcategory: true,
@@ -33,7 +33,7 @@ const documentSelect = {
     paymentReference: true, approvalStatus: true, paymentStatus: true, paymentSource: true,
   } },
   supplierPayable: { select: {
-    currency: true, approvedAmount: true, invoiceDate: true, supplierNameSnapshot: true,
+    currency: true, approvedAmount: true, invoiceDate: true, supplierNameSnapshot: true, documentType: true,
     supplierInvoiceNumber: true, supplierReference: true, approvalStatus: true,
     payments: { select: { amount: true, currency: true, reference: true } },
   } },
@@ -81,7 +81,8 @@ function documentDate(document: StoredDocument) {
 }
 
 function canSuggestBankMatch(document: StoredDocument) {
-  return document.accountingCategory !== "CASH" &&
+  return !["CASH", "EMPLOYEES_ACCOUNTABLE_PERSONS", "OWNER_PERSONAL_PAYMENTS"].includes(document.accountingCategory ?? "") &&
+    document.type !== "PERSONAL_WITHDRAWAL" &&
     document.expense?.paymentSource !== "EMPLOYEE_PERSONAL" && document.expense?.paymentSource !== "OWNER_PERSONAL" &&
     document.type !== "CREDIT_NOTE" && document.type !== "SUPPLIER_CREDIT_NOTE";
 }
@@ -97,6 +98,15 @@ function summarizeDocument(document: StoredDocument, status: OriginalReviewStatu
   return {
     id: document.id,
     title: document.title,
+    type: document.type,
+    provisional: document.type === "SUPPLIER_INVOICE" && (
+      ["PROFORMA", "DEPOSIT_INVOICE"].includes(document.supplierPayable?.documentType ?? "") ||
+      /\b(?:pro\s?forma|deposit invoice|booking confirmation)\b/.test(normalizeEvidence(
+        `${document.title} ${document.originalFileName}`,
+      ))
+    ),
+    originalFileName: document.originalFileName,
+    fileSize: document.fileSize,
     invoiceDate: invoiceDate?.toISOString().slice(0, 10) ?? null,
     filingPeriod: document.accountingPeriod,
     original: status,
@@ -104,13 +114,16 @@ function summarizeDocument(document: StoredDocument, status: OriginalReviewStatu
   };
 }
 
-export async function reviewSavedDocuments(year: number, month: number, userId: string, financeScope = false) {
+export async function reviewSavedDocuments(
+  year: number, month: number, userId: string, financeScope = false,
+  { bankAccountId, inspectOriginals = true }: { bankAccountId?: string; inspectOriginals?: boolean } = {},
+) {
   const filedInPeriod = { accountingPeriod: { is: { year, month } } };
   const dates = accountingMonthDates(year, month);
   const currency = financeScope ? undefined : "EUR";
   const eligibleTypes = financeScope ? REVIEWABLE_TYPES : INVOICE_TYPES;
   const statementFilter: Prisma.BankStatementWhereInput = financeScope
-    ? { status: { not: "ARCHIVED" }, OR: [
+    ? { bankAccountId, status: { not: "ARCHIVED" }, OR: [
       { accountingPeriod: { is: { year, month } } },
       { accountingPeriodId: null, statementDate: dates },
       { lines: { some: { transactionDate: dates } } },
@@ -136,17 +149,17 @@ export async function reviewSavedDocuments(year: number, month: number, userId: 
         currency,
         transactionDate: dates,
         matchStatus: { not: "IGNORED" },
-        bankStatement: financeScope ? { status: { not: "ARCHIVED" } } : statementFilter,
+        bankStatement: financeScope ? { bankAccountId, status: { not: "ARCHIVED" } } : statementFilter,
       },
       select: {
         id: true, bankStatementId: true, amount: true, currency: true, direction: true,
-        transactionDate: true, matchStatus: true, description: true, reference: true,
+        transactionDate: true, valueDate: true, matchStatus: true, description: true, reference: true,
         bankStatement: { select: { bankAccountId: true } },
         matchedBankTransaction: {
           select: {
             id: true, expenseId: true, amount: true, currency: true, direction: true, status: true, type: true,
             bankAccountId: true, transferGroupId: true, paymentId: true, refundId: true, supplierPayablePaymentId: true,
-            expense: { select: { receiptUrl: true, documentUrl: true } },
+            expense: { select: { receiptUrl: true, documentUrl: true, category: true } },
             supplierPayablePayment: { select: { payableId: true, proofUrl: true, payable: { select: { documentUrl: true } } } },
             payment: { select: {
               salesDocuments: {
@@ -275,10 +288,10 @@ export async function reviewSavedDocuments(year: number, month: number, userId: 
   const originalIds = new Set([
     ...linkedIds, ...metadataMatchIds, ...monthDocuments.slice(0, MAX_DOCUMENTS).map(({ id }) => id),
   ]);
-  const originals = [...originalIds].slice(0, MAX_ORIGINAL_READS);
+  const originals = inspectOriginals ? [...originalIds].slice(0, MAX_ORIGINAL_READS) : [];
   const coverage = financeScope ? await reviewLedgerStatementCoverage(dates, suggestions.map(({ line, amount, validLedgerMatch }) => ({
     ...line, amount, bankAccountId: line.bankStatement.bankAccountId, isValidLedgerMatch: validLedgerMatch,
-  })), periodStatements.filter((statement) => statement._count.lines > 0).map(({ bankAccountId }) => bankAccountId)) : null;
+  })), periodStatements.filter((statement) => statement._count.lines > 0).map(({ bankAccountId }) => bankAccountId), bankAccountId) : null;
 
   // Identifiers are sufficient to audit the access. File content and bank details stay out of logs.
   console.info("EPOCH_ACCOUNTING_DOCUMENT_REVIEW", JSON.stringify({
@@ -329,7 +342,16 @@ export async function reviewSavedDocuments(year: number, month: number, userId: 
 
   const rows = suggestions.map(({ line, amount, matches, confirmed, validLedgerMatch, evidenceGap, internalTransfer, recordHref }) => ({
     id: line.id, statementId: line.bankStatementId, date: line.transactionDate.toISOString().slice(0, 10),
-    description: line.description?.slice(0, 220) || line.reference?.slice(0, 120) || "Bank movement",
+    valueDate: line.valueDate?.toISOString().slice(0, 10) ?? null, reference: line.reference,
+    description: bankAccountId ? line.description || "Bank movement" : line.description?.slice(0, 220) ||
+      line.reference?.slice(0, 120) || "Bank movement",
+    movementKind: !validLedgerMatch ? null : internalTransfer ? "internal-transfer" as const
+      : line.matchedBankTransaction?.expense?.category === "BANK_FEES" ? "bank-fee" as const
+      : confirmed && matches.some(({ document }) => document.type === "PERSONAL_WITHDRAWAL" ||
+        document.accountingCategory === "OWNER_PERSONAL_PAYMENTS") ? "personal" as const
+      : confirmed && matches.some(({ document }) => document.accountingCategory === "CASH" ||
+        document.accountingCategory === "EMPLOYEES_ACCOUNTABLE_PERSONS" ||
+        document.accountingSubcategory === "Customer Advances") ? "cash-or-advance" as const : null,
     amount, currency: line.currency, direction: line.direction,
     status: confirmed ? "linked" as const : internalTransfer ? "internal-transfer" as const
       : matches.length ? "possible" as const : "no-document" as const,
@@ -337,7 +359,7 @@ export async function reviewSavedDocuments(year: number, month: number, userId: 
     recordHref,
     recordedMatchMismatch: line.matchStatus === "MATCHED" && !validLedgerMatch,
     matchCount: matches.length,
-    documents: matches.slice(0, 5).map(({ document, reasons }) =>
+    documents: (bankAccountId && confirmed ? matches : matches.slice(0, 5)).map(({ document, reasons }) =>
       summarizeDocument(document, originalStatuses.get(document.id) ?? "not-checked", reasons),
     ),
   }));
@@ -365,8 +387,8 @@ export async function reviewSavedDocuments(year: number, month: number, userId: 
     documentCount: monthDocuments.slice(0, MAX_DOCUMENTS).length,
     originalsChecked: [...originalStatuses.values()].filter((status) => status !== "not-checked").length,
     unavailableOriginals,
-    originalReviewLimited: originalStatuses.size < originalIds.size ||
-      [...originalStatuses.values()].includes("not-checked"),
+    originalReviewLimited: inspectOriginals && (originalStatuses.size < originalIds.size ||
+      [...originalStatuses.values()].includes("not-checked")),
     limited: movements.length > MAX_MOVEMENTS || monthDocuments.length > MAX_DOCUMENTS || crossMonthDocuments.length > MAX_DOCUMENTS,
     rows,
     awaitingPayment: awaitingPayment.map((document) => summarizeDocument(document, originalStatuses.get(document.id) ?? "not-checked")),
