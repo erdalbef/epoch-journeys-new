@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { get, list, put } from "@vercel/blob";
+import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { readWordDocument } from "@/lib/documents/readOfficeDocument";
-import { buildGloryToursFlyer } from "@/lib/epoch-ai/buildGloryToursFlyer";
+import { buildGloryToursFlyer, condenseGloryItinerary, FlyerLayoutError } from "@/lib/epoch-ai/buildGloryToursFlyer";
 import { MAX_SAVED_FLYER_BYTES, WORD_FLYER_TYPE } from "@/lib/epoch-ai/repeatTourFlyer";
 import { flyerBannerCreditsSchema, flyerFilename, FLYER_BANNER_MAX_BYTES, tourFlyerSchema } from "@/lib/epoch-ai/tourFlyerDraft";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
 export const runtime = "nodejs";
+export const maxDuration = 35;
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const itineraryFilter = { not: null };
@@ -94,7 +99,7 @@ export async function GET(request: Request) {
       const tour = await db.tour.findUnique({
         where: { id },
         select: {
-          title: true, destinations: true, itinerary: true, inclusions: true,
+          title: true, destinations: true, itinerary: true, inclusions: true, exclusions: true,
           mainImageUrl: true, imageUrl2: true, imageUrl3: true, imageUrl4: true,
         },
       });
@@ -104,6 +109,7 @@ export async function GET(request: Request) {
         destinations: tour.destinations.join(", "),
         itinerary: tour.itinerary,
         inclusions: tour.inclusions.join(". "),
+        exclusions: tour.exclusions.join(". "),
         photos: [...new Set([tour.mainImageUrl, tour.imageUrl2, tour.imageUrl3, tour.imageUrl4].filter(Boolean))],
       } }, { headers });
     }
@@ -178,15 +184,31 @@ export async function POST(request: Request) {
   }
 
   try {
-    const document = await buildGloryToursFlyer(result.data, banner, credits.data);
+    let shortened = false;
+    let document: Uint8Array;
+    try {
+      document = await buildGloryToursFlyer(result.data, banner, credits.data);
+    } catch (error) {
+      if (!(error instanceof FlyerLayoutError) || !error.canShortenItinerary) throw error;
+      if (!isTrustedEpochAiOrigin(request.headers.get("origin"), process.env.NODE_ENV ?? "development",
+        process.env.EPOCH_ALLOWED_ORIGINS ?? "")) throw error;
+      const actor = (await getServerSession(authOptions))?.user?.id;
+      if (!actor || !checkRateLimit(`epoch-ai-flyer-condense:${actor}`, 8, 10 * 60_000).allowed) throw error;
+      const itinerary = await condenseGloryItinerary(result.data.itinerary, request.signal).catch(() => null);
+      if (!itinerary) throw error;
+      document = await buildGloryToursFlyer({ ...result.data, itinerary }, banner, credits.data);
+      shortened = true;
+    }
     return new Response(new Uint8Array(document), {
       headers: {
         ...headers,
+        "X-Epoch-Flyer-Itinerary": shortened ? "shortened" : "original",
         "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition": `attachment; filename="${flyerFilename(result.data.title)}"`,
       },
     });
   } catch (error) {
+    if (error instanceof FlyerLayoutError) return errorResponse(error.message, 422);
     console.error("EPOCH_TOUR_FLYER_EXPORT_ERROR", error instanceof Error ? error.name : "Unknown");
     return errorResponse("Could not prepare the Glory Tours Word flyer.", 500);
   }
