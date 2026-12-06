@@ -22,6 +22,10 @@ function moneyCents(amount: number) {
   return Math.round(amount * 100);
 }
 
+function normalizedName(value: string | null) {
+  return normalizeEvidence(value).normalize("NFKD").replace(/\p{M}/gu, "").replaceAll("ı", "i");
+}
+
 const genericNames = new Set(["ltd", "limited", "company", "group", "hotel", "services", "travel", "epoc", "epoch", "journeys"]);
 
 export function comparePaymentEvidence(payment: PaymentEvidence, document: DocumentEvidence): string[] {
@@ -31,7 +35,8 @@ export function comparePaymentEvidence(payment: PaymentEvidence, document: Docum
   if (document.amounts.length && !matchingAmount) return [];
 
   const bankText = normalizeEvidence(`${payment.reference ?? ""} ${payment.description ?? ""}`);
-  const tokens = new Set(bankText.split(" "));
+  const bankNames = normalizedName(bankText);
+  const tokens = new Set(bankNames.split(" "));
   const bankReference = bankText.replaceAll(" ", "");
   const matchingReference = document.references.some((reference) => {
     const normalized = normalizeEvidence(reference);
@@ -42,11 +47,11 @@ export function comparePaymentEvidence(payment: PaymentEvidence, document: Docum
     );
   });
   const matchingName = document.names.some((name) => {
-    const normalized = normalizeEvidence(name);
+    const normalized = normalizedName(name);
     if (!normalized) return false;
     const distinctive = normalized.split(" ").filter((word) => word.length >= 4 && !genericNames.has(word));
     return distinctive.length > 0 && (
-      ` ${bankText} `.includes(` ${normalized} `) ||
+      ` ${bankNames} `.includes(` ${normalized} `) ||
       (distinctive[0].length >= 5 && tokens.has(distinctive[0]))
     );
   });

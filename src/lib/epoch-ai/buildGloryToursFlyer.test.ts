@@ -1,0 +1,49 @@
+import { readFile } from "node:fs/promises";
+import JSZip from "jszip";
+import { describe, expect, it } from "vitest";
+import { buildGloryToursFlyer } from "./buildGloryToursFlyer";
+import { flyerFilename, flyerRequestTour, flyerSourceDraft, tourFlyerSchema } from "./tourFlyerDraft";
+
+const itinerary = "### **Day 1, May 7, 2027 — Sarajevo**\nArrive and meet the group.\n\nDay 2, May 8, 2027 — Kotor\nVisit Our Lady of the Rocks & celebrate Mass.";
+const source = { title: "Balkans Pilgrimage", destinations: "Sarajevo, Kotor", itinerary, inclusions: "Coach transfers", photos: [] };
+const draft = {
+  ...flyerSourceDraft(source),
+  priest: "Fr. Example",
+  groupLeader: "Example & Co",
+  groupLeaderContact: "group@example.org",
+  price: "$4,100 per person",
+  deposit: "$500 upon registration",
+  paymentSchedule: "Second payment $1,000 on January 5\nBalance $2,600 on March 5",
+};
+
+describe("Glory Tours flyer", () => {
+  it("routes flyer requests and preloads only sourced tour information", () => {
+    expect(flyerRequestTour("Please prepare a flyer for Balkans Pilgrimage.")).toBe("Balkans Pilgrimage");
+    expect(flyerRequestTour("Review the flyer for Balkans Pilgrimage")).toBeNull();
+    expect(flyerFilename(source.title)).toBe("balkans-pilgrimage-glory-tours-flyer.docx");
+    expect(draft.travelDates).toMatch(/May.*7.*8.*2027/);
+    expect(tourFlyerSchema.safeParse(flyerSourceDraft(source)).success).toBe(false);
+  });
+
+  it("keeps the Word design and replaces the sample itinerary, names, payments and banner", async () => {
+    const template = await JSZip.loadAsync(await readFile("src/lib/epoch-ai/templates/glory-tours-flyer.docx"));
+    const sampleBanner = await template.file("word/media/image1.jpg")!.async("uint8array");
+    const output = await JSZip.loadAsync(await buildGloryToursFlyer(draft, sampleBanner));
+    const xml = await output.file("word/document.xml")!.async("string");
+
+    expect(xml).toContain("Day 1, May 7, 2027 — Sarajevo");
+    expect(xml).toContain("Day 2, May 8, 2027 — Kotor");
+    expect(xml).toContain("Visit Our Lady of the Rocks &amp; celebrate Mass.");
+    expect(xml).toContain("FR. EXAMPLE");
+    expect(xml.match(/Example &amp; Co/g)).toHaveLength(2);
+    expect(xml).toContain("group@example.org");
+    expect(xml).toContain("$4,100 per person");
+    expect(xml).toContain("Balance $2,600 on March 5");
+    expect(xml).toContain("TERMS AND CONDITIONS");
+    expect(xml).toContain("w:pageBreakBefore");
+    expect(xml).not.toMatch(/\{\{|Stockholm|GENIA|Genia|\$5,999|2,839/);
+    expect(await output.file("word/styles.xml")!.async("string"))
+      .toBe(await template.file("word/styles.xml")!.async("string"));
+    expect(await output.file("word/media/image1.jpg")!.async("uint8array")).toEqual(sampleBanner);
+  });
+});

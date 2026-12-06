@@ -10,6 +10,7 @@ import {
   accountingCategoryLabels, FINANCE_DOCUMENT_ACCEPT, financeDocumentRoutes,
 } from "@/lib/accounting/financeDocumentRouting";
 import type { FinanceDocumentReview } from "@/app/api/admin/epoch-ai/finance/documents/route";
+import EpochFinancePeriodReview from "./EpochFinancePeriodReview";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
 const routeLink = "font-semibold text-[#8B0000] underline";
@@ -117,6 +118,21 @@ export default function EpochFinanceReview() {
                 {assessment.existing.map(({ label, href }) => <li key={href}><a className={routeLink} href={href}>{label}</a></li>)}
               </ul>
             </details>}
+            {assessment.bankCandidates && (assessment.bankCandidates.candidates.length > 0 || assessment.bankCandidates.limited) && <details open>
+              <summary className="cursor-pointer font-semibold">Possible bank movements</summary>
+              <ul className="mt-2 space-y-2">
+                {assessment.bankCandidates.candidates.map((movement) => <li key={movement.id}>
+                  <a className={routeLink} href={`/admin/finance/bank-statements/${encodeURIComponent(movement.statementId)}`}>
+                    {movement.date} · {movement.account} · {movement.currency} {movement.amount.toFixed(2)}
+                    {movement.reference && ` · Ref. ${movement.reference}`}
+                  </a>
+                  <p className="text-xs text-slate-600">{movement.reasons.join(" · ")}</p>
+                </li>)}
+              </ul>
+              {assessment.bankCandidates.limited && <p className="mt-2 text-xs text-amber-900">
+                The search reached its result limit. Check the statement for other possible matches.
+              </p>}
+            </details>}
             {existingUpload && <p className="rounded-lg bg-amber-50 p-3 text-amber-900">
               Already uploaded. <a href={existingUpload.href} className="font-semibold underline">{existingUpload.label}</a>
             </p>}
@@ -124,6 +140,8 @@ export default function EpochFinanceReview() {
               <p className="text-sm text-slate-700">No matching upload found.</p>}
             <div className="flex flex-wrap items-center gap-4">
               {destination && <a href={destination.href} className={routeLink}>Open {destination.label}</a>}
+              {saved && !!assessment.bankCandidates?.candidates.length &&
+                <Link href={`/admin/finance/documents/${encodeURIComponent(saved.id)}/edit`} className={routeLink}>Review document links</Link>}
               {assessment.module === "statement" && <Link href="/admin/accounting/bank-statements/upload" className={routeLink}>Open Bank Statement upload</Link>}
               {file && accountingUpload && !accountingUpload.duplicate && !reviewingDraft &&
                 <button type="button" onClick={() => setReviewingDraft(true)}
@@ -142,6 +160,7 @@ export default function EpochFinanceReview() {
             assisted={{ file, draft: accountingUpload.draft, onClose: () => setReviewingDraft(false) }} />
         </section>
       )}
+      <EpochFinancePeriodReview />
       <section className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="block text-sm font-semibold">

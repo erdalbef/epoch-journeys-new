@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "tesseract.js"],
   outputFileTracingIncludes: {
+    "/api/admin/epoch-ai/tour-flyers": [
+      "./src/lib/epoch-ai/templates/glory-tours-flyer.docx",
+    ],
     "/api/admin/epoch-ai/convert-document": [
       "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
       "./node_modules/pdfjs-dist/cmaps/**/*",
