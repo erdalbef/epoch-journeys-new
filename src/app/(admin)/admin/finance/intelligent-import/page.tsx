@@ -12,8 +12,15 @@ export default async function IntelligentImportPage() {
   const current = await db.user.findUnique({ where: { id: session.user.id }, select: { role: true, status: true } });
   if (current?.role !== Role.ADMIN || current.status !== "ACTIVE") redirect("/admin-login");
   return <main className="space-y-6">
-    <Link className="text-sm text-[#8B0000] underline" href="/admin/finance">Back to Finance</Link>
-    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Stage 1A: prepare and inspect a financial evidence batch before any accounting changes.</p></header>
+    <nav className="flex flex-wrap gap-4 text-sm">
+      <Link className="text-[#8B0000] underline" href="/admin/epoch-ai">
+        Back to Epoch AI
+      </Link>
+      <Link className="text-[#8B0000] underline" href="/admin/finance">
+        Back to Finance
+      </Link>
+    </nav>
+    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Stage 1B: prepare and inspect a financial evidence batch before any accounting changes.</p></header>
     <ImportPreviewClient />
   </main>;
 }

@@ -44,6 +44,47 @@ export default function EpochAiPage() {
           </div>
         </div>
       </section>
+      <section className="mx-auto max-w-7xl px-6 pt-6">
+        <div className="rounded-xl border border-slate-200 bg-white p-5">
+          <p className="text-xs font-bold uppercase tracking-widest text-[#8B0000]">
+            Epoch AI Finance
+          </p>
+          <h2 className="mt-2 text-xl font-bold text-[#001F3F]">
+            Finance &amp; Accounting Workspace
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Prepare financial evidence for review and approval.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/admin/finance/intelligent-import"
+              className="rounded-lg border border-slate-200 p-4 hover:border-[#8B0000] hover:bg-red-50"
+            >
+              <h3 className="font-bold text-[#001F3F]">
+                Intelligent Financial Import
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Inspect invoices, receipts, payment proofs and ZIP archives.
+                Identify exact duplicates and preserve proof references.
+              </p>
+              <p className="mt-3 text-sm font-semibold text-[#8B0000]">
+                Open import workspace
+              </p>
+            </Link>
+            <Link
+              href="/admin/finance"
+              className="rounded-lg border border-slate-200 p-4 hover:border-[#001F3F] hover:bg-slate-50"
+            >
+              <h3 className="font-bold text-[#001F3F]">
+                Finance Dashboard
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Financial records, balances, expenses and reports.
+              </p>
+            </Link>
+          </div>
+        </div>
+      </section>
       <EpochAiSuite />
     </>
   );

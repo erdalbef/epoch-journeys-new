@@ -68,7 +68,7 @@ export async function buildImportPreview(files:InputFile[], onProgress:(message:
   ensure(files.length>0 && files.length<=LIMITS.files,"Select 1 to 500 input files.");
   ensure(files.reduce((s,f)=>s+f.size,0)<=LIMITS.selectedBytes,"Selected files exceed 128 MiB.");
   ensure(globalThis.crypto?.subtle,"A secure browser context is required for SHA-256.");
-  const rows:PreviewRow[]=[], errors:string[]=[]; const hashes=new Map<string,string>(); let expanded=0, examined=0;
+  const rows:PreviewRow[]=[], errors:string[]=[]; const hashes=new Map<string,PreviewRow[]>(); let expanded=0, examined=0;
   async function add(source:string,path:string, size:number, load:()=>Promise<Uint8Array<ArrayBuffer>>){
     const {ext,proofCode,kind}=hint(path);const row:PreviewRow={source,path,bytes:size,proofCode,kind,sha256:"",status:"ready"};
     if(!extensions.has(ext)) row.status="unsupported";
@@ -76,8 +76,8 @@ export async function buildImportPreview(files:InputFile[], onProgress:(message:
     else {
       const data=await load();const digest=await crypto.subtle.digest("SHA-256",data);
       row.sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-      const existing=hashes.get(row.sha256);
-      if(existing){row.status="duplicate";row.duplicateOf=existing;} else hashes.set(row.sha256,`${source} :: ${path}`);
+      const group=hashes.get(row.sha256);
+      if(group){group.push(row);} else hashes.set(row.sha256,[row]);
     }
     rows.push(row);
   }
@@ -96,5 +96,30 @@ export async function buildImportPreview(files:InputFile[], onProgress:(message:
       }
     }catch(err){errors.push(`${file.name}: ${err instanceof Error?err.message:"Unable to inspect file."}`);}
   }
+  // Keep every document and proof reference in the preview.
+  // Prefer a coded file, then a filename without a copy marker.
+  const preference = (row: PreviewRow) =>
+    (row.proofCode ? 2 : 0) +
+    (/(?:^|[\s_.-])copy(?:[\s_.-]|$)/i.test(
+      row.path.split("/").pop() ?? row.path
+    ) ? 0 : 1);
+
+  for (const group of hashes.values()) {
+    if (group.length < 2) continue;
+
+    const primary = group.reduce((best, row) =>
+      preference(row) > preference(best) ? row : best
+    );
+
+    const reference = `${primary.source} :: ${primary.path}`;
+
+    for (const row of group) {
+      if (row !== primary) {
+        row.status = "duplicate";
+        row.duplicateOf = reference;
+      }
+    }
+  }
+
   return {rows,errors};
 }
