@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+const fields = [
+  ["supplierName", "Supplier name"],
+  ["invoiceNumber", "Invoice number"],
+  ["invoiceDate", "Invoice date"],
+  ["dueDate", "Due date"],
+  ["documentType", "Document type"],
+  ["invoiceTotal", "Invoice total"],
+  ["currency", "Currency"],
+  ["purpose", "Expense purpose"],
+  ["serviceDescription", "Service description"],
+  ["evidence", "Document evidence"]
+] as const;
+
+type Draft = Record<string, string>;
+
+type Props = {
+  file: File;
+  proofCode: string;
+  entityLabel: string;
+};
+
+export default function InvoiceRecognitionPanel({
+  file,
+  proofCode,
+  entityLabel
+}: Props) {
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [original, setOriginal] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [duplicates, setDuplicates] = useState<string[]>([]);
+
+  const request = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => request.current?.abort();
+  }, []);
+
+  const tooLarge = file.size > 4 * 1024 * 1024;
+
+  async function analyze() {
+    if (!consent || busy || request.current || tooLarge) return;
+
+    const controller = new AbortController();
+    request.current = controller;
+
+    setConsent(false);
+    setBusy(true);
+    setError("");
+    setOriginal(null);
+    setDraft(null);
+    setDuplicates([]);
+
+    try {
+      const form = new FormData();
+      form.append("file", file, file.name);
+
+      const response = await fetch(
+        "/api/admin/epoch-ai/finance/supplier-invoice-draft",
+        {
+          method: "POST",
+          body: form,
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data?.error === "string"
+            ? data.error
+            : "Invoice recognition failed."
+        );
+      }
+
+      if (!data?.draft || typeof data.draft !== "object") {
+        throw new Error("No valid invoice draft was returned.");
+      }
+
+      const extracted: Draft = {};
+
+      for (const [key] of fields) {
+        extracted[key] =
+          typeof data.draft[key] === "string"
+            ? data.draft[key]
+            : "";
+      }
+
+      if (controller.signal.aborted) return;
+
+      setOriginal(extracted);
+      setDraft({ ...extracted });
+
+      if (Array.isArray(data.possibleDuplicates)) {
+        setDuplicates(
+          data.possibleDuplicates
+            .slice(0, 5)
+            .map((item: { title?: unknown }) =>
+              typeof item?.title === "string"
+                ? item.title
+                : "Existing supplier payable"
+            )
+        );
+      }
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setError(
+          e instanceof Error
+            ? e.message
+            : "Unable to analyze invoice."
+        );
+      }
+    } finally {
+      request.current = null;
+
+      if (!controller.signal.aborted) {
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <header>
+        <p className="text-xs font-bold uppercase tracking-widest text-[#8B0000]">
+          Epoch AI Finance - Stage 2A
+        </p>
+        <h2 className="mt-2 text-xl font-bold text-[#001F3F]">
+          AI Invoice Recognition
+        </h2>
+        <p className="mt-2 text-sm text-slate-600">
+          Single supplier invoice pilot. Extract and review
+          invoice details before any accounting changes.
+        </p>
+      </header>
+
+      <div className="rounded-lg bg-slate-50 p-3 text-sm break-all">
+        <p><strong>Document:</strong> {file.name}</p>
+        <p><strong>Proof code:</strong> {proofCode || "-"}</p>
+        <p><strong>Entity label:</strong> {entityLabel}</p>
+        <p className="text-xs text-slate-500">
+          The entity label is not a verified accounting entity.
+        </p>
+      </div>
+
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+        Unlike local preview, AI recognition sends the selected
+        invoice to the Epoch Journeys server and OpenAI for
+        analysis. Use non-confidential sample documents during
+        this pilot. No supplier or ledger record is created by
+        this operation.
+      </div>
+
+      {tooLarge ? (
+        <p role="alert" className="text-sm text-red-700">
+          AI invoice recognition currently supports files up to 4 MiB.
+        </p>
+      ) : (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={consent}
+            disabled={busy}
+            onChange={e => setConsent(e.target.checked)}
+          />
+          I authorize sending this selected sample document
+          to the AI provider for recognition.
+        </label>
+      )}
+
+      <button
+        type="button"
+        disabled={!consent || busy || tooLarge}
+        onClick={analyze}
+        className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+      >
+        {busy ? "Reading invoice..." : "Read invoice with Epoch AI"}
+      </button>
+
+      {busy && (
+        <p role="status" className="text-sm text-slate-600">
+          Reading the document and preparing a review draft.
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      {draft && (
+        <div className="space-y-4">
+          <h3 className="font-bold text-[#001F3F]">
+            Extracted invoice details - review required
+          </h3>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {fields.map(([key, label]) => (
+              <label key={key} className="block text-sm">
+                {label}
+                <input
+                  className="mt-1 block w-full rounded-md border p-2"
+                  value={draft[key] ?? ""}
+                  placeholder="Not established - review original"
+                  disabled={busy}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setDraft(prev =>
+                      prev ? { ...prev, [key]: value } : prev
+                    );
+                  }}
+                />
+              </label>
+            ))}
+          </div>
+
+          <p className="text-sm">
+            <strong>Payment status:</strong> Not verified
+          </p>
+
+          <div className="rounded-lg border p-3 text-sm">
+            <strong>Possible existing supplier payables</strong>
+
+            {duplicates.length ? (
+              <ul className="mt-2 list-disc pl-5">
+                {duplicates.map((title, i) => (
+                  <li key={i}>{title}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1">
+                No match returned by the current invoice search.
+                This is not proof that the invoice is new.
+              </p>
+            )}
+
+            <p className="mt-2 text-xs text-slate-500">
+              Search results are based on original AI extraction,
+              not subsequent manual edits.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="rounded-lg border px-3 py-2 text-sm"
+            onClick={() =>
+              original && setDraft({ ...original })
+            }
+          >
+            Restore original AI extraction
+          </button>
+
+          <p className="text-sm text-slate-600">
+            Corrections remain in this browser session only.
+            This draft is not saved or approved for accounting.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

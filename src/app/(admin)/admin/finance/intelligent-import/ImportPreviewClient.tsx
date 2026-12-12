@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import InvoiceRecognitionPanel from "./InvoiceRecognitionPanel";
 import {
   buildImportPreview,
   LIMITS,
@@ -111,10 +112,13 @@ export default function ImportPreviewClient() {
   return (
     <section className="space-y-4">
       <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
-        <strong>Preview only.</strong> Documents remain in this browser.
-        Nothing is uploaded, registered in CRM, sent to AI or posted
-        to the financial ledger. Duplicate detection applies to the
-        selected batch. File classifications are filename hints.
+        <strong>Local document preview.</strong> Batch inspection
+        takes place in this browser without uploading documents.
+        Duplicate detection applies to the selected batch.
+        File classifications are filename hints.
+        AI Invoice Recognition is a separate, optional operation
+        requiring explicit document transmission consent.
+        Neither operation creates supplier or ledger records.
       </div>
 
       <div className="rounded-xl border p-4 space-y-3">
@@ -223,6 +227,20 @@ export default function ImportPreviewClient() {
           <p role="alert" className="text-red-700">{error}</p>
         )}
       </div>
+
+      {result &&
+        files.length === 1 &&
+        rows.length === 1 &&
+        rows[0].status === "ready" &&
+        result.errors.length === 0 &&
+        /\.(pdf|jpe?g|png|webp)$/i.test(files[0].name) && (
+          <InvoiceRecognitionPanel
+            key={rows[0].sha256}
+            file={files[0]}
+            proofCode={rows[0].proofCode}
+            entityLabel={entity.trim()}
+          />
+      )}
 
       {result && (
         <div className="space-y-4 rounded-xl border p-4">

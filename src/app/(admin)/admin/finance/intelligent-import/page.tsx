@@ -20,7 +20,7 @@ export default async function IntelligentImportPage() {
         Back to Finance
       </Link>
     </nav>
-    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Stage 1B: prepare and inspect a financial evidence batch before any accounting changes.</p></header>
+    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Stage 2A: inspect financial evidence locally and optionally recognize a single sample invoice with Epoch AI before any accounting changes.</p></header>
     <ImportPreviewClient />
   </main>;
 }
