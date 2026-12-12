@@ -1,0 +1,19 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { Role } from "@prisma/client";
+import { authOptions } from "@/lib/authOptions";
+import { db } from "@/lib/db";
+import ImportPreviewClient from "./ImportPreviewClient";
+
+export default async function IntelligentImportPage() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id || session.user.role !== Role.ADMIN) redirect("/admin-login");
+  const current = await db.user.findUnique({ where: { id: session.user.id }, select: { role: true, status: true } });
+  if (current?.role !== Role.ADMIN || current.status !== "ACTIVE") redirect("/admin-login");
+  return <main className="space-y-6">
+    <Link className="text-sm text-[#8B0000] underline" href="/admin/finance">Back to Finance</Link>
+    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Stage 1A: prepare and inspect a financial evidence batch before any accounting changes.</p></header>
+    <ImportPreviewClient />
+  </main>;
+}

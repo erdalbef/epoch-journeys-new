@@ -989,6 +989,13 @@ export default async function AdminFinanceDashboardPage({
 
         <div className="flex flex-wrap gap-3">
           <Link
+            href="/admin/finance/intelligent-import"
+            className="rounded-xl border border-[#8B0000] px-4 py-2 text-sm font-medium text-[#8B0000] transition hover:bg-red-50"
+          >
+            Epoch AI Finance Import
+          </Link>
+
+          <Link
             href="/admin/finance/reports"
             className="rounded-xl border px-4 py-2 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
           >
