@@ -82,6 +82,7 @@
     },
     "@vercel/cli-config": {
       "zod": "4.6.7"
-    }
+    },
+    "readdir-glob@3.0.0": "4.0.0"
   }
 }
