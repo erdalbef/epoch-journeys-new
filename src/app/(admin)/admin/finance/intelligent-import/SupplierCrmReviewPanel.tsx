@@ -1,0 +1,214 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
+
+const candidateSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  legalName: z.string().nullable(),
+  type: z.string(),
+  status: z.string(),
+  country: z.string().nullable(),
+  city: z.string().nullable(),
+  defaultCurrency: z.string(),
+});
+
+const resultSchema = z.object({
+  supplierName: z.string(),
+  candidates: z.array(candidateSchema).max(10),
+  truncated: z.boolean(),
+  matchStatus: z.enum([
+    "NO_MATCH",
+    "SINGLE_CANDIDATE",
+    "MULTIPLE_CANDIDATES",
+  ]),
+  searchScope: z.literal("EXACT_COMMERCIAL_OR_LEGAL_NAME"),
+  identityVerified: z.literal(false),
+  automaticAction: z.literal(false),
+});
+
+type SearchResult = z.infer<typeof resultSchema>;
+
+export default function SupplierCrmReviewPanel({
+  supplierName,
+}: {
+  supplierName: string;
+}) {
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const activeRequest = useRef<AbortController | null>(null);
+
+  const name = supplierName.trim();
+  const validName = name.length > 0 && name.length <= 200;
+
+  useEffect(() => {
+    return () => {
+      const request = activeRequest.current;
+      activeRequest.current = null;
+      request?.abort();
+    };
+  }, []);
+
+  async function search() {
+    if (!validName || activeRequest.current) return;
+
+    const controller = new AbortController();
+    activeRequest.current = controller;
+
+    setBusy(true);
+    setError("");
+    setResult(null);
+
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      20000,
+    );
+
+    try {
+      const response = await fetch(
+        "/api/admin/epoch-ai/finance/supplier-crm-search",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ supplierName: name }),
+          cache: "no-store",
+          signal: controller.signal,
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 429
+            ? "Search limit reached. Please try again later."
+            : "Supplier CRM search failed. Please try again.",
+        );
+      }
+
+      const parsed = resultSchema.safeParse(await response.json());
+
+      if (!parsed.success || parsed.data.supplierName !== name) {
+        throw new Error("Invalid supplier search response.");
+      }
+
+      if (activeRequest.current === controller &&
+          !controller.signal.aborted) {
+        setResult(parsed.data);
+      }
+    } catch (failure) {
+      if (activeRequest.current === controller) {
+        setError(
+          controller.signal.aborted
+            ? "Supplier search timed out. Please try again."
+            : failure instanceof Error
+              ? failure.message
+              : "Supplier search failed.",
+        );
+      }
+    } finally {
+      window.clearTimeout(timeout);
+
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-lg border p-4 text-sm">
+      <h3 className="text-base font-semibold">
+        Intelligent Supplier CRM Review
+      </h3>
+
+      <p className="text-slate-600">
+        Search existing commercial and legal company names.
+        This search does not transmit documents to an AI provider
+        or create or modify supplier records.
+      </p>
+
+      <div>
+        Invoice supplier: <strong>{name || "Not provided"}</strong>
+      </div>
+
+      <button
+        type="button"
+        disabled={busy || !validName}
+        onClick={search}
+        className="rounded-md border bg-white px-4 py-2 font-medium disabled:opacity-50"
+      >
+        {busy ? "Searching..." : "Search Supplier CRM"}
+      </button>
+
+      <div aria-live="polite">
+        {error && (
+          <p role="alert" className="text-red-700">
+            {error}
+          </p>
+        )}
+
+        {result && (
+          <div className="space-y-3">
+            <p className="font-semibold">
+              {result.matchStatus === "NO_MATCH"
+                ? "No exact supplier match found"
+                : result.matchStatus === "SINGLE_CANDIDATE"
+                  ? "Existing supplier candidate found"
+                  : "Multiple supplier candidates found"}
+            </p>
+
+            {result.matchStatus === "NO_MATCH" && (
+              <p className="text-amber-800">
+                The supplier may be registered under another name.
+                Review the CRM before proposing a new supplier.
+                Invoice review may continue.
+              </p>
+            )}
+
+            {result.truncated && (
+              <p className="text-amber-800">
+                More candidates exist. Only the first ten are shown.
+              </p>
+            )}
+
+            {result.candidates.map((supplier) => (
+              <div
+                key={supplier.id}
+                className="space-y-2 rounded-md border p-3"
+              >
+                <p className="font-semibold">{supplier.name}</p>
+                <div>
+                  Legal name: {supplier.legalName || "Not recorded"}
+                </div>
+                <div>Category: {supplier.type}</div>
+                <div>CRM status: {supplier.status}</div>
+                <div>
+                  Location: {
+                    [supplier.city, supplier.country]
+                      .filter(Boolean).join(", ") || "Not recorded"
+                  }
+                </div>
+                <div>Default currency: {supplier.defaultCurrency}</div>
+
+                <a
+                  href={`/admin/suppliers/${encodeURIComponent(supplier.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-blue-700 underline"
+                >
+                  Review Supplier CRM Record
+                </a>
+              </div>
+            ))}
+
+            <p className="text-slate-600">
+              Name matching does not independently verify supplier identity.
+              No automatic selection or registration is performed.
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

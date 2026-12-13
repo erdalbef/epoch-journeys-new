@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import SupplierCrmReviewPanel from "./SupplierCrmReviewPanel";
 import ExistingFinancialRecordsPanel, {
   FinancialAmountSummary
 } from "./ExistingFinancialRecordsPanel";
@@ -456,8 +457,12 @@ export default function InvoiceRecognitionPanel({
             <strong>Payment status:</strong> Not verified
           </p>
 
+          <SupplierCrmReviewPanel
+            key={"SupplierCrmReviewPanel:" + JSON.stringify([draft, entityLabel, sha256])}
+            supplierName={draft.supplierName ?? ""}
+          />
           <ExistingFinancialRecordsPanel
-            key={JSON.stringify([draft, entityLabel, sha256])}
+            key={"ExistingFinancialRecordsPanel:" + JSON.stringify([draft, entityLabel, sha256])}
             draft={draft}
             entityLabel={entityLabel}
             sha256={sha256}
