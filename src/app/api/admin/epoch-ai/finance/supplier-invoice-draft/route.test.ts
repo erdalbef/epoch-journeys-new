@@ -22,7 +22,7 @@ function upload(file = new File(["%PDF-1.7 synthetic fixture"], "invoice.pdf", {
   const form = new FormData();
   form.set("file", file);
   return new Request("http://localhost:3000/api/admin/epoch-ai/finance/supplier-invoice-draft", {
-    method: "POST", body: form, headers: { origin: "http://localhost:3000" },
+    method: "POST", body: form, headers: { origin: "http://localhost:3000", "X-Epoch-AI-Authorization": "confirmed" },
   });
 }
 

@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { requireFinancialAiAuthorization } from "@/lib/security/financialAiAuthorization";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
 import { extractSupplierInvoice, InvoiceExtractionError } from "@/lib/epoch-ai/finance/extractSupplierInvoice";
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
+  const transmissionDenied = requireFinancialAiAuthorization(request);
+  if (transmissionDenied) return transmissionDenied;
+
   const limit = checkRateLimit(`epoch-ai-invoice:${session.user.id}`, 5, 10 * 60_000);
   if (!limit.allowed) {
     return NextResponse.json({ error: "Invoice analysis rate limit reached." }, {

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { Readable } from "node:stream";
-import JSZip from "jszip";
+import { readOfficeArchive } from "@/lib/documents/readOfficeDocument";
 import ExcelJS from "exceljs";
 
 export type AiAttachment =
@@ -78,13 +78,26 @@ export async function readAiAttachment(file: File): Promise<AiAttachment> {
   }
   let content: string;
   if (ext === "docx") {
-    const zip = await JSZip.loadAsync(buffer, { checkCRC32: true });
-    const document = zip.file("word/document.xml");
-    if (!document) throw new Error("Word document content not found.");
-    const xml = await document.async("string");
-    if (xml.length > 2_000_000) throw new Error("Word document is too large to analyze safely.");
+    const { documentXml: xml } = await readOfficeArchive(
+      buffer,
+      "word/document.xml",
+    );
+
+    if (!xml || /<!DOCTYPE/i.test(xml)) {
+      throw new Error("A valid Word document is required.");
+    }
+
+    if (xml.length > 2_000_000) {
+      throw new Error("Word document is too large to analyze safely.");
+    }
     content = textFromWordXml(xml);
   } else if (ext === "xlsx") {
+    const { names } = await readOfficeArchive(buffer);
+
+    if (!names.has("xl/workbook.xml")) {
+      throw new Error("A valid Excel workbook is required.");
+    }
+
     const workbook = new ExcelJS.Workbook();
     // Use the stream API to avoid conflicting Node Buffer declarations.
     // The XLSX bytes are unchanged, and no unsafe type assertion is needed.

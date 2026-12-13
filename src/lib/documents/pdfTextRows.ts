@@ -61,9 +61,9 @@ export async function readPdfTextRows(
     isEvalSupported: false,
     useSystemFonts: false,
     disableFontFace: true,
-    cMapUrl: join(assets, "cmaps") + sep,
+    cMapUrl: (join(assets, "cmaps") + sep).replace(/\\/g, "/"),
     cMapPacked: true,
-    standardFontDataUrl: join(assets, "standard_fonts") + sep,
+    standardFontDataUrl: (join(assets, "standard_fonts") + sep).replace(/\\/g, "/"),
     useWasm: false,
     verbosity: pdfjs.VerbosityLevel.ERRORS,
   });
