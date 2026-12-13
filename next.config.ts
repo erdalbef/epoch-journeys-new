@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "tesseract.js"],
+  serverExternalPackages: ["exceljs", "pdfjs-dist", "@napi-rs/canvas", "tesseract.js"],
   outputFileTracingIncludes: {
     "/api/admin/epoch-ai/tour-flyers": [
       "./src/lib/epoch-ai/templates/glory-tours-flyer.docx",
