@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ExistingFinancialRecordsPanel, {
+  FinancialAmountSummary
+} from "./ExistingFinancialRecordsPanel";
 import {
   compareFinancialEvidence,
   type FinancialEvidence
@@ -335,6 +338,20 @@ export default function InvoiceRecognitionPanel({
             <h3 className="font-bold text-[#001F3F]">
               Intelligent Financial Duplicate Review
             </h3>
+              {referenceEvidence && (
+                <FinancialAmountSummary
+                  first={{
+                    name: referenceEvidence.originalFileName,
+                    amount: referenceEvidence.invoiceTotal,
+                    currency: referenceEvidence.currency
+                  }}
+                  second={{
+                    name: file.name,
+                    amount: draft.invoiceTotal,
+                    currency: draft.currency
+                  }}
+                />
+              )}
 
             {comparison && referenceEvidence && currentEvidence ? (
               <>
@@ -423,8 +440,13 @@ export default function InvoiceRecognitionPanel({
             <strong>Payment status:</strong> Not verified
           </p>
 
+          <ExistingFinancialRecordsPanel
+            draft={draft}
+            entityLabel={entityLabel}
+            sha256={sha256}
+          />
           <div className="rounded-lg border p-3 text-sm">
-            <strong>Possible existing supplier payables</strong>
+            <strong>Initial supplier payable search (original AI extraction only)</strong>
 
             {duplicates.length ? (
               <ul className="mt-2 list-disc pl-5">
