@@ -36,6 +36,7 @@ type Props = {
   sha256: string;
   referenceEvidence: FinancialEvidence | null;
   onCapture: (evidence: FinancialEvidence) => void;
+  onRemoveCurrent: () => void;
 };
 
 export default function InvoiceRecognitionPanel({
@@ -44,7 +45,8 @@ export default function InvoiceRecognitionPanel({
   entityLabel,
   sha256,
   referenceEvidence,
-  onCapture
+  onCapture,
+  onRemoveCurrent
 }: Props) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -364,6 +366,25 @@ export default function InvoiceRecognitionPanel({
                   {comparison.label}
                 </p>
 
+                {comparison.status !== "no-match" && (
+                  <div className="space-y-2 rounded-lg border border-amber-200 bg-white p-3">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={onRemoveCurrent}
+                      className="rounded-lg border border-[#8B0000] px-4 py-2 text-sm font-medium text-[#8B0000] disabled:opacity-50"
+                    >
+                      Remove Current Invoice
+                    </button>
+                    <p className="text-xs text-slate-600">
+                      Remove this invoice from the current
+                      comparison and choose another.
+                      The first invoice will be retained.
+                      No accounting record will be deleted.
+                    </p>
+                  </div>
+                )}
+
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
@@ -423,16 +444,10 @@ export default function InvoiceRecognitionPanel({
                   Retain the current editable draft as the first
                   invoice, then select another sample invoice.
                 </p>
-                <button
-                  type="button"
-                  disabled={busy || !currentEvidence}
-                  className="rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
-                  onClick={() => {
-                    if (currentEvidence) onCapture(currentEvidence);
-                  }}
-                >
-                  Retain Draft and Select Next Invoice
-                </button>
+                <p className="text-sm font-medium text-slate-600">
+    Complete the existing financial record review below
+    before selecting the second invoice.
+  </p>
               </>
             )}
           </div>
@@ -442,9 +457,15 @@ export default function InvoiceRecognitionPanel({
           </p>
 
           <ExistingFinancialRecordsPanel
+            key={JSON.stringify([draft, entityLabel, sha256])}
             draft={draft}
             entityLabel={entityLabel}
             sha256={sha256}
+            onRetainNext={
+              !referenceEvidence && currentEvidence
+                ? () => onCapture(currentEvidence)
+                : undefined
+            }
           />
           <div className="rounded-lg border p-3 text-sm">
             <strong>Initial supplier payable search (original AI extraction only)</strong>

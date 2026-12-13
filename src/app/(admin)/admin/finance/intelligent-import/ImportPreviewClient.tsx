@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef as useNextInvoiceRef } from "react";
+
 import { useState } from "react";
 import InvoiceRecognitionPanel from "./InvoiceRecognitionPanel";
 import type {
@@ -15,6 +17,7 @@ const fmt = (n: number) =>
   (n / 1024 / 1024).toFixed(2) + " MiB";
 
 export default function ImportPreviewClient() {
+  const nextInvoicePicker = useNextInvoiceRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [entity, setEntity] = useState("");
   const [result, setResult] = useState<Preview | null>(null);
@@ -49,6 +52,20 @@ export default function ImportPreviewClient() {
 
     setFiles(next);
     resetPreview();
+  }
+
+  function removeCurrentInvoice() {
+    if (busy || !referenceEvidence || files.length !== 1) return;
+
+    setFiles([]);
+    resetPreview();
+
+    const picker = nextInvoicePicker.current;
+    if (picker && !picker.disabled) {
+      picker.value = "";
+      picker.scrollIntoView({ block: "center" });
+      picker.click();
+    }
   }
 
   async function scan() {
@@ -141,9 +158,30 @@ export default function ImportPreviewClient() {
           />
         </label>
 
-        <label className="block text-sm font-medium">
+
+    {referenceEvidence && (
+      <div
+        role="status"
+        className="rounded-lg border border-blue-200 bg-blue-50 p-3"
+      >
+        <h3 className="font-bold text-[#001F3F]">
+          Step 2 - Select Second Invoice
+        </h3>
+        <p className="text-sm">
+          First invoice retained: {referenceEvidence.invoiceNumber || referenceEvidence.originalFileName}
+        </p>
+        <p className="text-sm font-semibold">
+          {referenceEvidence.currency} {referenceEvidence.invoiceTotal}
+        </p>
+        <p className="text-xs text-slate-600">
+          Choose the second sample invoice.
+          If you cancel the file window, use Choose Files again.
+        </p>
+      </div>
+    )}
+    <label className="block text-sm font-medium">
           Add More Documents
-          <input
+          <input ref={nextInvoicePicker}
             disabled={busy}
             className="mt-1 block w-full rounded-md border p-2"
             type="file"
@@ -288,6 +326,7 @@ export default function ImportPreviewClient() {
         result.errors.length === 0 &&
         /\.(pdf|jpe?g|png|webp)$/i.test(files[0].name) && (
           <InvoiceRecognitionPanel
+            onRemoveCurrent={removeCurrentInvoice}
             key={rows[0].sha256}
             file={files[0]}
             proofCode={rows[0].proofCode}
@@ -298,7 +337,14 @@ export default function ImportPreviewClient() {
               setReferenceEvidence({ ...evidence });
               setFiles([]);
               resetPreview();
-            }}
+
+    const nextPicker = nextInvoicePicker.current;
+    if (nextPicker && !nextPicker.disabled) {
+      nextPicker.value = "";
+      nextPicker.scrollIntoView({ block: "center" });
+      nextPicker.click();
+    }
+}}
           />
       )}
 

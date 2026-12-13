@@ -97,6 +97,7 @@ type Props = {
   draft: Record<string, string>;
   entityLabel: string;
   sha256?: string;
+  onRetainNext?: () => void;
 };
 
 type SearchResult = {
@@ -132,7 +133,8 @@ function RecordLink({
 export default function ExistingFinancialRecordsPanel({
   draft,
   entityLabel,
-  sha256
+  sha256,
+  onRetainNext
 }: Props) {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -451,6 +453,38 @@ export default function ExistingFinancialRecordsPanel({
               {data.limitations.map(item => <li key={item}>{item}</li>)}
             </ul>
           </div>
+        </div>
+      )}
+
+      {onRetainNext && (
+        <div className="space-y-3 border-t pt-4">
+          <h4 className="font-semibold text-[#001F3F]">
+            Continue to Second Invoice
+          </h4>
+
+          <p className="text-sm text-slate-600">
+            {data && !busy
+              ? "Search completed. Review the results before continuing."
+              : "Complete the existing financial record search before continuing."}
+          </p>
+
+          <button
+            type="button"
+            disabled={busy || !data || !validReference}
+            onClick={() => {
+              if (!busy && data && validReference) {
+                onRetainNext();
+              }
+            }}
+            className="rounded-lg bg-[#8B0000] px-4 py-2 font-medium text-white disabled:bg-slate-300 disabled:text-slate-600"
+          >
+            Retain Draft and Select Next Invoice
+          </button>
+
+          <p className="text-xs text-slate-500">
+            This retains the draft for comparison only.
+            It does not approve or create an accounting record.
+          </p>
         </div>
       )}
     </section>
