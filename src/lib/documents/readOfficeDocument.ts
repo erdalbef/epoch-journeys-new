@@ -13,31 +13,98 @@ const MAX_CELLS = 15_000;
 const MAX_TEXT = 180_000;
 const WORD_NAMESPACE = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-async function readOfficeArchive(data: Uint8Array, documentEntry?: string) {
+export async function readOfficeArchive(
+  data: Uint8Array,
+  documentEntry?: string,
+) {
   const zip = await fromBufferPromise(Buffer.from(data), {
     validateEntrySizes: true,
     strictFileNames: true,
   });
+
   try {
-    if (zip.entryCount > MAX_ENTRIES) throw new DocumentConversionError("The Office file contains too many parts.");
+    if (!Number.isSafeInteger(zip.entryCount) ||
+        zip.entryCount < 0 ||
+        zip.entryCount > MAX_ENTRIES) {
+      throw new DocumentConversionError(
+        "The Office file contains too many parts."
+      );
+    }
+
     let declaredBytes = 0;
+    let actualBytes = 0;
+    let entryCount = 0;
     let documentXml: string | undefined;
     const names = new Set<string>();
-    for await (const entry of zip.eachEntry()) {
-      declaredBytes += entry.uncompressedSize;
-      if (declaredBytes > MAX_EXPANDED_BYTES || names.has(entry.fileName)) {
-        throw new DocumentConversionError("The expanded Office file is too large or invalid.");
-      }
-      names.add(entry.fileName);
-      if (entry.fileName.endsWith("/") || (documentEntry && entry.fileName !== documentEntry)) continue;
 
+    for await (const entry of zip.eachEntry()) {
+      entryCount += 1;
+
+      if (entryCount > MAX_ENTRIES ||
+          !Number.isSafeInteger(entry.uncompressedSize) ||
+          entry.uncompressedSize < 0 ||
+          names.has(entry.fileName)) {
+        throw new DocumentConversionError(
+          "The Office archive contains invalid parts."
+        );
+      }
+
+      declaredBytes += entry.uncompressedSize;
+
+      if (declaredBytes > MAX_EXPANDED_BYTES) {
+        throw new DocumentConversionError(
+          "The expanded Office file is too large."
+        );
+      }
+
+      names.add(entry.fileName);
+
+      if (entry.fileName.endsWith("/")) {
+        if (entry.uncompressedSize !== 0) {
+          throw new DocumentConversionError(
+            "The Office archive contains an invalid directory."
+          );
+        }
+        continue;
+      }
+
+      const capture = entry.fileName === documentEntry;
       const stream = await zip.openReadStreamPromise(entry);
       const chunks: Buffer[] = [];
+      let entryBytes = 0;
+
       for await (const chunk of stream) {
-        if (documentEntry) chunks.push(Buffer.from(chunk));
+        const bytes = Buffer.from(chunk);
+        entryBytes += bytes.length;
+        actualBytes += bytes.length;
+
+        if (entryBytes > entry.uncompressedSize ||
+            actualBytes > MAX_EXPANDED_BYTES) {
+          throw new DocumentConversionError(
+            "The expanded Office file exceeds its safety limit."
+          );
+        }
+
+        if (capture) chunks.push(bytes);
       }
-      if (documentEntry) documentXml = Buffer.concat(chunks).toString("utf8");
+
+      if (entryBytes !== entry.uncompressedSize) {
+        throw new DocumentConversionError(
+          "The Office archive contains an invalid part size."
+        );
+      }
+
+      if (capture) {
+        documentXml = Buffer.concat(chunks).toString("utf8");
+      }
     }
+
+    if (entryCount !== zip.entryCount) {
+      throw new DocumentConversionError(
+        "The Office archive contains an invalid part count."
+      );
+    }
+
     return { names, documentXml };
   } finally {
     zip.close();
