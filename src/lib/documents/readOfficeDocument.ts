@@ -1,3 +1,4 @@
+import { crc32 } from "node:zlib";
 import { DOMParser, type Element } from "@xmldom/xmldom";
 import { read, utils, type CellObject } from "xlsx";
 import { fromBufferPromise } from "yauzl";
@@ -65,18 +66,19 @@ export async function readOfficeArchive(
             "The Office archive contains an invalid directory."
           );
         }
-        continue;
       }
 
       const capture = entry.fileName === documentEntry;
       const stream = await zip.openReadStreamPromise(entry);
       const chunks: Buffer[] = [];
       let entryBytes = 0;
+      let entryCrc = 0;
 
       for await (const chunk of stream) {
         const bytes = Buffer.from(chunk);
         entryBytes += bytes.length;
         actualBytes += bytes.length;
+        entryCrc = crc32(bytes, entryCrc);
 
         if (entryBytes > entry.uncompressedSize ||
             actualBytes > MAX_EXPANDED_BYTES) {
@@ -91,6 +93,12 @@ export async function readOfficeArchive(
       if (entryBytes !== entry.uncompressedSize) {
         throw new DocumentConversionError(
           "The Office archive contains an invalid part size."
+        );
+      }
+
+      if ((entryCrc >>> 0) !== (entry.crc32 >>> 0)) {
+        throw new DocumentConversionError(
+          "The Office archive contains a corrupted part."
         );
       }
 

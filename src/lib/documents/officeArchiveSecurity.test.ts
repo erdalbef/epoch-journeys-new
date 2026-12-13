@@ -123,3 +123,70 @@ describe("Office archive security", () => {
     expect(result.content).toBe("Fictional invoice EUR 1100");
   });
 });
+
+
+describe("Archive integrity checks", () => {
+  it("rejects a corrupted archive checksum", async () => {
+    const zip = new JSZip();
+    zip.file("sample.txt", "Fictional invoice");
+    const bytes = Buffer.from(await archive(zip));
+
+    const central = bytes.indexOf(
+      Buffer.from("504b0102", "hex")
+    );
+
+    expect(central).toBeGreaterThan(0);
+
+    const checksum = bytes.readUInt32LE(central + 16);
+    bytes.writeUInt32LE((checksum ^ 1) >>> 0, central + 16);
+
+    await expect(readOfficeArchive(bytes)).rejects.toThrow(
+      "corrupted part"
+    );
+  });
+
+  it("rejects duplicate archive entry names", async () => {
+    const zip = new JSZip();
+    zip.file("one.txt", "First fictional entry");
+    zip.file("two.txt", "Second fictional entry");
+
+    const bytes = Buffer.from(await archive(zip));
+    const oldName = Buffer.from("two.txt");
+    const newName = Buffer.from("one.txt");
+
+    let offset = 0;
+    let replacements = 0;
+
+    while ((offset = bytes.indexOf(oldName, offset)) !== -1) {
+      newName.copy(bytes, offset);
+      replacements++;
+      offset += oldName.length;
+    }
+
+    expect(replacements).toBe(2);
+    await expect(readOfficeArchive(bytes)).rejects.toThrow();
+  });
+
+  it("rejects an incorrect declared uncompressed size", async () => {
+    const zip = new JSZip();
+    zip.file("sample.txt", "Fictional invoice amount EUR 1100");
+
+    const bytes = Buffer.from(await archive(zip));
+
+    const local = bytes.indexOf(
+      Buffer.from("504b0304", "hex")
+    );
+
+    const central = bytes.indexOf(
+      Buffer.from("504b0102", "hex")
+    );
+
+    expect(local).toBe(0);
+    expect(central).toBeGreaterThan(0);
+
+    bytes.writeUInt32LE(1, local + 22);
+    bytes.writeUInt32LE(1, central + 24);
+
+    await expect(readOfficeArchive(bytes)).rejects.toThrow();
+  });
+});
