@@ -1,18 +1,13 @@
-import {
-  Role,
-} from "@prisma/client";
-import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
-import path from "node:path";
-import {
-  readFile,
-} from "node:fs/promises";
 
-import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import {
+  MAX_CONTRACT_DOWNLOAD_BYTES,
   readSupplierContractFile,
 } from "@/lib/storage/supplierContractFileStorage";
+
+export const runtime = "nodejs";
 
 type Context = {
   params: Promise<{
@@ -21,18 +16,32 @@ type Context = {
   }>;
 };
 
-function contentDispositionFileName(
-  value: string,
-) {
-  return value
-    .replace(
-      /[\r\n"]/g,
-      "",
-    )
-    .slice(
-      0,
-      180,
-    );
+function reply(error: string, status: number) {
+  return NextResponse.json(
+    { error },
+    {
+      status,
+      headers: {
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+      },
+    },
+  );
+}
+
+function contentDisposition(name: string, inline: boolean) {
+  const clean = name
+    .replace(/[\x00-\x1f\x7f"\\/]/g, "_")
+    .slice(0, 180) || "supplier-contract";
+
+  const fallback = clean.replace(/[^a-zA-Z0-9._-]/g, "_");
+
+  const encoded = encodeURIComponent(clean).replace(
+    /['()*]/g,
+    (value) => "%" + value.charCodeAt(0).toString(16).toUpperCase(),
+  );
+
+  return `${inline ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
 export async function GET(
@@ -40,228 +49,70 @@ export async function GET(
   context: Context,
 ) {
   try {
-    const session =
-      await getServerSession(
-        authOptions,
-      );
+    const denied = await requireAdminApiAccess();
 
-    if (
-      !session?.user ||
-      session.user.role !==
-        Role.ADMIN
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Unauthorized.",
-        },
-        {
-          status: 401,
-        },
-      );
+    if (denied) {
+      denied.headers.set("Cache-Control", "private, no-store");
+      denied.headers.set("X-Content-Type-Options", "nosniff");
+      return denied;
     }
 
-    const {
-      id: supplierId,
-      contractId,
-    } =
-      await context.params;
+    const { id: supplierId, contractId } = await context.params;
 
-    const contract =
-      await db.supplierContract.findFirst(
-        {
-          where: {
-            id:
-              contractId,
+    const contract = await db.supplierContract.findFirst({
+      where: { id: contractId, supplierId },
+      select: {
+        id: true,
+        documentUrl: true,
+        originalFileName: true,
+        mimeType: true,
+        fileSize: true,
+      },
+    });
 
-            supplierId,
-          },
-
-          select: {
-            id:
-              true,
-
-            documentUrl:
-              true,
-
-            originalFileName:
-              true,
-
-            mimeType:
-              true,
-          },
-        },
-      );
-
-    if (!contract) {
-      return NextResponse.json(
-        {
-          error:
-            "Supplier contract not found.",
-        },
-        {
-          status: 404,
-        },
-      );
+    if (!contract || !contract.documentUrl) {
+      return reply("Supplier contract document not found.", 404);
     }
 
     if (
-      !contract.documentUrl
+      contract.fileSize !== null &&
+      contract.fileSize > MAX_CONTRACT_DOWNLOAD_BYTES
     ) {
-      return NextResponse.json(
-        {
-          error:
-            "No contract document is stored.",
-        },
-        {
-          status: 404,
-        },
-      );
+      return reply("Contract exceeds the supported download size.", 413);
     }
 
-    let fileBuffer:
-      Buffer;
+    const bytes = await readSupplierContractFile(
+      contract.documentUrl,
+      supplierId,
+    );
 
-    if (
-      /^https?:\/\//i.test(
-        contract.documentUrl,
-      )
-    ) {
-      const remoteFile =
-        await readSupplierContractFile(
-          contract.documentUrl,
-        );
-
-      if (!remoteFile) {
-        throw new Error(
-          "Stored supplier contract could not be read.",
-        );
-      }
-
-      fileBuffer =
-        remoteFile;
-    } else {
-      /*
-       * Local-development fallback.
-       *
-       * Only permit files under:
-       * public/uploads/supplier-contracts/
-       */
-
-      if (
-        !contract.documentUrl.startsWith(
-          "/uploads/supplier-contracts/",
-        )
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              "Unsupported contract file path.",
-          },
-          {
-            status: 400,
-          },
-        );
-      }
-
-      const publicRoot =
-        path.resolve(
-          process.cwd(),
-          "public",
-        );
-
-      const absolutePath =
-        path.resolve(
-          publicRoot,
-          contract.documentUrl.replace(
-            /^\/+/,
-            "",
-          ),
-        );
-
-      const contractsRoot =
-        path.resolve(
-          process.cwd(),
-          "public",
-          "uploads",
-          "supplier-contracts",
-        );
-
-      const relativeToRoot =
-        path.relative(
-          contractsRoot,
-          absolutePath,
-        );
-
-      if (
-        relativeToRoot.startsWith(
-          "..",
-        ) ||
-        path.isAbsolute(
-          relativeToRoot,
-        )
-      ) {
-        return NextResponse.json(
-          {
-            error:
-              "Invalid contract file path.",
-          },
-          {
-            status: 400,
-          },
-        );
-      }
-
-      fileBuffer =
-        await readFile(
-          absolutePath,
-        );
+    if (!bytes.length) {
+      return reply("Stored contract is unavailable.", 404);
     }
 
-    const fileName =
-      contentDispositionFileName(
-        contract.originalFileName ||
-          "supplier-contract",
-      );
+    const name = contract.originalFileName || "supplier-contract";
 
-    return new NextResponse(
-  new Uint8Array(
-    fileBuffer,
-  ),
-  {
-    status: 200,
+    const pdf = name.toLowerCase().endsWith(".pdf")
+      && bytes.subarray(0, 5).toString("ascii") === "%PDF-";
 
-    headers: {
-      "Content-Type":
-        contract.mimeType ||
-        "application/octet-stream",
-
-      "Content-Disposition":
-        `inline; filename="${fileName}"`,
-
-      "Cache-Control":
-        "private, no-store, max-age=0",
-    },
-  },
-);
-
+    return new NextResponse(new Uint8Array(bytes), {
+      status: 200,
+      headers: {
+        "Content-Type": pdf
+          ? "application/pdf"
+          : "application/octet-stream",
+        "Content-Disposition": contentDisposition(name, pdf),
+        "Cache-Control": "private, no-store, max-age=0",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      },
+    });
   } catch (error) {
     console.error(
       "SUPPLIER_CONTRACT_FILE_ERROR",
-      error,
+      error instanceof Error ? error.name : "Unknown",
     );
 
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Could not open supplier contract.",
-      },
-      {
-        status:
-          500,
-      },
-    );
+    return reply("Could not open supplier contract.", 500);
   }
 }

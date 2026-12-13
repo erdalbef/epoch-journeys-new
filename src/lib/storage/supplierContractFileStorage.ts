@@ -1,3 +1,8 @@
+import { createReadStream } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
+import { Readable } from "node:stream";
+import { readBoundedStream } from "@/lib/documents/readBoundedStream";
+
 import crypto from "node:crypto";
 import {
   mkdir,
@@ -348,95 +353,140 @@ export async function deleteSupplierContractFile(
   );
 }
 
+
+export const MAX_CONTRACT_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+
 export async function readSupplierContractFile(
   storagePath: string,
-) {
-  /*
-   * ============================================================
-   * PRIVATE VERCEL BLOB
-   * ============================================================
-   */
+  supplierId: string,
+): Promise<Buffer> {
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(supplierId)) {
+    throw new Error("Invalid contract storage location.");
+  }
+
+  const prefix = `supplier-contracts/${supplierId}/`;
+
+  function validFileName(name: string) {
+    return /^[a-zA-Z0-9._-]{1,255}$/.test(name)
+      && name !== "."
+      && name !== "..";
+  }
+
+  if (storagePath.startsWith("/uploads/")) {
+    if (
+      process.env.NODE_ENV !== "development" ||
+      isActualVercelDeployment()
+    ) {
+      throw new Error("Local contract storage is unavailable.");
+    }
+
+    const expected = `/uploads/${prefix}`;
+
+    if (
+      !storagePath.startsWith(expected) ||
+      !validFileName(storagePath.slice(expected.length))
+    ) {
+      throw new Error("Invalid local contract location.");
+    }
+
+    const contractsRoot = await realpath(
+      path.resolve("public", "uploads", "supplier-contracts"),
+    );
+
+    const supplierRoot = await realpath(
+      path.resolve(contractsRoot, supplierId),
+    );
+
+    const file = await realpath(
+      path.resolve("public", storagePath.slice(1)),
+    );
+
+    if (
+      !supplierRoot.startsWith(contractsRoot + path.sep) ||
+      !file.startsWith(supplierRoot + path.sep)
+    ) {
+      throw new Error("Invalid local contract location.");
+    }
+
+    const info = await stat(file);
+
+    if (!info.isFile() || info.size > MAX_CONTRACT_DOWNLOAD_BYTES) {
+      throw new Error("Invalid contract file size.");
+    }
+
+    const stream = Readable.toWeb(
+      createReadStream(file),
+    ) as ReadableStream<Uint8Array>;
+
+    return Buffer.from(
+      await readBoundedStream(stream, MAX_CONTRACT_DOWNLOAD_BYTES),
+    );
+  }
+
+  const url = new URL(storagePath);
 
   if (
-    isPrivateBlobUrl(
-      storagePath,
-    )
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.search ||
+    url.hash
   ) {
-    if (
-      !blobStorageEnabled()
-    ) {
-      throw new Error(
-        "Unable to read private supplier contract because Vercel Blob authentication is not configured.",
-      );
+    throw new Error("Invalid contract storage location.");
+  }
+
+  const expectedPath = `/${prefix}`;
+
+  if (
+    !url.pathname.startsWith(expectedPath) ||
+    !validFileName(url.pathname.slice(expectedPath.length))
+  ) {
+    throw new Error("Contract storage ownership not established.");
+  }
+
+  const abortSignal = AbortSignal.timeout(15_000);
+
+  if (
+    isPrivateBlobUrl(url.href) &&
+    url.hostname.endsWith(".private.blob.vercel-storage.com")
+  ) {
+    const result = await get(url.href, {
+      access: "private",
+      abortSignal,
+    });
+
+    if (!result || result.statusCode !== 200 || !result.stream) {
+      throw new Error("Stored contract unavailable.");
     }
 
-    const result =
-      await get(
-        storagePath,
-        {
-          access:
-            "private",
-        },
-      );
-
-    if (
-      !result ||
-      result.statusCode !==
-        200 ||
-      !result.stream
-    ) {
-      throw new Error(
-        "Unable to read the private supplier contract.",
-      );
-    }
-
-    const arrayBuffer =
-      await new Response(
+    return Buffer.from(
+      await readBoundedStream(
         result.stream,
-      ).arrayBuffer();
-
-    return Buffer.from(
-      arrayBuffer,
+        MAX_CONTRACT_DOWNLOAD_BYTES,
+      ),
     );
   }
 
-  /*
-   * ============================================================
-   * LEGACY / PUBLIC HTTP FILE
-   * ============================================================
-   */
+  // Restricted compatibility for existing public Blob records.
+  if (url.hostname.endsWith(".public.blob.vercel-storage.com")) {
+    const result = await fetch(url.href, {
+      cache: "no-store",
+      redirect: "error",
+      signal: abortSignal,
+    });
 
-  if (
-    isHttpUrl(
-      storagePath,
-    )
-  ) {
-    const response =
-      await fetch(
-        storagePath,
-        {
-          cache:
-            "no-store",
-        },
-      );
-
-    if (
-      !response.ok
-    ) {
-      throw new Error(
-        `Unable to read stored supplier contract (${response.status}).`,
-      );
+    if (!result.ok || !result.body) {
+      throw new Error("Stored contract unavailable.");
     }
 
     return Buffer.from(
-      await response.arrayBuffer(),
+      await readBoundedStream(
+        result.body,
+        MAX_CONTRACT_DOWNLOAD_BYTES,
+      ),
     );
   }
 
-  /*
-   * Local development files are handled by the protected
-   * download route using their /public location.
-   */
-
-  return null;
+  throw new Error("Unsupported contract storage location.");
 }
