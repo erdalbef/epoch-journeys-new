@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import {
+  proposeDocumentName,
+  documentTypeLabels,
+  purposeLabels
+} from "@/lib/epoch-ai/finance/documentNaming";
 
 const fields = [
   ["supplierName", "Supplier name"],
@@ -42,6 +47,17 @@ export default function InvoiceRecognitionPanel({
   }, []);
 
   const tooLarge = file.size > 4 * 1024 * 1024;
+
+  const proposedName = draft ? proposeDocumentName({
+    originalFileName: file.name,
+    proofCode,
+    supplierName: draft.supplierName,
+    invoiceNumber: draft.invoiceNumber,
+    invoiceDate: draft.invoiceDate,
+    documentType: draft.documentType,
+    invoiceTotal: draft.invoiceTotal,
+    currency: draft.currency
+  }) : null;
 
   async function analyze() {
     if (!consent || busy || request.current || tooLarge) return;
@@ -208,6 +224,30 @@ export default function InvoiceRecognitionPanel({
             {fields.map(([key, label]) => (
               <label key={key} className="block text-sm">
                 {label}
+                {key === "documentType" || key === "purpose" ? (
+                  <select
+                    className="mt-1 block w-full rounded-md border p-2"
+                    value={draft[key] ?? ""}
+                    disabled={busy}
+                    onChange={e => {
+                      const value = e.target.value;
+                      setDraft(prev =>
+                        prev ? { ...prev, [key]: value } : prev
+                      );
+                    }}
+                  >
+                    <option value="">Not established</option>
+                    {Object.entries(
+                      key === "documentType"
+                        ? documentTypeLabels
+                        : purposeLabels
+                    ).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
                 <input
                   className="mt-1 block w-full rounded-md border p-2"
                   value={draft[key] ?? ""}
@@ -220,8 +260,43 @@ export default function InvoiceRecognitionPanel({
                     );
                   }}
                 />
+                )}
               </label>
             ))}
+          </div>
+
+          <div className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <h3 className="font-bold text-[#001F3F]">
+              Standardized Document Name
+            </h3>
+
+            <p className="text-sm break-all">
+              <strong>Original filename:</strong> {file.name}
+            </p>
+
+            {proposedName?.filename ? (
+              <div>
+                <p className="text-xs font-medium text-slate-600">
+                  Proposed filename
+                </p>
+                <p className="mt-1 select-all break-all font-medium text-sm">
+                  {proposedName.filename}
+                </p>
+              </div>
+            ) : (
+              <ul className="list-disc pl-5 text-sm text-amber-800">
+                {proposedName?.issues.map(issue => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            )}
+
+            <p className="text-xs text-slate-600">
+              The proposed name follows the current invoice draft.
+              Original contents and references are unchanged.
+              Naming approval, collision checks and permanent
+              registration are not enabled in this preview.
+            </p>
           </div>
 
           <p className="text-sm">
