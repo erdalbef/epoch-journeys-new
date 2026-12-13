@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import InvoiceRecognitionPanel from "./InvoiceRecognitionPanel";
+import type {
+  FinancialEvidence
+} from "@/lib/epoch-ai/finance/financialDuplicate";
 import {
   buildImportPreview,
   LIMITS,
@@ -21,6 +24,8 @@ export default function ImportPreviewClient() {
   const [proofFilter, setProofFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [referenceEvidence, setReferenceEvidence] =
+    useState<FinancialEvidence | null>(null);
 
   function resetPreview() {
     setResult(null);
@@ -208,10 +213,11 @@ export default function ImportPreviewClient() {
 
           <button
             type="button"
-            disabled={busy || !files.length}
+            disabled={busy || (!files.length && !referenceEvidence)}
             className="rounded-xl border px-4 py-2 text-sm disabled:opacity-50"
             onClick={() => {
               setFiles([]);
+              setReferenceEvidence(null);
               resetPreview();
             }}
           >
@@ -228,6 +234,53 @@ export default function ImportPreviewClient() {
         )}
       </div>
 
+      <div className="space-y-3 rounded-xl border p-4">
+        <h2 className="font-bold text-[#001F3F]">
+          Intelligent Financial Duplicate Review
+        </h2>
+
+        {referenceEvidence ? (
+          <>
+            <p className="text-sm font-medium">
+              First invoice retained for comparison
+            </p>
+            <div className="space-y-1 break-all rounded-lg bg-slate-50 p-3 text-sm">
+              <p>{referenceEvidence.originalFileName}</p>
+              <p>Proof code: {referenceEvidence.proofCode || "-"}</p>
+              <p>{referenceEvidence.supplierName || "Supplier not established"}</p>
+              <p>Reference: {referenceEvidence.invoiceNumber || "-"}</p>
+              <p>
+                {referenceEvidence.currency} {referenceEvidence.invoiceTotal}
+              </p>
+              <p>Entity label: {referenceEvidence.entityLabel || "-"}</p>
+            </div>
+            <p className="text-sm text-slate-600">
+              Add and analyze a second sample invoice to compare it
+              with this retained draft.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              className="rounded-lg border px-3 py-2 text-sm"
+              onClick={() => setReferenceEvidence(null)}
+            >
+              Clear retained comparison
+            </button>
+          </>
+        ) : (
+          <p className="text-sm text-slate-600">
+            Read one sample invoice, retain its reviewed draft,
+            and then analyze a second invoice for comparison.
+          </p>
+        )}
+
+        <p className="text-xs text-slate-500">
+          Comparison drafts are temporary browser state.
+          Clear Batch or leaving this page removes the comparison.
+          Original files are not deleted or renamed.
+        </p>
+      </div>
+
       {result &&
         files.length === 1 &&
         rows.length === 1 &&
@@ -239,6 +292,13 @@ export default function ImportPreviewClient() {
             file={files[0]}
             proofCode={rows[0].proofCode}
             entityLabel={entity.trim()}
+            sha256={rows[0].sha256}
+            referenceEvidence={referenceEvidence}
+            onCapture={evidence => {
+              setReferenceEvidence({ ...evidence });
+              setFiles([]);
+              resetPreview();
+            }}
           />
       )}
 
