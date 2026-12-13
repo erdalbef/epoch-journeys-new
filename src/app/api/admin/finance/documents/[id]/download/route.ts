@@ -1,25 +1,31 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { Role } from "@prisma/client";
 import { get } from "@vercel/blob";
 
-import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
 type RouteContext = {
-  params: Promise<{
-    id: string;
-  }>;
+  params: Promise<{ id: string }>;
 };
 
-function safeDownloadName(
-  fileName: string,
-) {
-  return (
-    fileName
-      .replace(/[\r\n"]/g, "")
-      .trim() || "document"
+const privateHeaders = {
+  "Cache-Control": "private, no-store, max-age=0",
+  Pragma: "no-cache",
+  Expires: "0",
+  "X-Content-Type-Options": "nosniff",
+};
+
+function failure(message: string, status: number) {
+  return NextResponse.json(
+    { error: message },
+    { status, headers: privateHeaders },
   );
+}
+
+function safeDownloadName(fileName: string) {
+  return fileName
+    .replace(/[\x00-\x1f\x7f"\\/]/g, "_")
+    .trim() || "document";
 }
 
 export async function GET(
@@ -27,157 +33,69 @@ export async function GET(
   context: RouteContext,
 ) {
   try {
-    const session =
-      await getServerSession(
-        authOptions,
-      );
+    const denied = await requireAdminApiAccess();
 
-    if (
-      !session?.user ||
-      session.user.role !==
-        Role.ADMIN
-    ) {
-      return NextResponse.json(
-        {
-          error: "Unauthorized",
-        },
-        {
-          status: 401,
-        },
-      );
+    if (denied) {
+      for (const [name, value] of Object.entries(privateHeaders)) {
+        denied.headers.set(name, value);
+      }
+      return denied;
     }
 
-    const { id } =
-      await context.params;
+    const { id } = await context.params;
 
     if (!id) {
-      return NextResponse.json(
-        {
-          error:
-            "Document ID is required.",
-        },
-        {
-          status: 400,
-        },
-      );
+      return failure("Document ID is required.", 400);
     }
 
-    const document =
-      await db.financeDocument.findUnique({
-        where: {
-          id,
-        },
-
-        select: {
-          id: true,
-          title: true,
-          originalFileName: true,
-          storagePath: true,
-          mimeType: true,
-          fileSize: true,
-        },
-      });
+    const document = await db.financeDocument.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        originalFileName: true,
+        storagePath: true,
+        mimeType: true,
+      },
+    });
 
     if (!document) {
-      return NextResponse.json(
-        {
-          error:
-            "Finance document not found.",
-        },
-        {
-          status: 404,
-        },
-      );
+      return failure("Finance document not found.", 404);
     }
 
-    /*
-     * Private Blob storage path saved in PostgreSQL.
-     *
-     * Example:
-     * finance/expenses/1234-uuid-invoice.pdf
-     */
-    const blobResult =
-      await get(
-        document.storagePath,
-        {
-          access: "private",
-        },
-      );
+    const blobResult = await get(document.storagePath, {
+      access: "private",
+    });
 
-    if (!blobResult) {
-      return NextResponse.json(
-        {
-          error:
-            "The document record exists, but the Blob file could not be found.",
-        },
-        {
-          status: 404,
-        },
-      );
+    if (!blobResult?.stream) {
+      return failure("The original document could not be found.", 404);
     }
 
-    const downloadName =
-      safeDownloadName(
-        document.originalFileName,
-      );
+    const name = safeDownloadName(document.originalFileName);
+    const fallback = name.replace(/[^a-zA-Z0-9._ -]/g, "_");
 
-    const encodedFileName =
-      encodeURIComponent(
-        downloadName,
-      );
-
-    /*
-     * Stream the private Blob through
-     * this authenticated Admin route.
-     *
-     * The browser never receives direct
-     * access to the private Blob store.
-     */
-    return new Response(
-      blobResult.stream,
-      {
-        status: 200,
-
-        headers: {
-          "Content-Type":
-            blobResult.blob
-              .contentType ||
-            document.mimeType ||
-            "application/octet-stream",
-
-          "Content-Disposition":
-            `attachment; filename="${downloadName}"; filename*=UTF-8''${encodedFileName}`,
-
-          "Cache-Control":
-            "private, no-store, max-age=0",
-
-          Pragma:
-            "no-cache",
-
-          Expires:
-            "0",
-
-          "X-Content-Type-Options":
-            "nosniff",
-        },
-      },
+    const encoded = encodeURIComponent(name).replace(
+      /['()*]/g,
+      char => "%" + char.charCodeAt(0).toString(16).toUpperCase(),
     );
+
+    return new Response(blobResult.stream, {
+      status: 200,
+      headers: {
+        ...privateHeaders,
+        "Content-Type":
+          blobResult.blob.contentType ||
+          document.mimeType ||
+          "application/octet-stream",
+        "Content-Disposition":
+          `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`,
+      },
+    });
   } catch (error) {
     console.error(
       "FINANCE_DOCUMENT_DOWNLOAD_ERROR",
-      error,
+      error instanceof Error ? error.name : "Unknown",
     );
 
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to download finance document.",
-      },
-      {
-        status: 500,
-      },
-    );
+    return failure("Failed to download finance document.", 500);
   }
 }
