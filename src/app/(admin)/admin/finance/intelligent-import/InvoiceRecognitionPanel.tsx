@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  compareFinancialEvidence,
+  type FinancialEvidence
+} from "@/lib/epoch-ai/finance/financialDuplicate";
+import {
   proposeDocumentName,
   documentTypeLabels,
   purposeLabels
@@ -26,12 +30,18 @@ type Props = {
   file: File;
   proofCode: string;
   entityLabel: string;
+  sha256: string;
+  referenceEvidence: FinancialEvidence | null;
+  onCapture: (evidence: FinancialEvidence) => void;
 };
 
 export default function InvoiceRecognitionPanel({
   file,
   proofCode,
-  entityLabel
+  entityLabel,
+  sha256,
+  referenceEvidence,
+  onCapture
 }: Props) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +57,28 @@ export default function InvoiceRecognitionPanel({
   }, []);
 
   const tooLarge = file.size > 4 * 1024 * 1024;
+
+  const hasEdits = Boolean(
+    draft && original &&
+    fields.some(([key]) => draft[key] !== original[key])
+  );
+
+  const currentEvidence: FinancialEvidence | null = draft ? {
+    originalFileName: file.name,
+    sha256,
+    proofCode,
+    entityLabel,
+    supplierName: draft.supplierName,
+    invoiceNumber: draft.invoiceNumber,
+    invoiceDate: draft.invoiceDate,
+    documentType: draft.documentType,
+    invoiceTotal: draft.invoiceTotal,
+    currency: draft.currency
+  } : null;
+
+  const comparison = referenceEvidence && currentEvidence
+    ? compareFinancialEvidence(referenceEvidence, currentEvidence)
+    : null;
 
   const proposedName = draft ? proposeDocumentName({
     originalFileName: file.name,
@@ -299,6 +331,94 @@ export default function InvoiceRecognitionPanel({
             </p>
           </div>
 
+          <div className="space-y-3 rounded-lg border p-4">
+            <h3 className="font-bold text-[#001F3F]">
+              Intelligent Financial Duplicate Review
+            </h3>
+
+            {comparison && referenceEvidence && currentEvidence ? (
+              <>
+                <p className={
+                  comparison.status === "no-match"
+                    ? "rounded-lg bg-slate-50 p-3 font-bold"
+                    : "rounded-lg bg-amber-50 p-3 font-bold text-amber-900"
+                }>
+                  {comparison.label}
+                </p>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="p-2">Field</th>
+                        <th className="p-2">First Invoice</th>
+                        <th className="p-2">Second Invoice</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {([
+                        ["Document", "originalFileName"],
+                        ["Proof Code", "proofCode"],
+                        ["Entity Label", "entityLabel"],
+                        ["Supplier", "supplierName"],
+                        ["Invoice Reference", "invoiceNumber"],
+                        ["Invoice Date", "invoiceDate"],
+                        ["Document Type", "documentType"],
+                        ["Amount", "invoiceTotal"],
+                        ["Currency", "currency"]
+                      ] as const).map(([label, key]) => (
+                        <tr key={key} className="border-b align-top">
+                          <td className="p-2 font-medium">{label}</td>
+                          <td className="p-2 break-all">
+                            {key === "documentType"
+                              ? documentTypeLabels[referenceEvidence[key] || ""] || "-"
+                              : referenceEvidence[key] || "-"}
+                          </td>
+                          <td className="p-2 break-all">
+                            {key === "documentType"
+                              ? documentTypeLabels[currentEvidence[key] || ""] || "-"
+                              : currentEvidence[key] || "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <ul className="list-disc space-y-1 pl-5 text-sm">
+                  {comparison.reasons.map(reason => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+
+                <p className="text-xs text-slate-600">
+                  Comparison uses the retained first draft and the
+                  current editable second draft. No-match is not
+                  proof that an invoice is new. Supplier and legal
+                  entity identities are not independently verified.
+                  No financial records are created.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-slate-600">
+                  Retain the current editable draft as the first
+                  invoice, then select another sample invoice.
+                </p>
+                <button
+                  type="button"
+                  disabled={busy || !currentEvidence}
+                  className="rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  onClick={() => {
+                    if (currentEvidence) onCapture(currentEvidence);
+                  }}
+                >
+                  Retain Draft and Select Next Invoice
+                </button>
+              </>
+            )}
+          </div>
+
           <p className="text-sm">
             <strong>Payment status:</strong> Not verified
           </p>
@@ -327,13 +447,20 @@ export default function InvoiceRecognitionPanel({
 
           <button
             type="button"
-            className="rounded-lg border px-3 py-2 text-sm"
+            disabled={busy || !hasEdits}
+            className="rounded-lg bg-[#8B0000] px-3 py-2 text-sm font-medium text-white disabled:bg-slate-200 disabled:text-slate-500"
             onClick={() =>
               original && setDraft({ ...original })
             }
           >
-            Restore original AI extraction
+            Restore Original AI Extraction
           </button>
+
+          <p role="status" className="text-xs text-slate-600">
+            {hasEdits
+              ? "Manual corrections present."
+              : "Current values match the original AI extraction."}
+          </p>
 
           <p className="text-sm text-slate-600">
             Corrections remain in this browser session only.
