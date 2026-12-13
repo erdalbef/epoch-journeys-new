@@ -35,7 +35,10 @@ export default function EpochFinanceReview() {
   const controlsDisabled = busy || reviewingDraft;
 
   async function assess() {
-    if (!file && !saved) return;
+    if (busy || reviewingDraft || (!file && !saved)) return;
+    if (!window.confirm(
+      "Authorize sending this selected Finance document to OpenAI? Confirm that the document is permitted for external AI processing."
+    )) return;
     setBusy(true);
     setAssessment(null);
     setError("");
@@ -43,7 +46,12 @@ export default function EpochFinanceReview() {
       const form = new FormData();
       if (file) form.set("document", file);
       else if (saved) form.set("savedDocumentId", saved.id);
-      const response = await fetch("/api/admin/epoch-ai/finance/documents", { method: "POST", body: form });
+      const response = await fetch("/api/admin/epoch-ai/finance/documents", {
+        method: "POST",
+        headers: { "X-Epoch-AI-Authorization": "confirmed" },
+        cache: "no-store",
+        body: form,
+      });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result) throw new Error(result?.error || "The document assessment could not be completed.");
       setAssessment(result);

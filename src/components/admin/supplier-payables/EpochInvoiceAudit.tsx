@@ -176,7 +176,7 @@ export default function EpochInvoiceAudit({
     if (loading) return;
 
     const confirmed = window.confirm(
-      "Send the linked invoice to the configured OpenAI API to extract its details?"
+      "Authorize sending the linked invoice to OpenAI? Confirm that this document is permitted for external AI processing."
     );
 
     if (!confirmed) return;
@@ -192,6 +192,7 @@ export default function EpochInvoiceAudit({
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            "X-Epoch-AI-Authorization": "confirmed",
           },
           body: JSON.stringify({ payableId }),
           cache: "no-store",

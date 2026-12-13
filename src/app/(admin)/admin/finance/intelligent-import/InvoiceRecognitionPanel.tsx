@@ -116,6 +116,7 @@ export default function InvoiceRecognitionPanel({
         {
           method: "POST",
           body: form,
+          headers: { "X-Epoch-AI-Authorization": "confirmed" },
           credentials: "same-origin",
           cache: "no-store",
           signal: controller.signal

@@ -1065,6 +1065,9 @@ export default function SupplierPayableForm({
 
   async function prepareInvoiceDraft() {
     if (!invoiceFile || invoiceFile.size > MAX_INVOICE_DRAFT_BYTES || invoiceAnalyzing || registeringInvoiceSupplier) return;
+    if (loading || !window.confirm(
+      "Authorize sending this selected invoice to OpenAI for analysis? Confirm that the document is permitted for external AI processing."
+    )) return;
     setInvoiceAnalyzing(true);
     setInvoiceDraft(null);
     setInvoiceAnalysisError("");
@@ -1073,6 +1076,8 @@ export default function SupplierPayableForm({
       body.set("file", invoiceFile);
       const response = await fetch("/api/admin/epoch-ai/finance/supplier-invoice-draft", {
         method: "POST",
+        headers: { "X-Epoch-AI-Authorization": "confirmed" },
+        cache: "no-store",
         body,
       });
       setInvoiceDraft(await readInvoiceDraftResponse(response));

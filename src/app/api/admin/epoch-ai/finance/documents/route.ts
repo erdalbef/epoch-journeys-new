@@ -1,5 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { requireFinancialAiAuthorization } from "@/lib/security/financialAiAuthorization";
+import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 
 import { MAX_INVOICE_DRAFT_BYTES } from "@/lib/epoch-ai/finance/invoiceDocument";
 import { findLegacyAccountingOriginal, hashFinanceOriginal } from "@/lib/accounting/accountingUploadDuplicate";
@@ -43,7 +45,9 @@ export async function POST(request: Request) {
   try {
     const userId = (await getServerSession(authOptions))?.user?.id;
     if (!userId) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
-    if (Number(request.headers.get("content-length")) > MAX_INVOICE_DRAFT_BYTES + 64 * 1024) {
+    const transmissionDenied = requireFinancialAiAuthorization(request);
+    if (transmissionDenied) return transmissionDenied;
+    if (!(await isRequestWithinLimit(request, MAX_INVOICE_DRAFT_BYTES + 64 * 1024))) {
       return NextResponse.json({ error: "Choose a document up to 4 MB." }, { status: 413 });
     }
     const limit = await checkEpochAiRateLimit(userId);

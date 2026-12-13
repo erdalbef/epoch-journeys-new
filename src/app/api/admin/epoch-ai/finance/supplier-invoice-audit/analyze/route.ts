@@ -1,5 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
+import { requireFinancialAiAuthorization } from "@/lib/security/financialAiAuthorization";
+import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 
 import { authOptions } from "@/lib/authOptions";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -31,6 +33,9 @@ export async function POST(request: Request) {
     );
   }
 
+  const transmissionDenied = requireFinancialAiAuthorization(request);
+  if (transmissionDenied) return transmissionDenied;
+
   const key = process.env.OPENAI_API_KEY;
 
   if (!key) {
@@ -57,14 +62,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const rawBody = await request.text();
-
-    if (rawBody.length > 2048) {
+    if (!(await isRequestWithinLimit(request, 2048))) {
       return NextResponse.json(
         { error: "Request is too large." },
         { status: 413 },
       );
     }
+
+    const rawBody = await request.text();
 
     let body: unknown;
 
