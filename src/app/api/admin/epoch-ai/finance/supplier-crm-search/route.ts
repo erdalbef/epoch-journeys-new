@@ -96,6 +96,21 @@ export async function POST(request: Request) {
         country: true,
         city: true,
         defaultCurrency: true,
+        taxNumber: true,
+        address: true,
+        postalCode: true,
+        website: true,
+        email: true,
+        phone: true,
+        paymentTerms: true,
+        cancellationTerms: true,
+        _count: {
+          select: {
+            rates: true,
+            contracts: true,
+            commercialEvidence: true,
+          },
+        },
       },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: 11,
@@ -105,7 +120,36 @@ export async function POST(request: Request) {
 
     return reply({
       supplierName,
-      candidates: candidates.slice(0, 10),
+      candidates: candidates.slice(0, 10).map(({
+        taxNumber,
+        address,
+        postalCode,
+        website,
+        email,
+        phone,
+        paymentTerms,
+        cancellationTerms,
+        _count,
+        ...identity
+      }) => ({
+        ...identity,
+        completeness: {
+          legalName: Boolean(identity.legalName?.trim()),
+          taxNumber: Boolean(taxNumber?.trim()),
+          address: Boolean(address?.trim()),
+          postalCode: Boolean(postalCode?.trim()),
+          city: Boolean(identity.city?.trim()),
+          country: Boolean(identity.country?.trim()),
+          website: Boolean(website?.trim()),
+          email: Boolean(email?.trim()),
+          phone: Boolean(phone?.trim()),
+          paymentTerms: Boolean(paymentTerms?.trim()),
+          cancellationTerms: Boolean(cancellationTerms?.trim()),
+        },
+        registeredRateCount: _count.rates,
+        registeredContractCount: _count.contracts,
+        commercialEvidenceCount: _count.commercialEvidence,
+      })),
       truncated,
       matchStatus:
         candidates.length === 0

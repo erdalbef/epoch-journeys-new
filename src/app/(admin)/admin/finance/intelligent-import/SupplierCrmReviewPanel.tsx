@@ -12,6 +12,22 @@ const candidateSchema = z.object({
   country: z.string().nullable(),
   city: z.string().nullable(),
   defaultCurrency: z.string(),
+  completeness: z.object({
+    legalName: z.boolean(),
+    taxNumber: z.boolean(),
+    address: z.boolean(),
+    postalCode: z.boolean(),
+    city: z.boolean(),
+    country: z.boolean(),
+    website: z.boolean(),
+    email: z.boolean(),
+    phone: z.boolean(),
+    paymentTerms: z.boolean(),
+    cancellationTerms: z.boolean(),
+  }),
+  registeredRateCount: z.number().int().nonnegative(),
+  registeredContractCount: z.number().int().nonnegative(),
+  commercialEvidenceCount: z.number().int().nonnegative(),
 });
 
 const resultSchema = z.object({
@@ -29,6 +45,20 @@ const resultSchema = z.object({
 });
 
 type SearchResult = z.infer<typeof resultSchema>;
+
+const completenessFields = [
+  ["legalName", "Legal company name"],
+  ["taxNumber", "VAT / Tax number"],
+  ["address", "Street address"],
+  ["postalCode", "Postal code"],
+  ["city", "City"],
+  ["country", "Country"],
+  ["website", "Website"],
+  ["email", "Email"],
+  ["phone", "Telephone"],
+  ["paymentTerms", "Payment terms"],
+  ["cancellationTerms", "Cancellation terms"],
+] as const;
 
 export default function SupplierCrmReviewPanel({
   supplierName,
@@ -190,6 +220,81 @@ export default function SupplierCrmReviewPanel({
                   }
                 </div>
                 <div>Default currency: {supplier.defaultCurrency}</div>
+
+                <div className="space-y-2 rounded-md border bg-slate-50 p-3">
+                  <h4 className="font-semibold">
+                    Supplier Information Completeness
+                  </h4>
+
+                  {completenessFields.map(([key, label]) => (
+                    <div
+                      key={key}
+                      className="flex justify-between gap-3"
+                    >
+                      <span>{label}</span>
+                      <span className={
+                        supplier.completeness[key]
+                          ? "text-green-700"
+                          : "font-medium text-amber-800"
+                      }>
+                        {supplier.completeness[key]
+                          ? "Recorded"
+                          : "Missing"}
+                      </span>
+                    </div>
+                  ))}
+
+                  <div className="space-y-2 border-t pt-2">
+                    <h4 className="font-semibold">
+                      Existing Commercial Information
+                    </h4>
+
+                    <div>
+                      Registered contracts:{" "}
+                      <strong>{supplier.registeredContractCount}</strong>
+                    </div>
+
+                    <div>
+                      Commercial evidence records:{" "}
+                      <strong>{supplier.commercialEvidenceCount}</strong>
+                    </div>
+
+                    {supplier.registeredContractCount > 0 && (
+                      <p className="text-green-700">
+                        Existing contracts available for further review.
+                      </p>
+                    )}
+
+                    {supplier.commercialEvidenceCount > 0 && (
+                      <p className="text-green-700">
+                        Existing commercial evidence available for further review.
+                      </p>
+                    )}
+
+                    <p className="text-slate-600">
+                      Counts represent linked CRM records only.
+                      Document availability, contents and validity
+                      have not been verified.
+                    </p>
+                  </div>
+
+                  <div className="border-t pt-2">
+                    Registered rates:{" "}
+                    <strong>{supplier.registeredRateCount}</strong>
+                  </div>
+
+                  {supplier.registeredRateCount === 0 && (
+                    <p className="text-amber-800">
+                      No rate records registered for this supplier.
+                    </p>
+                  )}
+
+                  <p className="text-slate-600">
+                    Recorded information is not independently verified.
+                    Rate counts do not establish current validity.
+                    Missing information does not prevent invoice review.
+                  </p>
+                </div>
 
                 <a
                   href={`/admin/suppliers/${encodeURIComponent(supplier.id)}`}

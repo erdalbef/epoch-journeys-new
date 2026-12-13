@@ -41,6 +41,19 @@ const supplier = {
   country: "Spain",
   city: "Madrid",
   defaultCurrency: "EUR",
+  taxNumber: null,
+  address: null,
+  postalCode: null,
+  website: null,
+  email: null,
+  phone: null,
+  paymentTerms: null,
+  cancellationTerms: null,
+  _count: {
+    rates: 0,
+    contracts: 0,
+    commercialEvidence: 0,
+  },
 };
 
 function request(
@@ -161,7 +174,26 @@ describe("Read-only Supplier CRM identification", () => {
 
     expect(await response.json()).toMatchObject({
       matchStatus: "SINGLE_CANDIDATE",
-      candidates: [supplier],
+      candidates: [{
+        id: supplier.id,
+        name: supplier.name,
+        registeredRateCount: 0,
+        registeredContractCount: 0,
+        commercialEvidenceCount: 0,
+        completeness: {
+          legalName: true,
+          taxNumber: false,
+          address: false,
+          postalCode: false,
+          city: true,
+          country: true,
+          website: false,
+          email: false,
+          phone: false,
+          paymentTerms: false,
+          cancellationTerms: false,
+        },
+      }],
       identityVerified: false,
       automaticAction: false,
     });
@@ -207,6 +239,35 @@ describe("Read-only Supplier CRM identification", () => {
 
     expect(result.candidates).toHaveLength(10);
     expect(result.truncated).toBe(true);
+  });
+
+  it("reports recorded fields and rates without exposing raw tax data", async () => {
+    mocks.findMany.mockResolvedValue([{
+      ...supplier,
+      taxNumber: "FICTIONAL-TAX-001",
+      address: "Example street",
+      phone: "   ",
+      _count: {
+        rates: 4,
+        contracts: 2,
+        commercialEvidence: 3,
+      },
+    }]);
+
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+
+    const result = await response.json();
+    const candidate = result.candidates[0];
+
+    expect(candidate.completeness.taxNumber).toBe(true);
+    expect(candidate.completeness.address).toBe(true);
+    expect(candidate.completeness.phone).toBe(false);
+    expect(candidate.registeredRateCount).toBe(4);
+    expect(candidate.registeredContractCount).toBe(2);
+    expect(candidate.commercialEvidenceCount).toBe(3);
+    expect(candidate).not.toHaveProperty("taxNumber");
+    expect(candidate).not.toHaveProperty("address");
   });
 
   it("reports database failure rather than false no-match", async () => {
