@@ -28,6 +28,16 @@ const candidateSchema = z.object({
   registeredRateCount: z.number().int().nonnegative(),
   registeredContractCount: z.number().int().nonnegative(),
   commercialEvidenceCount: z.number().int().nonnegative(),
+  linkedRecordCounts: z.object({
+    hotelInquiries: z.number().int().nonnegative(),
+    cashTransactions: z.number().int().nonnegative(),
+    expenses: z.number().int().nonnegative(),
+    documents: z.number().int().nonnegative(),
+    massArrangements: z.number().int().nonnegative(),
+    contacts: z.number().int().nonnegative(),
+    payables: z.number().int().nonnegative(),
+    services: z.number().int().nonnegative(),
+  }),
 });
 
 const resultSchema = z.object({
@@ -45,6 +55,17 @@ const resultSchema = z.object({
 });
 
 type SearchResult = z.infer<typeof resultSchema>;
+
+const relationshipFields = [
+  ["documents", "Finance documents"],
+  ["payables", "Supplier payables"],
+  ["expenses", "Expenses"],
+  ["cashTransactions", "Cash transactions"],
+  ["hotelInquiries", "Hotel inquiries"],
+  ["services", "Supplier services"],
+  ["contacts", "Supplier contacts"],
+  ["massArrangements", "Mass arrangements"],
+] as const;
 
 const completenessFields = [
   ["legalName", "Legal company name"],
@@ -275,6 +296,36 @@ export default function SupplierCrmReviewPanel({
                       Counts represent linked CRM records only.
                       Document availability, contents and validity
                       have not been verified.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2 border-t pt-2">
+                    <h4 className="font-semibold">
+                      Linked Supplier Records
+                    </h4>
+
+                    {relationshipFields.map(([key, label]) => (
+                      <div
+                        key={key}
+                        className="flex justify-between gap-3"
+                      >
+                        <span>{label}</span>
+                        <strong>
+                          {supplier.linkedRecordCounts[key]}
+                        </strong>
+                      </div>
+                    ))}
+
+                    <p className="text-slate-600">
+                      Directly linked records only. Counts do not
+                      represent separate financial obligations or
+                      verify legal entity ownership.
+                    </p>
+
+                    <p className="font-medium text-amber-800">
+                      Review all relationships before any supplier
+                      consolidation. No automatic merge or deletion
+                      is performed.
                     </p>
                   </div>
 

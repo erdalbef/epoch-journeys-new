@@ -53,6 +53,14 @@ const supplier = {
     rates: 0,
     contracts: 0,
     commercialEvidence: 0,
+    hotelInquiries: 0,
+    cashTransactions: 0,
+    expenses: 0,
+    documents: 0,
+    massArrangements: 0,
+    contacts: 0,
+    payables: 0,
+    services: 0,
   },
 };
 
@@ -180,6 +188,16 @@ describe("Read-only Supplier CRM identification", () => {
         registeredRateCount: 0,
         registeredContractCount: 0,
         commercialEvidenceCount: 0,
+        linkedRecordCounts: {
+          hotelInquiries: 0,
+          cashTransactions: 0,
+          expenses: 0,
+          documents: 0,
+          massArrangements: 0,
+          contacts: 0,
+          payables: 0,
+          services: 0,
+        },
         completeness: {
           legalName: true,
           taxNumber: false,
@@ -251,6 +269,14 @@ describe("Read-only Supplier CRM identification", () => {
         rates: 4,
         contracts: 2,
         commercialEvidence: 3,
+        hotelInquiries: 1,
+        cashTransactions: 2,
+        expenses: 3,
+        documents: 4,
+        massArrangements: 5,
+        contacts: 6,
+        payables: 7,
+        services: 8,
       },
     }]);
 
@@ -266,6 +292,16 @@ describe("Read-only Supplier CRM identification", () => {
     expect(candidate.registeredRateCount).toBe(4);
     expect(candidate.registeredContractCount).toBe(2);
     expect(candidate.commercialEvidenceCount).toBe(3);
+    expect(candidate.linkedRecordCounts).toEqual({
+      hotelInquiries: 1,
+      cashTransactions: 2,
+      expenses: 3,
+      documents: 4,
+      massArrangements: 5,
+      contacts: 6,
+      payables: 7,
+      services: 8,
+    });
     expect(candidate).not.toHaveProperty("taxNumber");
     expect(candidate).not.toHaveProperty("address");
   });
