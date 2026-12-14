@@ -50,6 +50,89 @@ const classificationSchema = z.object({
   automaticAction: z.literal(false),
 });
 
+const informationFieldSchema = z.enum([
+  "legalName",
+  "taxNumber",
+  "address",
+  "postalCode",
+  "website",
+  "email",
+  "phone",
+]);
+
+const informationSchema = z.object({
+  candidates: z.array(z.object({
+    field: informationFieldSchema,
+    value: z.string().min(2).max(180),
+    attribution: z.enum([
+      "SUPPLIER_LABEL",
+      "UNASSIGNED",
+    ]),
+    sourceLine: z.number().int().min(1).max(250),
+  })).max(35),
+
+  customerFieldsExcluded: z.number().int().nonnegative(),
+  candidateLimitReached: z.boolean(),
+  previewLimited: z.boolean(),
+
+  method: z.literal("LOCAL_LABEL_EXTRACTION"),
+  supplierIdentityVerified: z.literal(false),
+  taxRegistrationVerified: z.literal(false),
+  administratorReviewRequired: z.literal(true),
+  automaticAction: z.literal(false),
+});
+
+const informationLabels: Record<
+  z.infer<typeof informationFieldSchema>,
+  string
+> = {
+  legalName: "Legal company name",
+  taxNumber: "VAT / Tax number",
+  address: "Street address",
+  postalCode: "Postal code",
+  website: "Website",
+  email: "Email",
+  phone: "Telephone",
+};
+
+const crmComparisonSchema = z.object({
+  comparisons: z.array(z.object({
+    candidateIndex: z.number().int().min(0).max(34),
+    field: informationFieldSchema,
+    extractedValue: z.string().min(2).max(180),
+    currentValue: z.string().nullable(),
+    sourceLine: z.number().int().min(1).max(250),
+    attribution: z.enum([
+      "SUPPLIER_LABEL",
+      "UNASSIGNED",
+    ]),
+    status: z.enum([
+      "NOT_RECORDED",
+      "TEXT_MATCH",
+      "POSSIBLE_DISCREPANCY",
+    ]),
+    ownershipVerified: z.literal(false),
+    administratorReviewRequired: z.literal(true),
+    automaticAction: z.literal(false),
+  })).max(35),
+
+  summary: z.object({
+    notRecorded: z.number().int().min(0).max(35),
+    textMatches: z.number().int().min(0).max(35),
+    possibleDiscrepancies: z.number().int().min(0).max(35),
+  }),
+
+  supplierIdentityVerified: z.literal(false),
+  administratorReviewRequired: z.literal(true),
+  automaticAction: z.literal(false),
+});
+
+const comparisonLabels = {
+  NOT_RECORDED: "Not recorded in CRM",
+  TEXT_MATCH: "Text matches CRM",
+  POSSIBLE_DISCREPANCY: "Possible CRM discrepancy",
+} as const;
+
 const reviewSchema = z.object({
   supplierId: z.string(),
   contractId: z.string(),
@@ -64,6 +147,53 @@ const reviewSchema = z.object({
     "UNREADABLE",
   ]),
   classification: classificationSchema.nullable(),
+  supplierInformation: informationSchema.nullable(),
+  crmComparison: crmComparisonSchema.nullable(),
+}).refine((data) => {
+  const information = data.supplierInformation;
+  const comparison = data.crmComparison;
+
+  if (!information || !comparison) {
+    return information === null && comparison === null
+      && data.reviewStatus !== "CLASSIFICATION_PREVIEW";
+  }
+
+  if (data.reviewStatus !== "CLASSIFICATION_PREVIEW") {
+    return false;
+  }
+
+  if (
+    information.candidates.length !==
+    comparison.comparisons.length
+  ) return false;
+
+  const consistent = comparison.comparisons.every(
+    (row, index) => {
+      const candidate = information.candidates[index];
+
+      return (
+        row.candidateIndex === index &&
+        row.field === candidate.field &&
+        row.extractedValue === candidate.value &&
+        row.sourceLine === candidate.sourceLine &&
+        row.attribution === candidate.attribution
+      );
+    },
+  );
+
+  return consistent &&
+    comparison.summary.notRecorded ===
+      comparison.comparisons.filter(
+        (row) => row.status === "NOT_RECORDED",
+      ).length &&
+    comparison.summary.textMatches ===
+      comparison.comparisons.filter(
+        (row) => row.status === "TEXT_MATCH",
+      ).length &&
+    comparison.summary.possibleDiscrepancies ===
+      comparison.comparisons.filter(
+        (row) => row.status === "POSSIBLE_DISCREPANCY",
+      ).length;
 });
 
 type DocumentList = z.infer<typeof listSchema>;
@@ -169,7 +299,9 @@ export default function SupplierDocumentReviewPanel({
           parsed.data.supplierId !== supplierId ||
           parsed.data.contractId !== contractId ||
           (parsed.data.reviewStatus === "CLASSIFICATION_PREVIEW")
-            !== Boolean(parsed.data.classification)
+            !== Boolean(parsed.data.classification) ||
+          (parsed.data.reviewStatus === "CLASSIFICATION_PREVIEW")
+            !== Boolean(parsed.data.supplierInformation)
         ) {
           throw new Error("Invalid document review response.");
         }
@@ -322,6 +454,131 @@ export default function SupplierDocumentReviewPanel({
                         ? "This file format is not supported for local analysis."
                         : "Readable text could not be extracted. Manual review is required."}
                   </p>
+                )}
+
+                {review.supplierInformation && (
+                  <div className="space-y-3 rounded-md border bg-white p-3">
+                    <h5 className="font-semibold">
+                      Intelligent Supplier Information Extraction
+                    </h5>
+
+                    <p className="text-slate-600">
+                      Source: {document.originalFileName || document.title}
+                    </p>
+
+                    {review.supplierInformation.candidates.length === 0 && (
+                      <p className="text-amber-800">
+                        No supported information labels detected.
+                        Supplier information may still exist in the original.
+                      </p>
+                    )}
+
+                    {review.crmComparison && (
+                      <div className="space-y-2 rounded-md border bg-slate-50 p-3">
+                        <h5 className="font-semibold">
+                          Intelligent Supplier CRM Audit
+                        </h5>
+
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <p>Not recorded</p>
+                            <p className="text-xl font-semibold text-amber-800">
+                              {review.crmComparison.summary.notRecorded}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p>Text matches</p>
+                            <p className="text-xl font-semibold">
+                              {review.crmComparison.summary.textMatches}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p>Possible discrepancies</p>
+                            <p className="text-xl font-semibold text-red-700">
+                              {review.crmComparison.summary.possibleDiscrepancies}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-600">
+                          Counts refer to extracted candidates, not
+                          independently verified supplier fields.
+                        </p>
+                      </div>
+                    )}
+
+                    {review.supplierInformation.candidates.map((candidate, index) => (
+                      <div
+                        key={`${candidate.field}-${candidate.sourceLine}-${index}`}
+                        className="space-y-1 rounded border p-2"
+                      >
+                        <div className="font-medium">
+                          {informationLabels[candidate.field]}
+                        </div>
+
+                        <div className="break-all">
+                          {candidate.value}
+                        </div>
+
+                        {review.crmComparison?.comparisons[index] && (
+                          <div className="space-y-1 rounded bg-slate-50 p-2 text-sm">
+                            <p className="font-medium">
+                              Current CRM value
+                            </p>
+
+                            <p className="break-all">
+                              {review.crmComparison.comparisons[index]
+                                .currentValue?.trim()
+                                || "Not recorded"}
+                            </p>
+
+                            <p className={
+                              review.crmComparison.comparisons[index]
+                                .status === "POSSIBLE_DISCREPANCY"
+                                ? "font-medium text-red-700"
+                                : "font-medium text-slate-700"
+                            }>
+                              {comparisonLabels[
+                                review.crmComparison.comparisons[index].status
+                              ]}
+                            </p>
+                          </div>
+                        )}
+
+                        <p className="text-xs text-slate-600">
+                          Extracted text line: {candidate.sourceLine}
+                        </p>
+
+                        <p className="text-amber-800">
+                          {candidate.attribution === "SUPPLIER_LABEL"
+                            ? "Supplier-labelled candidate. Verify ownership."
+                            : "Ownership not established. May belong to the customer or another party."}
+                        </p>
+                      </div>
+                    ))}
+
+                    <p>
+                      Customer-labelled fields excluded:{" "}
+                      {review.supplierInformation.customerFieldsExcluded}
+                    </p>
+
+                    {(review.supplierInformation.previewLimited ||
+                      review.supplierInformation.candidateLimitReached) && (
+                      <p className="text-amber-800">
+                        Extraction limits reached.
+                        Additional information may exist.
+                      </p>
+                    )}
+
+                    <p className="text-slate-600">
+                      Extracted text line numbers refer to the local
+                      text representation, not the original page numbers.
+                      Supplier ownership and tax registration have not
+                      been verified. No CRM changes have been made.
+                    </p>
+                  </div>
                 )}
 
                 <p className="text-slate-600">

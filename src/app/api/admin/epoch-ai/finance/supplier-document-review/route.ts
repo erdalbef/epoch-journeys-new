@@ -12,6 +12,8 @@ import { readSupplierContractFile } from "@/lib/storage/supplierContractFileStor
 import { readPdfTextRows } from "@/lib/documents/pdfTextRows";
 import { readWordDocument } from "@/lib/documents/readOfficeDocument";
 import { classifySupplierDocument } from "@/lib/epoch-ai/finance/classifySupplierDocument";
+import { extractSupplierInformation } from "@/lib/epoch-ai/finance/extractSupplierInformation";
+import { compareSupplierInformation } from "@/lib/epoch-ai/finance/compareSupplierInformation";
 
 export const runtime = "nodejs";
 
@@ -147,6 +149,8 @@ export async function POST(request: Request) {
       supplierId: input.supplierId,
       contractId: contract.id,
       registeredKind: "CONTRACT",
+      supplierInformation: null,
+      crmComparison: null,
       externalAiUsed: false,
       automaticAction: false,
       administratorReviewRequired: true,
@@ -225,10 +229,39 @@ export async function POST(request: Request) {
       });
     }
 
+    const crm = await db.supplier.findUnique({
+      where: { id: input.supplierId },
+      select: {
+        legalName: true,
+        taxNumber: true,
+        address: true,
+        postalCode: true,
+        website: true,
+        email: true,
+        phone: true,
+      },
+    });
+
+    if (!crm) {
+      return reply({
+        error: "Supplier CRM record not found.",
+      }, 404);
+    }
+
+    const supplierInformation =
+      extractSupplierInformation(text);
+
+    const crmComparison = compareSupplierInformation(
+      supplierInformation.candidates,
+      crm,
+    );
+
     return reply({
       ...base,
       reviewStatus: "CLASSIFICATION_PREVIEW",
       classification: classifySupplierDocument(text, "CONTRACT"),
+      supplierInformation,
+      crmComparison,
     });
   } catch (error) {
     console.error(

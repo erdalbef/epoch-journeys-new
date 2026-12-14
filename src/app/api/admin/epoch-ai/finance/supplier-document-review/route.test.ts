@@ -24,6 +24,7 @@ vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: vi.fn() }));
 vi.mock("@/lib/db", () => ({
   db: {
     user: { findUnique: vi.fn() },
+    supplier: { findUnique: vi.fn() },
     supplierContract: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -102,6 +103,15 @@ beforeEach(() => {
     allowed: true,
   } as never);
 
+  vi.mocked(db.supplier.findUnique).mockResolvedValue({
+    legalName: "Fictional Existing Company",
+    taxNumber: "PT123456789",
+    address: null,
+    postalCode: null,
+    website: null,
+    email: null,
+    phone: null,
+  } as never);
   vi.mocked(db.supplierContract.findFirst)
     .mockResolvedValue(fixture as never);
 
@@ -288,6 +298,174 @@ describe("Local stored supplier document review", () => {
     expect(response.status).toBe(500);
     expect(await response.text())
       .not.toContain("private storage details");
+  });
+
+  it("returns local information candidates without exposing full document text", async () => {
+    vi.mocked(readPdfTextRows).mockResolvedValue([
+      [
+        ["INVOICE"],
+        ["Supplier VAT: PT123456789"],
+        ["Customer VAT: BG987654321"],
+        ["Email: contact@example.com"],
+        ["Fictional confidential unrelated paragraph"],
+      ],
+    ]);
+
+    const response = await POST(request());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+
+    expect(result.supplierInformation.candidates)
+      .toHaveLength(2);
+
+    expect(result.supplierInformation.candidates)
+      .toContainEqual({
+        field: "taxNumber",
+        value: "PT123456789",
+        attribution: "SUPPLIER_LABEL",
+        sourceLine: 2,
+      });
+
+    expect(result.supplierInformation.candidates)
+      .toContainEqual({
+        field: "email",
+        value: "contact@example.com",
+        attribution: "UNASSIGNED",
+        sourceLine: 4,
+      });
+
+    expect(result.supplierInformation.customerFieldsExcluded)
+      .toBe(1);
+
+    expect(result.supplierInformation.supplierIdentityVerified)
+      .toBe(false);
+
+    expect(result.supplierInformation.automaticAction)
+      .toBe(false);
+
+    expect(JSON.stringify(result))
+      .not.toContain("BG987654321");
+
+    expect(JSON.stringify(result))
+      .not.toContain("Fictional confidential unrelated paragraph");
+  });
+
+  it("returns no information extraction for unreadable documents", async () => {
+    vi.mocked(readPdfTextRows)
+      .mockRejectedValue(new Error("Fictional parsing failure"));
+
+    const result = await (await POST(request())).json();
+
+    expect(result.reviewStatus).toBe("UNREADABLE");
+    expect(result.supplierInformation).toBeNull();
+  });
+
+  it("does not invent information when no labelled fields exist", async () => {
+    const result = await (await POST(request())).json();
+
+    expect(result.supplierInformation.candidates).toEqual([]);
+    expect(result.supplierInformation.automaticAction).toBe(false);
+  });
+
+  it("compares extracted information with the correct CRM record", async () => {
+    vi.mocked(readPdfTextRows).mockResolvedValue([
+      [
+        ["INVOICE"],
+        ["Supplier legal name: Fictional Different Company"],
+        ["Supplier VAT: PT 123 456 789"],
+        ["Supplier email: office@example.com"],
+      ],
+    ]);
+
+    const response = await POST(request());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+
+    expect(db.supplier.findUnique).toHaveBeenCalledWith({
+      where: { id: review.supplierId },
+      select: {
+        legalName: true,
+        taxNumber: true,
+        address: true,
+        postalCode: true,
+        website: true,
+        email: true,
+        phone: true,
+      },
+    });
+
+    expect(result.crmComparison.summary).toEqual({
+      notRecorded: 1,
+      textMatches: 1,
+      possibleDiscrepancies: 1,
+    });
+
+    expect(result.crmComparison.comparisons[0])
+      .toMatchObject({
+        field: "legalName",
+        currentValue: "Fictional Existing Company",
+        status: "POSSIBLE_DISCREPANCY",
+        ownershipVerified: false,
+      });
+
+    expect(result.crmComparison.comparisons[1])
+      .toMatchObject({
+        field: "taxNumber",
+        status: "TEXT_MATCH",
+        ownershipVerified: false,
+      });
+
+    expect(result.crmComparison.comparisons[2])
+      .toMatchObject({
+        field: "email",
+        currentValue: null,
+        status: "NOT_RECORDED",
+      });
+
+    expect(result.crmComparison.automaticAction)
+      .toBe(false);
+  });
+
+  it("does not report missing fields when the CRM record is absent", async () => {
+    vi.mocked(db.supplier.findUnique)
+      .mockResolvedValue(null);
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(404);
+    expect(await response.json())
+      .not.toHaveProperty("crmComparison");
+  });
+
+  it("does not disclose CRM lookup errors", async () => {
+    vi.mocked(db.supplier.findUnique)
+      .mockRejectedValue(new Error("Fictional private database details"));
+
+    const response = await POST(request());
+
+    expect(response.status).toBe(500);
+    expect(await response.text())
+      .not.toContain("private database details");
+  });
+
+  it("does not compare CRM fields for unreadable documents", async () => {
+    vi.mocked(readPdfTextRows)
+      .mockRejectedValue(new Error("Fictional parsing failure"));
+
+    const result = await (await POST(request())).json();
+
+    expect(result.crmComparison).toBeNull();
+    expect(db.supplier.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("does not access CRM values when the contract relationship fails", async () => {
+    vi.mocked(db.supplierContract.findFirst)
+      .mockResolvedValue(null);
+
+    expect((await POST(request())).status).toBe(404);
+    expect(db.supplier.findUnique).not.toHaveBeenCalled();
   });
 
   it("handles contract records without stored documents", async () => {
