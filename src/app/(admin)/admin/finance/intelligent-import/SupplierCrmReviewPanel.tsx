@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import SupplierDocumentReviewPanel from "./SupplierDocumentReviewPanel";
 
 const candidateSchema = z.object({
   id: z.string().min(1),
@@ -346,6 +347,13 @@ export default function SupplierCrmReviewPanel({
                     Missing information does not prevent invoice review.
                   </p>
                 </div>
+
+                {supplier.registeredContractCount > 0 && (
+                  <SupplierDocumentReviewPanel
+                    key={supplier.id}
+                    supplierId={supplier.id}
+                  />
+                )}
 
                 <a
                   href={`/admin/suppliers/${encodeURIComponent(supplier.id)}`}
