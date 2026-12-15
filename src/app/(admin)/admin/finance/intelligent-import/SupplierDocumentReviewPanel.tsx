@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { buildSupplierEnrichmentProposals } from "@/lib/epoch-ai/finance/buildSupplierEnrichmentProposals";
 
 const kindSchema = z.enum([
   "CONTRACT",
@@ -127,6 +128,20 @@ const crmComparisonSchema = z.object({
   automaticAction: z.literal(false),
 });
 
+const proposalReasonLabels = {
+  MISSING_VALUE: "Proposed addition",
+  POSSIBLE_CORRECTION: "Possible correction",
+  MULTIPLE_CANDIDATES: "Conflicting values - manual resolution required",
+} as const;
+
+const verificationLabels: Record<string, string> = {
+  LEGAL_IDENTITY: "Verify the legal invoicing entity independently.",
+  TAX_REGISTRATION: "Verify the official tax registration.",
+  ADDRESS_OWNERSHIP: "Verify that the address belongs to this supplier.",
+  OFFICIAL_WEBSITE: "Verify the official website and its ownership.",
+  CONTACT_OWNERSHIP_AND_PURPOSE: "Verify contact ownership and department or purpose.",
+};
+
 const comparisonLabels = {
   NOT_RECORDED: "Not recorded in CRM",
   TEXT_MATCH: "Text matches CRM",
@@ -243,6 +258,12 @@ export default function SupplierDocumentReviewPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const activeRequest = useRef<AbortController | null>(null);
+
+  const enrichment = review?.crmComparison
+    ? buildSupplierEnrichmentProposals(
+        review.crmComparison.comparisons,
+      )
+    : null;
 
   useEffect(() => {
     return () => {
@@ -593,6 +614,116 @@ export default function SupplierDocumentReviewPanel({
                           independently verified supplier fields.
                         </p>
                       </div>
+                    )}
+
+                    {enrichment && (
+                      <section className="space-y-3 rounded-md border border-blue-200 bg-blue-50 p-3">
+                        <h5 className="font-semibold">
+                          Proposed Supplier CRM Improvements
+                        </h5>
+
+                        <p className="text-xs text-slate-600">
+                          Review only. No supplier information will be saved
+                          or automatically changed.
+                        </p>
+
+                        <div className="grid grid-cols-3 gap-2 text-sm">
+                          <div>
+                            <p>Missing values</p>
+                            <p className="text-xl font-semibold text-amber-800">
+                              {enrichment.summary.missingValues}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p>Possible corrections</p>
+                            <p className="text-xl font-semibold text-red-700">
+                              {enrichment.summary.possibleCorrections}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p>Conflicting fields</p>
+                            <p className="text-xl font-semibold">
+                              {enrichment.summary.conflictingFields}
+                            </p>
+                          </div>
+                        </div>
+
+                        {enrichment.proposals.length === 0 && (
+                          <p className="text-sm text-slate-700">
+                            No correction proposals based on the
+                            extracted information.
+                            Supplier completeness is not independently verified.
+                          </p>
+                        )}
+
+                        {enrichment.proposals.map((proposal) => (
+                          <details
+                            key={proposal.field}
+                            className="space-y-2 rounded-md border bg-white p-3"
+                          >
+                            <summary className="cursor-pointer font-medium">
+                              {informationLabels[proposal.field]}
+                              {" - "}
+                              {proposalReasonLabels[proposal.reason]}
+                            </summary>
+
+                            <div className="space-y-2 text-sm">
+                              <p className="font-medium">
+                                Current CRM value
+                              </p>
+
+                              <p className="break-words">
+                                {proposal.currentValue?.trim() || "Not recorded"}
+                              </p>
+
+                              {proposal.candidates.map((candidate) => (
+                                <div
+                                  key={candidate.candidateIndex}
+                                  className="space-y-1 rounded border bg-slate-50 p-2"
+                                >
+                                  <p className="font-medium">
+                                    Document candidate
+                                  </p>
+
+                                  <p className="break-words">
+                                    {candidate.value}
+                                  </p>
+
+                                  <p className="text-xs text-slate-600">
+                                    Source: {document.originalFileName || document.title}
+                                    {" | "}Extracted text line: {candidate.sourceLine}
+                                  </p>
+
+                                  <p className="text-xs text-amber-800">
+                                    {candidate.attribution === "SUPPLIER_LABEL"
+                                      ? "Supplier-labelled candidate; ownership not verified."
+                                      : "Unassigned candidate; ownership not established."}
+                                  </p>
+                                </div>
+                              ))}
+
+                              <p className="text-amber-800">
+                                {verificationLabels[proposal.verificationPolicy]
+                                  || "Independent verification required."}
+                              </p>
+
+                              <p className="text-xs text-slate-600">
+                                Original document review and administrator
+                                approval required before any future update.
+                              </p>
+                            </div>
+                          </details>
+                        ))}
+
+                        <p className="text-xs text-slate-600">
+                          Counts represent distinct proposed CRM fields,
+                          not independently verified supplier information.
+                          Hotel Group affiliations and banking details
+                          are excluded from enrichment.
+                        </p>
+                      </section>
                     )}
 
                     {review.supplierInformation.candidates.map((candidate, index) => (
