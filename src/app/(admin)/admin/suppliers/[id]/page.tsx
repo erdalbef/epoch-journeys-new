@@ -14,6 +14,7 @@ import SupplierWorkspace from "@/components/admin/suppliers/SupplierWorkspace";
 import DeleteSupplierButton from "@/components/admin/suppliers/DeleteSupplierButton";
 import HotelReceivedOffers from "@/components/admin/epoch-ai/HotelReceivedOffers";
 import HotelCrmResearch from "@/components/admin/suppliers/HotelCrmResearch";
+import HotelGroupAssignment from "@/components/admin/suppliers/HotelGroupAssignment";
 import OfferDeadlines from "@/components/admin/epoch-ai/OfferDeadlines";
 import OfferReminderButton from "@/components/admin/epoch-ai/OfferReminderButton";
 import { deadlineReminderToday, HOTEL_REMINDER_EVENT } from "@/lib/epoch-ai/hotelDeadlineReminders";
@@ -498,6 +499,13 @@ export default async function SupplierDetailPage({
           }
         />
       </div>
+
+      {supplier.type === "HOTEL" && (
+        <HotelGroupAssignment
+          key={supplier.id}
+          supplierId={supplier.id}
+        />
+      )}
 
       {supplier.type === "HOTEL" ? <HotelCrmResearch hotel={{
         id: supplier.id, name: supplier.name, city: supplier.city, country: supplier.country,

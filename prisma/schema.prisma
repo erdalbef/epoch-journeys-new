@@ -87,6 +87,7 @@ model User {
   commercialEvidenceRecorded SupplierCommercialEvidence[] @relation("CommercialEvidenceRecordedBy")
   commercialEvidenceReviewed SupplierCommercialEvidence[] @relation("CommercialEvidenceReviewedBy")
   commercialEvidenceEvents SupplierCommercialEvidenceEvent[] @relation("CommercialEvidenceEventActor")
+  hotelGroupAuditEvents HotelGroupAuditEvent[] @relation("HotelGroupAuditEventActor")
 }
 
 model Tour {
@@ -1800,6 +1801,10 @@ model Supplier {
   rates             SupplierRate[]
   services          SupplierService[]
 
+  hotelGroupId String?
+  hotelGroup   HotelGroup? @relation(fields: [hotelGroupId], references: [id], onDelete: Restrict)
+
+  @@index([hotelGroupId])
   @@index([city])
   @@index([country])
   @@index([name])
@@ -3005,4 +3010,40 @@ model SupplierCommercialEvidenceEvent {
   @@index([evidenceId, createdAt])
   @@index([actorId])
   @@index([eventType])
+}
+
+
+model HotelGroup {
+  id               String   @id @default(cuid())
+  name             String
+  nameKey          String   @unique
+  website          String?
+  salesContactName String?
+  salesEmail       String?
+  salesPhone       String?
+  notes            String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  suppliers        Supplier[]
+
+  @@index([name])
+}
+
+model HotelGroupAuditEvent {
+  id             String   @id @default(cuid())
+  actorId        String
+  eventType      String
+  targetType     String
+  targetId       String
+  targetName     String
+  previousValues Json?
+  newValues      Json?
+  createdAt      DateTime @default(now())
+
+  actor User @relation("HotelGroupAuditEventActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId, createdAt])
+  @@index([eventType, createdAt])
 }

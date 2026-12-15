@@ -31,6 +31,16 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
             OR: [
               { name: { contains: q, mode: "insensitive" } },
               { legalName: { contains: q, mode: "insensitive" } },
+              {
+                hotelGroup: {
+                  is: {
+                    name: {
+                      contains: q,
+                      mode: "insensitive",
+                    },
+                  },
+                },
+              },
               { code: { contains: q, mode: "insensitive" } },
               { city: { contains: q, mode: "insensitive" } },
               { country: { contains: q, mode: "insensitive" } },
@@ -43,6 +53,12 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
     },
     orderBy: [{ preferred: "desc" }, { name: "asc" }],
     include: {
+      hotelGroup: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
       _count: {
         select: {
           contacts: true,
@@ -123,6 +139,13 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
 
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/admin/suppliers/hotel-groups"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
+          >
+            <Building2 className="h-4 w-4" />
+            Hotel Groups / Chains
+          </Link>
+          <Link
             href="/admin/mass-arrangements"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
           >
@@ -151,7 +174,7 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           <input
             name="q"
             defaultValue={q}
-            placeholder="Search supplier, city, country or code..."
+            placeholder="Search supplier, hotel group, city or code..."
             className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#001F3F]/40"
           />
         </label>
@@ -207,6 +230,13 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
                       {supplier.preferred && <Star className="h-4 w-4 fill-amber-400 text-amber-400" />}
                     </div>
                     <p className="mt-1 text-xs text-slate-500">{supplier.code || supplier.email || "No code"}</p>
+                    {supplier.type === "HOTEL" && (
+                      <p className="mt-1 text-xs text-slate-600">
+                        {supplier.hotelGroup
+                          ? `Group: ${supplier.hotelGroup.name}`
+                          : "No group assigned"}
+                      </p>
+                    )}
                   </td>
                   <td className="px-5 py-4 text-slate-700">{supplier.type.replaceAll("_", " ")}</td>
                   <td className="px-5 py-4 text-slate-600">
