@@ -151,6 +151,7 @@ export async function POST(request: Request) {
       registeredKind: "CONTRACT",
       supplierInformation: null,
       crmComparison: null,
+      supplierIdentityContext: null,
       externalAiUsed: false,
       automaticAction: false,
       administratorReviewRequired: true,
@@ -232,6 +233,14 @@ export async function POST(request: Request) {
     const crm = await db.supplier.findUnique({
       where: { id: input.supplierId },
       select: {
+        name: true,
+        type: true,
+        hotelGroup: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
         legalName: true,
         taxNumber: true,
         address: true,
@@ -262,6 +271,23 @@ export async function POST(request: Request) {
       classification: classifySupplierDocument(text, "CONTRACT"),
       supplierInformation,
       crmComparison,
+      supplierIdentityContext: {
+        supplierName: crm.name,
+        supplierType: crm.type,
+        registeredLegalName: crm.legalName,
+        hotelGroup: crm.type === "HOTEL" && crm.hotelGroup
+          ? {
+              id: crm.hotelGroup.id,
+              name: crm.hotelGroup.name,
+            }
+          : null,
+        source: "REGISTERED_SUPPLIER_CRM",
+        commercialAffiliationOnly: true,
+        legalIdentityVerified: false,
+        paymentBeneficiaryVerified: false,
+        administratorReviewRequired: true,
+        automaticAction: false,
+      },
     });
   } catch (error) {
     console.error(

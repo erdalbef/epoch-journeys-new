@@ -133,6 +133,24 @@ const comparisonLabels = {
   POSSIBLE_DISCREPANCY: "Possible CRM discrepancy",
 } as const;
 
+const supplierIdentityContextSchema = z.object({
+  supplierName: z.string().min(1),
+  supplierType: z.string().min(1),
+  registeredLegalName: z.string().nullable(),
+  hotelGroup: z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+  }).nullable(),
+  source: z.literal("REGISTERED_SUPPLIER_CRM"),
+  commercialAffiliationOnly: z.literal(true),
+  legalIdentityVerified: z.literal(false),
+  paymentBeneficiaryVerified: z.literal(false),
+  administratorReviewRequired: z.literal(true),
+  automaticAction: z.literal(false),
+}).refine((data) =>
+  data.supplierType === "HOTEL" || data.hotelGroup === null
+);
+
 const reviewSchema = z.object({
   supplierId: z.string(),
   contractId: z.string(),
@@ -149,9 +167,15 @@ const reviewSchema = z.object({
   classification: classificationSchema.nullable(),
   supplierInformation: informationSchema.nullable(),
   crmComparison: crmComparisonSchema.nullable(),
+  supplierIdentityContext: supplierIdentityContextSchema.nullable(),
 }).refine((data) => {
   const information = data.supplierInformation;
   const comparison = data.crmComparison;
+
+  if (
+    (data.reviewStatus === "CLASSIFICATION_PREVIEW")
+      !== Boolean(data.supplierIdentityContext)
+  ) return false;
 
   if (!information || !comparison) {
     return information === null && comparison === null
@@ -454,6 +478,68 @@ export default function SupplierDocumentReviewPanel({
                         ? "This file format is not supported for local analysis."
                         : "Readable text could not be extracted. Manual review is required."}
                   </p>
+                )}
+
+                {review.supplierIdentityContext && (
+                  <div className="space-y-3 rounded-md border bg-white p-3">
+                    <h5 className="font-semibold">
+                      Supplier Identity and Commercial Affiliation
+                    </h5>
+
+                    <div className="grid gap-3 text-sm md:grid-cols-2">
+                      <div>
+                        <p className="text-slate-600">
+                          Registered supplier
+                        </p>
+                        <p className="font-semibold break-words">
+                          {review.supplierIdentityContext.supplierName}
+                        </p>
+                      </div>
+
+                      {review.supplierIdentityContext.supplierType === "HOTEL" && (
+                        <div>
+                          <p className="text-slate-600">
+                            Registered Hotel Group / Chain
+                          </p>
+                          <p className="font-semibold break-words">
+                            {review.supplierIdentityContext.hotelGroup?.name
+                              || "No group assigned"}
+                          </p>
+                        </div>
+                      )}
+
+                      <div>
+                        <p className="text-slate-600">
+                          Current CRM legal company name
+                        </p>
+                        <p className="font-semibold break-words">
+                          {review.supplierIdentityContext.registeredLegalName
+                            ?.trim() || "Not recorded"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-slate-600">
+                          Payment beneficiary
+                        </p>
+                        <p className="font-medium">
+                          Not independently verified
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-600">
+                      Source: Existing Supplier CRM records.
+                      Commercial affiliation does not establish
+                      legal ownership or invoicing authority.
+                    </p>
+
+                    <p className="text-sm text-amber-800">
+                      Legal identity and payment beneficiary require
+                      separate verification. All existing CRM discrepancy
+                      warnings remain applicable.
+                    </p>
+                  </div>
                 )}
 
                 {review.supplierInformation && (

@@ -104,6 +104,9 @@ beforeEach(() => {
   } as never);
 
   vi.mocked(db.supplier.findUnique).mockResolvedValue({
+    name: "Fictional Test Hotel",
+    type: "HOTEL",
+    hotelGroup: null,
     legalName: "Fictional Existing Company",
     taxNumber: "PT123456789",
     address: null,
@@ -386,6 +389,14 @@ describe("Local stored supplier document review", () => {
     expect(db.supplier.findUnique).toHaveBeenCalledWith({
       where: { id: review.supplierId },
       select: {
+        name: true,
+        type: true,
+        hotelGroup: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
         legalName: true,
         taxNumber: true,
         address: true,
@@ -466,6 +477,105 @@ describe("Local stored supplier document review", () => {
 
     expect((await POST(request())).status).toBe(404);
     expect(db.supplier.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns the registered commercial group without suppressing legal discrepancies", async () => {
+    vi.mocked(db.supplier.findUnique).mockResolvedValue({
+      name: "Fictional Test Hotel",
+      type: "HOTEL",
+      hotelGroup: {
+        id: "fictional-group",
+        name: "Fictional Hotel Group",
+      },
+      legalName: "Fictional Hotel Group",
+      taxNumber: "PT123456789",
+      address: null,
+      postalCode: null,
+      website: null,
+      email: null,
+      phone: null,
+    } as never);
+
+    vi.mocked(readPdfTextRows).mockResolvedValue([
+      [
+        ["INVOICE"],
+        ["Supplier legal name: Fictional Legal Company"],
+      ],
+    ]);
+
+    const response = await POST(request());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+
+    expect(result.supplierIdentityContext).toEqual({
+      supplierName: "Fictional Test Hotel",
+      supplierType: "HOTEL",
+      registeredLegalName: "Fictional Hotel Group",
+      hotelGroup: {
+        id: "fictional-group",
+        name: "Fictional Hotel Group",
+      },
+      source: "REGISTERED_SUPPLIER_CRM",
+      commercialAffiliationOnly: true,
+      legalIdentityVerified: false,
+      paymentBeneficiaryVerified: false,
+      administratorReviewRequired: true,
+      automaticAction: false,
+    });
+
+    expect(result.crmComparison.comparisons[0]).toMatchObject({
+      field: "legalName",
+      status: "POSSIBLE_DISCREPANCY",
+      ownershipVerified: false,
+    });
+
+    expect(result.externalAiUsed).toBe(false);
+    expect(result.automaticAction).toBe(false);
+  });
+
+  it("does not invent a commercial group for an unaffiliated hotel", async () => {
+    vi.mocked(readPdfTextRows).mockResolvedValue([
+      [["INVOICE"]],
+    ]);
+
+    const response = await POST(request());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.supplierIdentityContext).toMatchObject({
+      supplierName: "Fictional Test Hotel",
+      supplierType: "HOTEL",
+      hotelGroup: null,
+      legalIdentityVerified: false,
+      automaticAction: false,
+    });
+  });
+
+  it("does not expose a Hotel Group affiliation for a non-hotel supplier", async () => {
+    vi.mocked(db.supplier.findUnique).mockResolvedValue({
+      name: "Fictional Restaurant",
+      type: "RESTAURANT",
+      legalName: null,
+      hotelGroup: {
+        id: "unexpected-group",
+        name: "Unexpected Group",
+      },
+    } as never);
+
+    vi.mocked(readPdfTextRows).mockResolvedValue([
+      [["INVOICE"]],
+    ]);
+
+    const response = await POST(request());
+    const result = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(result.supplierIdentityContext).toMatchObject({
+      supplierType: "RESTAURANT",
+      hotelGroup: null,
+      legalIdentityVerified: false,
+    });
   });
 
   it("handles contract records without stored documents", async () => {
