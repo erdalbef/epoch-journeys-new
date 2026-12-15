@@ -88,6 +88,9 @@ model User {
   commercialEvidenceReviewed SupplierCommercialEvidence[] @relation("CommercialEvidenceReviewedBy")
   commercialEvidenceEvents SupplierCommercialEvidenceEvent[] @relation("CommercialEvidenceEventActor")
   hotelGroupAuditEvents HotelGroupAuditEvent[] @relation("HotelGroupAuditEventActor")
+  supplierProfileAmendmentsPrepared SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentPreparedBy")
+  supplierProfileAmendmentsApproved SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentApprovedBy")
+  supplierProfileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventActor")
 }
 
 model Tour {
@@ -1578,6 +1581,8 @@ model FinanceDocument {
   @@index([uploadedById])
   commercialEvidenceSources SupplierCommercialEvidence[] @relation("CommercialEvidenceSourceDocument")
   commercialEvidenceAcceptances SupplierCommercialEvidence[] @relation("CommercialEvidenceAcceptanceDocument")
+  supplierProfileAmendmentProposals SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentProposalSourceDocument")
+  supplierProfileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventSourceDocument")
 }
 
 model SalesDocument {
@@ -1812,6 +1817,8 @@ model Supplier {
   @@index([status])
   @@index([type])
   commercialEvidence SupplierCommercialEvidence[]
+  profileAmendmentProposals SupplierProfileAmendmentProposal[]
+  profileAmendmentEvents SupplierProfileAmendmentEvent[]
 }
 
 model SupplierContact {
@@ -1895,6 +1902,8 @@ model SupplierContract {
   @@index([renewalNoticeDate])
   @@index([previousVersionId])
   commercialEvidence SupplierCommercialEvidence[]
+  profileAmendmentProposals SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentProposalSourceContract")
+  profileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventSourceContract")
 }
 
 model SupplierContractPaymentSchedule {
@@ -3046,4 +3055,83 @@ model HotelGroupAuditEvent {
   @@index([actorId, createdAt])
   @@index([targetType, targetId, createdAt])
   @@index([eventType, createdAt])
+}
+
+model SupplierProfileAmendmentProposal {
+  id                       String   @id @default(cuid())
+  supplierId               String
+  fieldName                String
+  status                   String   @default("PENDING")
+  currentValue             String?
+  candidateValues          Json
+  selectedValue            String?
+  sourceType               String
+  sourceContractId         String?
+  sourceFinanceDocumentId  String?
+  sourceUrl                String?
+  sourceReference          String?
+  sourceLine Int?
+  sourceFingerprint String
+  verificationReference String?
+  verificationMethod       String?
+  verificationStatus       String   @default("NOT_VERIFIED")
+  expectedSupplierUpdatedAt DateTime @db.Timestamptz(6)
+  preparedById             String
+  approvedById             String?
+  approvedAt               DateTime? @db.Timestamptz(6)
+  expiresAt                DateTime? @db.Timestamptz(6)
+  createdAt                DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt                DateTime @updatedAt @db.Timestamptz(6)
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceContract SupplierContract? @relation("SupplierProfileAmendmentProposalSourceContract", fields: [sourceContractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceFinanceDocument FinanceDocument? @relation("SupplierProfileAmendmentProposalSourceDocument", fields: [sourceFinanceDocumentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  preparedBy User @relation("SupplierProfileAmendmentPreparedBy", fields: [preparedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy User? @relation("SupplierProfileAmendmentApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  events SupplierProfileAmendmentEvent[]
+
+  @@index([supplierId, fieldName, status])
+  @@index([preparedById, createdAt])
+  @@index([sourceContractId])
+  @@index([sourceFinanceDocumentId])
+  @@index([expiresAt])
+}
+
+model SupplierProfileAmendmentEvent {
+  id                      String   @id @default(cuid())
+  proposalId              String
+  supplierId              String
+  actorId                 String
+  eventType               String
+  fieldName               String
+  previousValue           String?
+  newValue                String?
+  previousStatus          String?
+  newStatus               String?
+  sourceType              String
+  sourceContractId        String?
+  sourceFinanceDocumentId String?
+  sourceUrl               String?
+  sourceReference         String?
+  sourceLine Int?
+  sourceFingerprint String
+  verificationReference String?
+  verificationMethod      String?
+  verificationStatus      String?
+  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+
+  proposal SupplierProfileAmendmentProposal @relation(fields: [proposalId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor User @relation("SupplierProfileAmendmentEventActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceContract SupplierContract? @relation("SupplierProfileAmendmentEventSourceContract", fields: [sourceContractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceFinanceDocument FinanceDocument? @relation("SupplierProfileAmendmentEventSourceDocument", fields: [sourceFinanceDocumentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([supplierId, createdAt])
+  @@index([proposalId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([eventType, createdAt])
+  @@index([sourceContractId])
+  @@index([sourceFinanceDocumentId])
+  @@unique([proposalId, eventType], map: "SupplierAmendmentEvent_one_event_type")
 }
