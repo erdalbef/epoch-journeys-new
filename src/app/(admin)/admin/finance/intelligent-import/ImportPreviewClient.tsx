@@ -1,5 +1,7 @@
 "use client";
 
+import PayableFiling from "./PayableFiling";
+import {company, keyRef} from "@/lib/epoch-ai/finance/importFiling";
 import ApprovalWorkspace from "./ApprovalWorkspace";
 import type { Receipt } from "@/lib/epoch-ai/finance/importPlan";
 import { prepare, proposal, Pause, type Checks } from "@/lib/epoch-ai/finance/prepareImport";
@@ -17,6 +19,8 @@ type Selection = {item: ReviewItem; file: File};
 type Reference = {key: string; evidence: FinancialEvidence};
 
 export default function ImportPreviewClient() {
+  const [filing,setFiling]=useState<ReviewItem|null>(null);
+  const [filed,setFiled]=useState(new Map<string,string>());
   const [reviewing,setReviewing]=useState(false);
   const [receipts,setReceipts]=useState<Receipt[]>([]);
   const picker = useRef<HTMLInputElement>(null);
@@ -58,7 +62,7 @@ export default function ImportPreviewClient() {
   const selected=jobs.filter(j=>chosen.includes(j.item.key));
   const uploads=selected.filter(j=>!j.saved).length;
   const decisions=useMemo(()=>new Map(jobs.map(j=>[j.item.key,proposal(j,jobs,checks,entity.trim())])),[jobs,checks,entity]);
-  const available=(key:string)=>key!==reference?.key;
+  const available=(key:string)=>key!==reference?.key&&!filed.has(items.find(i=>i.key===key)?.row.sha256??"");
   async function startQueue(){
     if(queue.current||lock.current||busy||!entity.trim()||!selected.length||selected.length!==chosen.length||
       selected.some(j=>!available(j.item.key))||(!authorized&&uploads))return;
@@ -148,7 +152,7 @@ export default function ImportPreviewClient() {
         if (next.length) setError("Comparison cleared. Review the original again before comparing.");
       }
       setChecks(old=>new Map([...old].filter(([key])=>primaries.has(key))));
-      if(!next.length)setReceipts([]);
+      if(!next.length){setReceipts([]);setFiled(new Map())}
       setFiles(next); setPreview(result); clearFilters();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not inspect the selection.");
@@ -216,7 +220,10 @@ export default function ImportPreviewClient() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  if(reviewing)return <ApprovalWorkspace jobs={jobs} checks={checks} company={entity.trim()} receipts={receipts}
+  if(filing)return <PayableFiling item={filing} sample={drafts.get(filing.key)}
+    back={()=>{setFiling(null);back()}}
+    done={id=>{setFiled(old=>new Map(old).set(filing.row.sha256,id));invalidate(filing.key)}}/>;
+  if(reviewing)return <ApprovalWorkspace jobs={jobs.filter(j=>!filed.has(j.item.row.sha256))} checks={checks} company={entity.trim()} receipts={receipts}
     onReceipt={r=>setReceipts(old=>[r,...old])}
     onBack={()=>{setReviewing(false);back()}}
     onEdit={j=>{setReviewing(false);void select(j.item)}}/>;
@@ -322,7 +329,7 @@ export default function ImportPreviewClient() {
         {!entity.trim() && <p className="text-sm font-medium text-amber-900">Enter a company label to review or export. The label does not verify ownership.</p>}
         {(drafts.size>0||receipts.length>0)&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 p-3 text-sm">
           <div><strong>Filing plan</strong> · {drafts.size} drafts · {receipts.length} internal receipts
-            <p>{reference?"Clear the comparison to review plans.":"Review prepared invoices together. No financial changes."}</p>
+            <p>{reference?"Clear the comparison to review plans.":"Internal review only. Use Review invoice below to file an original."}</p>
           </div>
           <button type="button" className={actionButtonClass("review")}
             disabled={busy||!!reference||!entity.trim()||(!receipts.length&&!!preview.errors.length)}
@@ -338,7 +345,7 @@ export default function ImportPreviewClient() {
                 onClick={resetChoice}>Clear selection</button>}
             </div>
           </div>
-          <p className="mt-1">Choose up to five non-confidential samples. Keep this tab open. Existing drafts use internal checks only.</p>
+          <p className="mt-1">Choose only non-confidential invoices for AI extraction. For payment evidence, use Payment proof next to the file below. Keep this tab open.</p>
           {!!selected.length && !running && <div className="mt-3 space-y-2">
             <p className="font-semibold">{entity.trim()||"Enter a company label"} · {uploads} for OpenAI · {selected.length-uploads} internal only</p>
             <ul className="space-y-1">
@@ -388,6 +395,9 @@ export default function ImportPreviewClient() {
             const related = Array.from(proofCodes.get(row.sha256) ?? []).filter(code => code !== row.proofCode);
             const draft = drafts.get(key)?.draft;
             const decision=!reason?decisions.get(key):null;
+            const result=filed.get(row.sha256);
+            const sameInvoice=draft&&jobs.some(j=>j.item.key!==key&&j.saved&&keyRef(j.saved.draft.invoiceNumber||"")===keyRef(draft.invoiceNumber||""));
+            const canOpen=!busy&&!reference&&!sameInvoice&&entity.trim()===company;
             return <div key={index} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
               {!reason&&available(key)&&<input type="checkbox" aria-label={"Select "+row.path+" "+row.sha256.slice(0,12)}
                 disabled={busy||(!chosen.includes(key)&&chosen.length>=5)} checked={chosen.includes(key)}
@@ -400,9 +410,9 @@ export default function ImportPreviewClient() {
                   {row.sha256 && " · "+row.sha256.slice(0,12)}</p>
                 {row.duplicateOf && <p className="text-xs text-amber-900">Primary file · {row.duplicateOf.split(" :: ").length===2 && row.duplicateOf.split(" :: ")[0]===row.duplicateOf.split(" :: ")[1] ? row.duplicateOf.split(" :: ")[0] : row.duplicateOf}</p>}
                 {draft && <p className="text-sm text-blue-900">Draft · {draft.supplierName} {draft.invoiceNumber} · {draft.currency} {draft.invoiceTotal} · {draft.invoiceDate || "Date unclear"} · {draft.documentType?.replaceAll("_"," ")||"Type unclear"}</p>}
-                {decision&&<div className="mt-1 space-y-1 break-words">
+                {decision&&!result&&<div className="mt-1 space-y-1 break-words">
                   <p className={decision.state==="reviewable"?"text-blue-900":"text-amber-900"}>
-                    <strong>{titles[decision.state]}</strong> · {decision.next}
+                    <strong>Internal plan · {titles[decision.state]}</strong> · {decision.next}
                   </p>
                   {!!(decision.details.length||decision.reasons.length>1)&&<details>
                     <summary className="cursor-pointer font-medium text-blue-800">Evidence and remaining questions</summary>
@@ -411,10 +421,20 @@ export default function ImportPreviewClient() {
                   </details>}
                 </div>}
               </div>
+              {result?<a className="font-semibold text-emerald-800 underline" href={"/admin/supplier-payables/"+result}>Filed · Open payable</a>:<>
+              {!reason&&key!==reference?.key&&<div className="flex max-w-xs flex-col gap-1">
+                <button type="button" className={actionButtonClass("review")} disabled={!canOpen}
+                  onClick={()=>{
+                    if(!canOpen)return;
+                    scrollPosition.current=document.getElementById("document-list")?.scrollTop??0;
+                    resetChoice();setFiling({row,key,reason,...rest});
+                  }}>{draft?"Review invoice":"Payment proof"}</button>
+                {sameInvoice?<span>Compare repeated invoice numbers first.</span>:entity.trim()!==company?<span>Filing is available for {company} only. Verify the company first.</span>:null}
+              </div>}
               {reason || key === reference?.key
                 ? <span className="text-sm font-medium text-slate-700">{reason || "Comparison reference"}</span>
                 : <button type="button" disabled={busy || !entity.trim()} className={actionButtonClass("review")}
-                  onClick={() => void select({row,key,reason,...rest})}>{draft ? "Resume draft" : "Review sample"}</button>}
+                  onClick={() => void select({row,key,reason,...rest})}>{draft ? "Resume draft" : "Review sample"}</button>}</>}
             </div>;
           })}
         </div>
