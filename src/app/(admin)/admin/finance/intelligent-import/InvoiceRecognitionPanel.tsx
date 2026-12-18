@@ -31,7 +31,16 @@ const fields = [
 
 type Draft = Record<string, string>;
 
+export type ReviewDraft = {
+  original: Draft;
+  draft: Draft;
+  duplicates: string[];
+};
+
 type Props = {
+  saved?: ReviewDraft;
+  onDraft: (value: ReviewDraft) => void;
+  onReading: (active: boolean) => void;
   file: File;
   proofCode: string;
   entityLabel: string;
@@ -48,14 +57,20 @@ export default function InvoiceRecognitionPanel({
   sha256,
   referenceEvidence,
   onCapture,
-  onRemoveCurrent
+  onRemoveCurrent,
+  saved,
+  onDraft,
+  onReading
 }: Props) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [original, setOriginal] = useState<Draft | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [duplicates, setDuplicates] = useState<string[]>([]);
+  const original = saved?.original ?? null;
+  const draft = saved?.draft ?? null;
+  const duplicates = saved?.duplicates ?? [];
+  function edit(key: string, value: string) {
+    if (saved) onDraft({ ...saved, draft: { ...saved.draft, [key]: value } });
+  }
 
   const request = useRef<AbortController | null>(null);
 
@@ -101,15 +116,14 @@ export default function InvoiceRecognitionPanel({
   async function analyze() {
     if (!consent || busy || request.current || tooLarge) return;
 
+    if (hasEdits && !window.confirm("Replace your corrections if recognition succeeds?")) return;
     const controller = new AbortController();
     request.current = controller;
 
     setConsent(false);
     setBusy(true);
     setError("");
-    setOriginal(null);
-    setDraft(null);
-    setDuplicates([]);
+    onReading(true);
 
     try {
       const form = new FormData();
@@ -152,20 +166,16 @@ export default function InvoiceRecognitionPanel({
 
       if (controller.signal.aborted) return;
 
-      setOriginal(extracted);
-      setDraft({ ...extracted });
-
-      if (Array.isArray(data.possibleDuplicates)) {
-        setDuplicates(
-          data.possibleDuplicates
+      const titles = Array.isArray(data.possibleDuplicates)
+        ? data.possibleDuplicates
             .slice(0, 5)
             .map((item: { title?: unknown }) =>
               typeof item?.title === "string"
                 ? item.title
                 : "Existing supplier payable"
             )
-        );
-      }
+        : [];
+      onDraft({ original: extracted, draft: { ...extracted }, duplicates: titles });
     } catch (e) {
       if (!controller.signal.aborted) {
         setError(
@@ -179,6 +189,7 @@ export default function InvoiceRecognitionPanel({
 
       if (!controller.signal.aborted) {
         setBusy(false);
+        onReading(false);
       }
     }
   }
@@ -187,14 +198,13 @@ export default function InvoiceRecognitionPanel({
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <header>
         <p className="text-xs font-bold uppercase tracking-widest text-[#8B0000]">
-          Epoch AI Finance - Stage 2A
+          Sample review
         </p>
         <h2 className="mt-2 text-xl font-bold text-[#001F3F]">
           AI Invoice Recognition
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          Single supplier invoice pilot. Extract and review
-          invoice details before any accounting changes.
+          Review this file individually. Corrections stay in this tab until you clear the batch or leave the page.
         </p>
       </header>
 
@@ -254,7 +264,7 @@ export default function InvoiceRecognitionPanel({
         </p>
       )}
 
-      {draft && (
+      {draft && !busy && (
         <div className="space-y-4">
           <h3 className="font-bold text-[#001F3F]">
             Extracted invoice details - review required
@@ -271,9 +281,7 @@ export default function InvoiceRecognitionPanel({
                     disabled={busy}
                     onChange={e => {
                       const value = e.target.value;
-                      setDraft(prev =>
-                        prev ? { ...prev, [key]: value } : prev
-                      );
+                      edit(key, value);
                     }}
                   >
                     <option value="">Not established</option>
@@ -295,9 +303,7 @@ export default function InvoiceRecognitionPanel({
                   disabled={busy}
                   onChange={e => {
                     const value = e.target.value;
-                    setDraft(prev =>
-                      prev ? { ...prev, [key]: value } : prev
-                    );
+                    edit(key, value);
                   }}
                 />
                 )}
@@ -376,7 +382,7 @@ export default function InvoiceRecognitionPanel({
                       onClick={onRemoveCurrent}
                       className={actionButtonClass("secondary")}
                     >
-                      Remove Current Invoice
+                      Remove from comparison
                     </button>
                     <p className="text-xs text-slate-600">
                       Remove this invoice from the current
@@ -458,10 +464,13 @@ export default function InvoiceRecognitionPanel({
             <strong>Payment status:</strong> Not verified
           </p>
 
+          <details className="rounded-lg border p-3">
+            <summary className="cursor-pointer font-semibold text-blue-800">Supplier CRM, contracts and legal entity review</summary>
           <SupplierCrmReviewPanel
             key={"SupplierCrmReviewPanel:" + JSON.stringify([draft, entityLabel, sha256])}
             supplierName={draft.supplierName ?? ""}
           />
+          </details>
           <ExistingFinancialRecordsPanel
             key={"ExistingFinancialRecordsPanel:" + JSON.stringify([draft, entityLabel, sha256])}
             draft={draft}
@@ -500,7 +509,7 @@ export default function InvoiceRecognitionPanel({
             disabled={busy || !hasEdits}
             className={actionButtonClass("attention")}
             onClick={() =>
-              original && setDraft({ ...original })
+              saved && onDraft({ ...saved, draft: { ...saved.original } })
             }
           >
             Restore Original AI Extraction
