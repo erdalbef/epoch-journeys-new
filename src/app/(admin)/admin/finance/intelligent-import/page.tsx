@@ -20,7 +20,7 @@ export default async function IntelligentImportPage() {
         Back to Finance
       </Link>
     </nav>
-    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Add invoices or payment proof once. Review the proposed action before filing. Bank reconciliation stays separate.</p></header>
+    <header><h1 className="text-3xl font-bold text-[#001F3F]">Epoch AI Finance — Intelligent Import</h1><p className="mt-2 text-sm text-slate-600">Upload an invoice or payment proof. Epoch recommends the next action. Bank reconciliation stays separate.</p></header>
     <ImportPreviewClient />
   </main>;
 }

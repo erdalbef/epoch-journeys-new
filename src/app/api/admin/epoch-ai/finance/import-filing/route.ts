@@ -170,6 +170,17 @@ async function inspect(tx: Tx, x: FilingInput, actor: string, secret: string, is
   }
   if (x.kind === "proof")
     guard(p, "No matching payable. Keep this proof for review. Do not create a payment from a file alone.");
+  // A date suggested from a saved payable can only be used for that same
+  // record. Recheck the association on preview and at commit time.
+  if (x.kind === "invoice" && x.dateFromPayableId) {
+    guard(
+      p &&
+        p.id === x.dateFromPayableId &&
+        p.approvalStatus === "APPROVED" &&
+        x.corrections.includes("invoiceDate"),
+      stale,
+    );
+  }
   if (x.kind === "invoice" && p) {
     guard(
       p.invoiceDate &&
@@ -297,6 +308,9 @@ async function inspect(tx: Tx, x: FilingInput, actor: string, secret: string, is
   });
   guard(period?.status === "OPEN", "The accounting month is missing or not open. Ask Admin to review it.");
   const action = x.kind === "proof" ? "proof" : p ? "original" : "draft";
+  const proofIds = new Set(
+    relevant.filter((d) => d.type === "SUPPLIER_PAYMENT_PROOF").map((d) => d.supplierPayablePaymentId),
+  );
   const summary = {
     scope: filingScope,
     action,
@@ -307,6 +321,10 @@ async function inspect(tx: Tx, x: FilingInput, actor: string, secret: string, is
     date,
     currency: p?.currency ?? (x.kind === "invoice" ? x.currency : ""),
     amount: p ? money(p.approvedAmount) : x.kind === "invoice" ? money(x.amount) : "",
+    paymentCount: p?.payments.length ?? 0,
+    coveredPayments: p?.payments.filter((t) => t.proofUrl?.trim() || proofIds.has(t.id)).length ?? 0,
+    paymentStatus: p?.paymentStatus ?? "UNPAID",
+    credit: p ? money(p.creditAmount) : "0.00",
     paid: p ? money(p.amountPaid) : "0.00",
     balance: p ? money(p.balance) : x.kind === "invoice" ? money(x.amount) : "",
     payment: payment
@@ -384,6 +402,7 @@ async function persist(
     original: x.sha256,
     confirmed: true,
     corrections: x.kind === "invoice" ? x.corrections : [],
+    dateFromPayableId: x.kind === "invoice" ? x.dateFromPayableId : undefined,
     seal: plan.seal,
   };
   const doc = await tx.financeDocument.create({

@@ -19,10 +19,21 @@ const crmSchema=z.object({
   candidates:z.array(z.object({id:z.string().optional(),name:z.string(),status:z.string(),registeredContractCount:z.number().int().nonnegative()})).max(10)
 });
 const groups=["expenses","documents","payables","sales"] as const;
-const records=z.array(z.object({id:z.string().min(1)})).max(10);
+const record=z.object({id:z.string().min(1)});
+const records=z.array(record).max(10);
+const payableRows=z.array(record.extend({
+  invoiceNumber:z.string().nullish(), invoiceDate:z.string().nullish(),
+  documentType:z.string().nullish(), supplierNameMatches:z.boolean().nullish(),
+  approvedAmount:z.string().optional(),currency:z.string().optional(),cancelled:z.boolean().optional(),
+  approvalStatus:z.string().optional(),recordedPaymentStatus:z.string().optional()
+})).max(10);
+const documentRows=z.array(record.extend({
+  supplierPayableId:z.string().nullish(),supplierPayablePaymentId:z.string().nullish(),
+  type:z.string().optional(),storedFingerprintTagMatches:z.boolean().optional()
+})).max(10);
 const recordSchema=z.object({
   automaticAction:z.literal(false),entityScopeVerified:z.literal(false),searchedReference:z.string(),
-  expenses:records,documents:records,payables:records,sales:records,
+  expenses:records,documents:documentRows,payables:payableRows,sales:records,
   truncated:z.object({expenses:z.boolean(),documents:z.boolean(),payables:z.boolean(),sales:z.boolean()})
 });
 export type Checks={
@@ -82,10 +93,16 @@ export async function inspectDraft(d:Draft,sha256:string,signal:AbortSignal):Pro
     result.finance=recordSchema.parse(await request("existing-records",{invoiceNumber,supplierName,sha256},signal));
     if(result.finance.searchedReference!==invoiceNumber)throw new Pause("Reference response changed.");
   }
+  const bank=await inspectBank(d,signal);
+  if(bank)result.bank=bank;
+  return result;
+}
+
+export async function inspectBank(d:Draft,signal:AbortSignal){
+  const supplierName=d.supplierName?.trim()??"",invoiceNumber=d.invoiceNumber?.trim()??"";
   const payment=paymentInput.safeParse({supplierName,invoiceNumber,invoiceTotal:d.invoiceTotal,
     currency:d.currency,invoiceDate:d.invoiceDate,documentType:d.documentType});
-  if(payment.success)result.bank=hintSchema.parse(await request("import-payment-hints",payment.data,signal));
-  return result;
+  if(payment.success)return hintSchema.parse(await request("import-payment-hints",payment.data,signal));
 }
 
 export type Job={item:ReviewItem;saved?:Sample};

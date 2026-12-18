@@ -28,6 +28,7 @@ export const filingInput = z.discriminatedUnion("kind", [
       documentType: z.literal("FINAL_INVOICE"),
       supplier: text(200),
       date,
+      dateFromPayableId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
       due: z.union([date, z.literal("")]),
       amount: z.string().max(13).refine(validAmount),
       currency: z.string().regex(/^[A-Z]{3}$/),
@@ -65,6 +66,10 @@ export const filingPlan = z
     date,
     currency: z.string(),
     amount: z.string(),
+    paymentCount: z.number().int().min(0).max(50),
+    coveredPayments: z.number().int().min(0).max(50),
+    credit: z.string(),
+    paymentStatus: z.string(),
     paid: z.string(),
     balance: z.string(),
     payment: z

@@ -1,5 +1,6 @@
 "use client";
 
+import { singleInvoice } from "@/lib/epoch-ai/finance/filingAdvice";
 import PayableFiling from "./PayableFiling";
 import {company, keyRef} from "@/lib/epoch-ai/finance/importFiling";
 import ApprovalWorkspace from "./ApprovalWorkspace";
@@ -27,7 +28,8 @@ export default function ImportPreviewClient() {
   const lock = useRef(false);
   const scrollPosition = useRef(0);
   const [files, setFiles] = useState<File[]>([]);
-  const [entity, setEntity] = useState("");
+  const [entity, setEntity] = useState<string>(company);
+  const [advanced,setAdvanced] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -59,12 +61,21 @@ export default function ImportPreviewClient() {
     setChecks(old=>{const next=new Map(old);next.delete(key);return next});
   }
   const jobs=useMemo(()=>items.filter(i=>!i.reason).map(item=>({item,saved:drafts.get(item.key)})),[items,drafts]);
-  const selected=jobs.filter(j=>chosen.includes(j.item.key));
+  const standalone=singleInvoice(items,entity);
+  const quick=standalone && !advanced && !reference ? standalone : null;
+  const selected=jobs.filter(j=>quick ? j.item.key===quick.key : chosen.includes(j.item.key));
+  const quickSaved=quick?filed.get(quick.row.sha256):undefined;
+  const quickDraft=quick?drafts.get(quick.key):undefined;
+  function openFiling(item:ReviewItem){
+    resetChoice();
+    scrollPosition.current=document.getElementById("document-list")?.scrollTop??0;
+    setFiling(item);
+  }
   const uploads=selected.filter(j=>!j.saved).length;
   const decisions=useMemo(()=>new Map(jobs.map(j=>[j.item.key,proposal(j,jobs,checks,entity.trim())])),[jobs,checks,entity]);
   const available=(key:string)=>key!==reference?.key&&!filed.has(items.find(i=>i.key===key)?.row.sha256??"");
   async function startQueue(){
-    if(queue.current||lock.current||busy||!entity.trim()||!selected.length||selected.length!==chosen.length||
+    if(queue.current||lock.current||busy||!entity.trim()||!selected.length||(!quick&&selected.length!==chosen.length)||
       selected.some(j=>!available(j.item.key))||(!authorized&&uploads))return;
     if(Date.now()<retryAt){setNotice("Please wait until "+new Date(retryAt).toLocaleTimeString()+" before continuing.");return}
     const ctrl=new AbortController();
@@ -83,7 +94,10 @@ export default function ImportPreviewClient() {
           setChosen(old=>old.filter(key=>key!==item.key));
         }
       });
-      if(queue.current===ctrl)setNotice("Prepared "+completed+" for review. No records changed.");
+      if(queue.current===ctrl&&!ctrl.signal.aborted){
+        if(quick && completed===1)openFiling(quick);
+        else setNotice("Prepared "+completed+" for review. No records changed.");
+      }
     }catch(e){
       if(queue.current!==ctrl)return;
       const seconds=e instanceof Pause?e.seconds:0;
@@ -153,7 +167,7 @@ export default function ImportPreviewClient() {
       }
       setChecks(old=>new Map([...old].filter(([key])=>primaries.has(key))));
       if(!next.length){setReceipts([]);setFiled(new Map())}
-      setFiles(next); setPreview(result); clearFilters();
+      setAdvanced(false); setFiles(next); setPreview(result); clearFilters();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not inspect the selection.");
     } finally {
@@ -220,7 +234,10 @@ export default function ImportPreviewClient() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  if(filing)return <PayableFiling item={filing} sample={drafts.get(filing.key)}
+  if(filing)return <PayableFiling key={filing.key} item={filing} sample={drafts.get(filing.key)}
+    checks={checks.get(filing.key)}
+    edit={()=>{setFiling(null);void select(filing)}}
+    onChecks={value=>setChecks(old=>new Map(old).set(filing.key,value))}
     back={()=>{setFiling(null);back()}}
     done={id=>{setFiled(old=>new Map(old).set(filing.row.sha256,id));invalidate(filing.key)}}/>;
   if(reviewing)return <ApprovalWorkspace jobs={jobs.filter(j=>!filed.has(j.item.row.sha256))} checks={checks} company={entity.trim()} receipts={receipts}
@@ -260,16 +277,23 @@ export default function ImportPreviewClient() {
   return (
     <section className="space-y-4 text-slate-900">
       <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="mb-3 flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider">
+          <span className="text-blue-800">01 · Upload</span>
+          <span className="text-slate-500">/</span>
+          <span className={files.length?"text-blue-800":"text-slate-600"}>02 · Analyze</span>
+          <span className="text-slate-500">/</span>
+          <span className="text-slate-600">03 · Review &amp; approve</span>
+        </div>
         <div className="grid items-end gap-4 md:grid-cols-2">
           <label className="text-sm font-semibold">
             Company label for preview
-            <input className={field} disabled={busy} placeholder="Epoch Journeys OOD" value={entity}
+            <input className={field} disabled={busy} placeholder="Enter company name" value={entity}
               onChange={e => {
                 if (e.target.value.trim() !== entity.trim() && (drafts.size || reference)) {
                   if (!allowDiscard()) return;
                   setReceipts([]);setDrafts(new Map()); setReference(null);setChecks(new Map());
                 }
-                resetChoice();setEntity(e.target.value);
+                resetChoice();setAdvanced(false);setEntity(e.target.value);
               }} />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -282,6 +306,7 @@ export default function ImportPreviewClient() {
               onClick={() => {if (allowDiscard()) void inspect([]);}}>Clear batch</button>}
           </div>
         </div>
+        {!files.length && <p className="mt-2 text-sm text-slate-600">Check the company on the original. The default company is editable.</p>}
         <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm"
           onDragOver={e => e.preventDefault()}
           onDrop={e => {e.preventDefault(); if (!busy) add(Array.from(e.dataTransfer.files));}}>
@@ -306,7 +331,43 @@ export default function ImportPreviewClient() {
         {progress && <p role="status" className="mt-3 break-all text-sm">{progress}</p>}
         {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
       </div>
-      {preview && <div id="batch-list" tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+      {standalone && !reference && !quick && <button type="button" className={actionButtonClass("secondary")} disabled={busy}
+        onClick={()=>{resetChoice();setAdvanced(false)}}>Return to single document</button>}
+      {quick && <div id="batch-list" tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="break-all text-lg font-bold text-[#001F3F]">{quick.row.path}</h2>
+            <p className="mt-1 text-sm text-slate-600">{company} · {fmt(quick.row.bytes)} · {quick.row.sha256.slice(0,12)}</p>
+          </div>
+          <button type="button" disabled={busy} className={actionButtonClass("secondary")}
+           onClick={()=>{resetChoice();setAdvanced(true)}}>All tools</button>
+        </div>
+        {quickSaved?<a className="font-semibold text-green-800 underline" href={"/admin/supplier-payables/"+quickSaved}>Filed · Open payable</a>
+        :running?<button type="button" className={actionButtonClass("attention")} onClick={()=>queue.current?.abort()}>Stop preparation</button>
+        :quickDraft?<div className="space-y-3">
+           <p className="break-words">{quickDraft.draft.supplierName} · {quickDraft.draft.invoiceNumber} · {quickDraft.draft.currency} {quickDraft.draft.invoiceTotal}</p>
+           <button type="button" disabled={busy} className={actionButtonClass("review")} onClick={()=>openFiling(quick)}>Review invoice</button>{" "}
+           <button type="button" disabled={busy} className={actionButtonClass("secondary")} onClick={()=>void select(quick)}>Edit details</button>
+        </div>:<div className="grid gap-4 lg:grid-cols-3">
+          <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4 lg:col-span-2">
+            <h3 className="font-bold text-blue-950">Supplier invoice</h3>
+            <p className="text-sm">Epoch checks the supplier, duplicates, existing payments and possible bank matches. You approve any filing separately.</p>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" disabled={busy} checked={authorized} onChange={e=>setAuthorized(e.target.checked)}/>
+              I authorize sending this one non-confidential file to Epoch and OpenAI for invoice extraction. An API charge may apply.
+            </label>
+            <button type="button" className={actionButtonClass("review")} disabled={busy||!authorized} onClick={()=>void startQueue()}>Analyze invoice</button>
+          </div>
+          <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+            <h3 className="font-bold">Payment proof</h3>
+            <p className="text-sm">Find a recorded payment by invoice number. No AI upload.</p>
+            <button type="button" className={actionButtonClass("review")} disabled={busy} onClick={()=>openFiling(quick)}>Payment proof</button>
+          </div>
+        </div>}
+        {notice && <p role="status" className="break-words text-sm font-semibold">{notice}</p>}
+        <p className="text-xs text-slate-600">All tools includes manual review, comparisons, internal plans and export. Keep this tab open until filing is complete.</p>
+      </div>}
+      {preview && !quick && <div id="batch-list" tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold text-[#001F3F]">Documents ({items.length})</h2>
           <button type="button" className={actionButtonClass("secondary")} disabled={busy || !entity.trim()} onClick={download}>
@@ -426,8 +487,7 @@ export default function ImportPreviewClient() {
                 <button type="button" className={actionButtonClass("review")} disabled={!canOpen}
                   onClick={()=>{
                     if(!canOpen)return;
-                    scrollPosition.current=document.getElementById("document-list")?.scrollTop??0;
-                    resetChoice();setFiling({row,key,reason,...rest});
+                    openFiling({row,key,reason,...rest});
                   }}>{draft?"Review invoice":"Payment proof"}</button>
                 {sameInvoice?<span>Compare repeated invoice numbers first.</span>:entity.trim()!==company?<span>Filing is available for {company} only. Verify the company first.</span>:null}
               </div>}

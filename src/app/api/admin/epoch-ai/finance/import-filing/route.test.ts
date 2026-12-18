@@ -341,3 +341,66 @@ describe("Supplier filing", () => {
     expect(m.run).toHaveBeenCalledOnce();
   });
 });
+
+describe("Approval with a payable date and linked evidence", () => {
+  const linked = { ...inv, dateFromPayableId: payable.id };
+  const evidence = {
+    type: "SUPPLIER_PAYMENT_PROOF",
+    supplierPayableId: "pay1",
+    supplierPayablePaymentId: "tx1",
+  };
+  it("binds the suggested date to the paid record and records its source", async () => {
+    existing();
+    t.financeDocument.findMany.mockResolvedValue([evidence]);
+    const review = await plan(linked);
+    expect(review).toMatchObject({
+      paymentCount: 1,
+      coveredPayments: 1,
+      credit: "0.00",
+      paymentStatus: "PAID",
+      action: "original",
+    });
+    expect((await apply(review, linked)).status).toBe(201);
+    expect(JSON.parse(t.financeDocument.create.mock.calls[0][0].data.notes)).toMatchObject({
+      dateFromPayableId: payable.id,
+      corrections: ["invoiceDate"],
+    });
+    expect(t.supplierPayable.create).not.toHaveBeenCalled();
+  });
+  it("a missing date source cannot silently create a new draft", async () => {
+    expect((await preview(linked)).status).toBe(409);
+    expect(m.put).not.toHaveBeenCalled();
+  });
+  it("rejects a different payable or an undeclared date correction", async () => {
+    existing();
+    expect((await preview({ ...linked, dateFromPayableId: "another" })).status).toBe(409);
+    expect((await preview({ ...linked, corrections: [] })).status).toBe(409);
+  });
+  it("blocks a suggested date on an unapproved payable", async () => {
+    existing({ approvalStatus: "DRAFT" });
+    expect((await preview(linked)).status).toBe(409);
+  });
+  it("a changed payment proof invalidates the review before uploading", async () => {
+    existing();
+    const review = await plan(linked);
+    t.financeDocument.findMany.mockResolvedValue([evidence]);
+    expect((await apply(review, linked)).status).toBe(409);
+    expect(m.put).not.toHaveBeenCalled();
+  });
+  it("rejects a forged proof count", async () => {
+    existing();
+    const review = await plan();
+    expect((await apply({ ...review, coveredPayments: 1 })).status).toBe(409);
+    expect(m.put).not.toHaveBeenCalled();
+  });
+  it("counts a proof once per payment even when two sources mention it", async () => {
+    existing({
+      payments: [
+        { ...payment, proofUrl: "legacy", amount: "10" },
+        { ...payment, amount: "9.99", id: "tx2" },
+      ],
+    });
+    t.financeDocument.findMany.mockResolvedValue([evidence]);
+    expect(await plan()).toMatchObject({ paymentCount: 2, coveredPayments: 1 });
+  });
+});
