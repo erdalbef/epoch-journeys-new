@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -64,7 +65,7 @@ export default function DeleteBankStatementButton({
       type="button"
       onClick={handleDelete}
       disabled={deleting}
-      className="font-semibold text-red-700 hover:underline disabled:opacity-50"
+      className={actionButtonClass("danger")}
     >
       {deleting ? "Deleting..." : "Delete"}
     </button>

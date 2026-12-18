@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
@@ -2218,7 +2219,7 @@ Travel to ancient Corinth where Paul lived and preached...`}
                   }
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-3 inline-flex rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700"
+                  className={actionButtonClass("review") + " mt-3"}
                 >
                   View current brochure
                 </a>
@@ -2372,7 +2373,7 @@ Travel to ancient Corinth where Paul lived and preached...`}
 
           <button
             type="submit"
-            className="inline-flex min-w-44 items-center justify-center gap-2 rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm") + " min-w-44"}
           >
             <Route className="h-4 w-4" />
 

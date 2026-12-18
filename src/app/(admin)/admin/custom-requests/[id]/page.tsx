@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import {
@@ -813,7 +814,7 @@ export default async function AdminCustomRequestDetailPage({
 
             <Link
               href={`/admin/quotes/new?requestId=${request.id}`}
-              className="mt-4 inline-flex rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white"
+              className={actionButtonClass("review") + " mt-4"}
             >
               Prepare First Quote
             </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 
 type FinancialStatus =
@@ -275,7 +276,7 @@ export default function EpochInvoiceAudit({
         type="button"
         onClick={analyze}
         disabled={loading}
-        className="mt-5 rounded-xl bg-[#001F3F] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#003366] disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("review") + " mt-5"}
       >
         {loading
           ? "Analyzing invoice..."

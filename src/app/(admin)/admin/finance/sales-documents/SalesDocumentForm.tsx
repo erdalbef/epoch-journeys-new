@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useMemo,
   useState,
@@ -1300,9 +1301,7 @@ export default function SalesDocumentForm({
 
           <button
             type="button"
-            className={
-              secondaryButton
-            }
+            className={actionButtonClass("review")}
             onClick={() =>
               setLines(
                 (
@@ -1516,7 +1515,7 @@ export default function SalesDocumentForm({
                   <div className="mt-3 flex justify-end">
                     <button
                       type="button"
-                      className="text-sm font-semibold text-red-700 hover:text-red-900 disabled:cursor-not-allowed disabled:text-slate-400"
+                      className={actionButtonClass("secondary")}
                       disabled={
                         lines.length ===
                         1
@@ -1694,7 +1693,7 @@ export default function SalesDocumentForm({
             lines.length ===
               0
           }
-          className="rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {busy
             ? "Saving..."

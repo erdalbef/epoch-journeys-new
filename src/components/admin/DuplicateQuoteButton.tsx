@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -46,7 +47,7 @@ export default function DuplicateQuoteButton({ quoteId }: Props) {
       type="button"
       onClick={handleDuplicate}
       disabled={loading}
-      className="text-slate-700 hover:underline disabled:opacity-50"
+      className={actionButtonClass("review")}
     >
       {loading ? "Duplicating..." : "Duplicate"}
     </button>

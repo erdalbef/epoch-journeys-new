@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 import {
   calculateTaxScenarios, type ReviewedMovement, type summarizeFinancePeriod,
@@ -176,10 +177,10 @@ export default function EpochFinancePeriodReview() {
           <input type="month" className={control} value={period} min="2000-01" max="2100-12" disabled={!!busy}
             onChange={(event) => { setPeriod(event.target.value); clearResults(); }} />
         </label>
-        <button type="button" className={action} disabled={!enabled} onClick={() => void run("year-to-date")}>
+        <button type="button" className={actionButtonClass("review")} disabled={!enabled} onClick={() => void run("year-to-date")}>
           {busy === "year-to-date" ? "Reviewing…" : "Review year to date"}
         </button>
-        <button type="button" className={action} disabled={!enabled} onClick={() => void run("month")}>
+        <button type="button" className={actionButtonClass("review")} disabled={!enabled} onClick={() => void run("month")}>
           {busy === "month" ? "Preparing…" : "Prepare month Excel and proof ZIPs"}
         </button>
       </div>

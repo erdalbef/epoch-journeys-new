@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Trash2 } from "lucide-react";
@@ -494,7 +495,7 @@ export default function EditCustomerPaymentForm({
                 window.open(url, "_blank", "noopener,noreferrer");
                 window.setTimeout(() => URL.revokeObjectURL(url), 60000);
               }}
-              className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"
+              className={actionButtonClass("review") + " mt-2"}
             >
               <ExternalLink className="h-4 w-4" />
               View Selected Proof
@@ -508,7 +509,7 @@ export default function EditCustomerPaymentForm({
           type="button"
           onClick={removePayment}
           disabled={deleting || loading}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+          className={actionButtonClass("danger")}
         >
           <Trash2 className="h-4 w-4" />
           {deleting ? "Deleting..." : "Delete Payment"}
@@ -518,7 +519,7 @@ export default function EditCustomerPaymentForm({
           <button
             type="button"
             onClick={() => router.push("/admin/payments")}
-            className="rounded-xl border px-4 py-2.5 text-sm font-semibold"
+            className={actionButtonClass("secondary")}
           >
             Back
           </button>
@@ -526,7 +527,7 @@ export default function EditCustomerPaymentForm({
           <button
             type="submit"
             disabled={loading || deleting}
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#6f0000] disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {loading ? "Saving..." : "Save Changes"}
           </button>

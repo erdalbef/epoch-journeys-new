@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -85,7 +86,7 @@ export function MarkPayoutPaidButton({ payoutId, status }: Props) {
             setError(null);
             setOpen(true);
           }}
-          className="rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+          className={actionButtonClass("attention")}
         >
           Mark as Paid
         </button>
@@ -136,7 +137,7 @@ export function MarkPayoutPaidButton({ payoutId, status }: Props) {
               type="button"
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="rounded-md bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className={actionButtonClass("confirm")}
             >
               {isSubmitting ? "Saving..." : "Confirm Paid"}
             </button>
@@ -149,7 +150,7 @@ export function MarkPayoutPaidButton({ payoutId, status }: Props) {
                 setError(null);
               }}
               disabled={isSubmitting}
-              className="rounded-md border px-3 py-1.5 text-xs font-medium"
+              className={actionButtonClass("secondary")}
             >
               Cancel
             </button>

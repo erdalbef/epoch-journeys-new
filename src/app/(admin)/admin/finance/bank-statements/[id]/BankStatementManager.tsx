@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -619,7 +620,7 @@ export default function BankStatementManager({
                 type="button"
                 onClick={autoMatch}
                 disabled={statusWorking}
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                className={actionButtonClass("attention")}
               >
                 Auto-match Exact
               </button>
@@ -632,7 +633,7 @@ export default function BankStatementManager({
                   type="button"
                   onClick={() => updateStatement("review")}
                   disabled={statusWorking}
-                  className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                  className={actionButtonClass("confirm")}
                 >
                   Mark Reviewed
                 </button>
@@ -645,7 +646,7 @@ export default function BankStatementManager({
                   type="button"
                   onClick={() => setEditingDetails((value) => !value)}
                   disabled={statusWorking}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-[#8B0000] hover:text-[#8B0000] disabled:opacity-50"
+                  className={actionButtonClass("review")}
                 >
                   {editingDetails ? "Close Details" : "Edit Statement Details"}
                 </button>
@@ -657,7 +658,7 @@ export default function BankStatementManager({
                   type="button"
                   onClick={startReconciliation}
                   disabled={statusWorking}
-                  className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                  className={actionButtonClass("attention")}
                 >
                   Start Reconciliation
                 </button>
@@ -669,7 +670,7 @@ export default function BankStatementManager({
                   type="button"
                   onClick={() => updateStatement("archive")}
                   disabled={statusWorking}
-                  className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+                  className={actionButtonClass("attention")}
                 >
                   Archive
                 </button>
@@ -734,7 +735,7 @@ export default function BankStatementManager({
                   type="button"
                   onClick={saveStatementDetails}
                   disabled={statusWorking}
-                  className="h-11 w-full rounded-xl bg-[#8B0000] px-4 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:opacity-50"
+                  className={actionButtonClass("confirm") + " w-full h-11"}
                 >
                   {statusWorking ? "Saving..." : "Save Details"}
                 </button>
@@ -910,7 +911,7 @@ export default function BankStatementManager({
                               onClick={() =>
                                 lineAction(line.id, "unmatch")
                               }
-                              className="font-semibold text-red-700 hover:underline disabled:opacity-50"
+                              className={actionButtonClass("attention")}
                             >
                               Unmatch
                             </button>
@@ -924,7 +925,7 @@ export default function BankStatementManager({
                               onClick={() =>
                                 lineAction(line.id, "ignore")
                               }
-                              className="font-semibold text-slate-600 hover:underline disabled:opacity-50"
+                              className={actionButtonClass("attention")}
                             >
                               Ignore
                             </button>
@@ -938,7 +939,7 @@ export default function BankStatementManager({
                               onClick={() =>
                                 lineAction(line.id, "restore")
                               }
-                              className="font-semibold text-blue-700 hover:underline disabled:opacity-50"
+                              className={actionButtonClass("confirm")}
                             >
                               Restore
                             </button>
@@ -1000,7 +1001,7 @@ function MatchSelector({
         type="button"
         disabled={disabled || !value}
         onClick={() => onMatch(value)}
-        className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+        className={actionButtonClass("confirm")}
       >
         Match
       </button>

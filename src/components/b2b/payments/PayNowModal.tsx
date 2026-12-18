@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -145,7 +146,7 @@ export default function PayNowModal({
               <button
                 type="button"
                 onClick={closeModal}
-                className="rounded border px-2 py-1 text-sm"
+                className={actionButtonClass("secondary")}
               >
                 Close
               </button>
@@ -229,7 +230,7 @@ export default function PayNowModal({
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="rounded-xl border px-4 py-2 text-sm"
+                  className={actionButtonClass("secondary")}
                 >
                   Cancel
                 </button>
@@ -237,7 +238,7 @@ export default function PayNowModal({
                 <button
                   type="submit"
                   disabled={isPending}
-                  className="rounded-xl bg-[#001F3F] px-4 py-2 text-sm text-white disabled:opacity-60"
+                  className={actionButtonClass("attention")}
                 >
                   {isPending ? "Submitting..." : "Submit"}
                 </button>

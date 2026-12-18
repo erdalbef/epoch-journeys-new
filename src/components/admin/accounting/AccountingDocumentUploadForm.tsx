@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { FileUp } from "lucide-react";
@@ -582,17 +583,17 @@ export default function AccountingDocumentUploadForm({
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {assisted ? (
             <button type="button" disabled={saving} onClick={assisted.onClose}
-              className="rounded-lg border px-5 py-2.5 text-sm font-semibold text-slate-700">
+              className={actionButtonClass("secondary")}>
               {created || duplicate ? "Close" : "Cancel"}
             </button>
           ) : (
             <Link href={`/admin/accounting/${defaultYear}/${defaultMonth}`}
-              className="rounded-lg border px-5 py-2.5 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              className={actionButtonClass("secondary")}>
               Cancel
             </Link>
           )}
           {!created && !duplicate && <button type="submit" disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:opacity-50">
+            className={actionButtonClass("confirm")}>
             <FileUp className="h-4 w-4" />
             {saving ? "Saving…" : assisted ? "Approve and add to Accounting" : "Upload Document"}
           </button>}

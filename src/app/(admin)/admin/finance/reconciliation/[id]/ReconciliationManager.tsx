@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -690,7 +691,7 @@ export default function ReconciliationManager({
                 disabled={
                   saving
                 }
-                className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                className={actionButtonClass("confirm")}
               >
                 {saving
                   ? "Saving..."
@@ -707,7 +708,7 @@ export default function ReconciliationManager({
                 disabled={
                   saving
                 }
-                className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-black disabled:opacity-50"
+                className={actionButtonClass("attention")}
               >
                 {saving
                   ? "Locking..."
@@ -814,7 +815,7 @@ export default function ReconciliationManager({
                 disabled={
                   saving
                 }
-                className="h-11 rounded-xl bg-[#8B0000] px-5 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+                className={actionButtonClass("confirm") + " h-11"}
               >
                 {saving
                   ? "Saving..."
@@ -1102,12 +1103,7 @@ function TransactionSection({
                                 transaction.id
                               )
                             }
-                            className={
-                              actionLabel ===
-                              "Match"
-                                ? "font-semibold text-emerald-700 hover:underline disabled:opacity-50"
-                                : "font-semibold text-red-700 hover:underline disabled:opacity-50"
-                            }
+                            className={actionButtonClass(actionLabel === "Match" ? "confirm" : "attention")}
                           >
                             {workingTransactionId ===
                             transaction.id

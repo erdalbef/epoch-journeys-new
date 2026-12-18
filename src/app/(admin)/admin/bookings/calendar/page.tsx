@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -310,7 +311,7 @@ export default async function BookingCalendarPage({
 
         <Link
           href="/admin/bookings/new"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#001F3F] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#003566]"
+          className={actionButtonClass("review")}
         >
           <Plus className="h-4 w-4" />
           New Booking

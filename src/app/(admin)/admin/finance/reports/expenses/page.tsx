@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -1028,7 +1029,7 @@ export default async function ExpenseReportPage({
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             Apply Filters
           </button>

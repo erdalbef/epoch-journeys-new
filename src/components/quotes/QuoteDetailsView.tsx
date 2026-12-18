@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -175,7 +176,7 @@ export default function QuoteDetailsView({ quote }: Props) {
             href={`/admin/quotes/${quote.id}/pdf`}
             target="_blank"
             rel="noreferrer"
-            className="rounded-md border px-4 py-2 text-sm"
+            className={actionButtonClass("review")}
           >
             Preview PDF
           </a>
@@ -183,7 +184,7 @@ export default function QuoteDetailsView({ quote }: Props) {
           {quote.status === "DRAFT" && (
             <button
               onClick={finalizeQuote}
-              className="rounded-md bg-black px-4 py-2 text-sm text-white"
+              className={actionButtonClass("confirm")}
             >
               Finalize Quote
             </button>
@@ -192,7 +193,7 @@ export default function QuoteDetailsView({ quote }: Props) {
           {quote.status === "FINALIZED" && (
             <button
               onClick={sendQuote}
-              className="rounded-md bg-black px-4 py-2 text-sm text-white"
+              className={actionButtonClass("attention")}
             >
               Send Quote
             </button>

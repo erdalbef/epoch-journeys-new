@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import type { HotelSupplierResearch } from "@/lib/epoch-ai/hotelSupplierResearch";
 
 type Props = {
@@ -29,7 +30,7 @@ export default function HotelSupplierResearchCard({research, massRoom, onUseCont
           Public listings agree on this email. <a href={contact.corroboratingSourceUrl} target="_blank"
             rel="noopener noreferrer" className="text-blue-700 underline">Review second source</a>
         </p> : null}
-        {onUseContact ? <button type="button" className="ml-2 rounded border px-2 py-1"
+        {onUseContact ? <button type="button" className={actionButtonClass("review") + " ml-2"}
           onClick={() => onUseContact(contact)}>Use contact in draft</button> : null}
       </li>)}
     </ul> : <p>This search did not find a property email. Any contact already shown in the registration form is still available for review.</p>}
@@ -43,7 +44,7 @@ export default function HotelSupplierResearchCard({research, massRoom, onUseCont
         {evidence ? <>
           <p className="text-slate-600">{evidence.excerpt}</p>
           <a href={evidence.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Facilities source</a>
-          {onUseFacilities ? <button type="button" className="ml-2 rounded border px-2 py-1"
+          {onUseFacilities ? <button type="button" className={actionButtonClass("review") + " ml-2"}
             onClick={() => onUseFacilities(evidence.sourceUrl)}>Use source for CRM review</button> : null}
         </> : null}
         {id === "mass" && evidence ? <p>Confirm the private room, timing and cost for Mass with the hotel.</p> : null}

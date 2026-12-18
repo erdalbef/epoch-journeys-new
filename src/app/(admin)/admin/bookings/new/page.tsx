@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -491,14 +492,14 @@ export default async function AdminNewBookingPage({ searchParams }: Props) {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm")}
           >
             Create Booking
           </button>
 
           <Link
             href={sourceRequest ? "/admin/custom-requests" : "/admin/bookings"}
-            className="rounded-xl border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </Link>

@@ -1,16 +1,15 @@
 import {
-  Role,
   SupplierContractPaymentType,
   SupplierContractStatus,
 } from "@prisma/client";
-import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import path from "node:path";
 
-import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
+import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
+import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import {
-  deleteSupplierContractFile,
   saveSupplierContractFile,
 } from "@/lib/storage/supplierContractFileStorage";
 
@@ -461,31 +460,17 @@ export async function POST(
   request: Request,
   context: Context,
 ) {
-  let uploadedStoragePath:
-    | string
-    | null =
-    null;
+  let uploadAttempted = false;
 
   try {
-    const session =
-      await getServerSession(
-        authOptions,
-      );
-
-    if (
-      !session?.user ||
-      session.user.role !==
-        Role.ADMIN
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Unauthorized.",
-        },
-        {
-          status: 401,
-        },
-      );
+    const denied = await requireAdminApiAccess();
+    if (denied) return denied;
+    if (request.headers.get("sec-fetch-site") === "cross-site" ||
+        !isTrustedEpochAiOrigin(request.headers.get("origin"), process.env.NODE_ENV, process.env.EPOCH_ALLOWED_ORIGINS)) {
+      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    }
+    if (!(await isRequestWithinLimit(request, MAX_FILE_SIZE + 1024 * 1024))) {
+      return NextResponse.json({ error: "Contract request is too large." }, { status: 413 });
     }
 
     const {
@@ -769,6 +754,7 @@ export async function POST(
         );
     }
 
+    uploadAttempted = true;
     const savedFile =
       await saveSupplierContractFile(
         {
@@ -783,9 +769,6 @@ export async function POST(
             ),
         },
       );
-
-    uploadedStoragePath =
-      savedFile.storagePath;
 
     const contract =
       await db.$transaction(
@@ -970,9 +953,6 @@ export async function POST(
         },
       );
 
-    uploadedStoragePath =
-      null;
-
     return NextResponse.json(
       {
         success:
@@ -1006,29 +986,16 @@ export async function POST(
   } catch (
     error
   ) {
-    if (
-      uploadedStoragePath
-    ) {
-      await deleteSupplierContractFile(
-        uploadedStoragePath,
-      ).catch(
-        () =>
-          undefined,
-      );
-    }
-
-    console.error(
-      "SUPPLIER_CONTRACT_UPLOAD_ERROR",
-      error,
-    );
+    // Never delete a private attachment on failure: the transaction may have committed.
+    // Unreferenced objects require separately authorized reconciliation.
+    console.error("SUPPLIER_CONTRACT_UPLOAD_ERROR",
+      error instanceof Error ? error.name : "UnknownError");
 
     return NextResponse.json(
       {
-        error:
-          error instanceof
-            Error
-            ? error.message
-            : "Could not upload supplier contract.",
+        error: uploadAttempted
+          ? "Contract upload could not be confirmed. Check the supplier's contracts before retrying. Any stored private file has been retained for reconciliation."
+          : "Could not upload supplier contract.",
       },
       {
         status:

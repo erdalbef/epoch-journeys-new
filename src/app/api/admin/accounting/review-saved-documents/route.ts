@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import { reviewSavedDocuments } from "@/lib/accounting/reviewSavedDocuments";
 import { authOptions } from "@/lib/authOptions";
-import { isTrustedEpochAiOrigin } from "@/lib/epoch-ai/trustedOrigin";
+import { isTrustedFinanceReviewRequest } from "@/lib/security/financeReviewTrustedOrigin";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
 export const runtime = "nodejs";
@@ -13,11 +13,7 @@ export async function POST(request: Request) {
   const denied = await requireAdminApiAccess();
   if (denied) return denied;
 
-  if (!isTrustedEpochAiOrigin(request.headers.get("origin"), {
-    nextAuthUrl: process.env.NEXTAUTH_URL,
-    publicAppUrl: process.env.NEXT_PUBLIC_APP_URL,
-    allowedOrigin: process.env.EPOCH_AI_ALLOWED_ORIGIN,
-  })) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  if (!isTrustedFinanceReviewRequest(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
 
   const { searchParams } = new URL(request.url);
   const year = Number(searchParams.get("year"));

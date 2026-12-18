@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -66,7 +67,7 @@ export function SupportArchiveButton({
         type="button"
         onClick={handleAction}
         disabled={busy}
-        className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        className={actionButtonClass("attention")}
       >
         {busy
           ? "Processing..."

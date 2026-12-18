@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, Pencil, Plus, Save, Trash2, X } from "lucide-react";
@@ -280,7 +281,7 @@ export default function BookingPaymentSchedule({
         <button
           type="button"
           onClick={openNew}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#001F3F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#002b57]"
+          className={actionButtonClass("review")}
         >
           <Plus className="h-4 w-4" />
           Add Installment
@@ -407,7 +408,7 @@ export default function BookingPaymentSchedule({
                 type="button"
                 onClick={save}
                 disabled={isPending}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#8B0000] px-4 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:opacity-60"
+                className={actionButtonClass("confirm") + " h-11 w-full"}
               >
                 <Save className="h-4 w-4" />
                 {isPending ? "Saving..." : form.id ? "Update" : "Add Installment"}
@@ -489,7 +490,7 @@ export default function BookingPaymentSchedule({
                           type="button"
                           onClick={() => openEdit(item)}
                           disabled={locked}
-                          className="rounded-lg border p-2 text-slate-600 hover:border-[#001F3F] hover:text-[#001F3F] disabled:cursor-not-allowed disabled:opacity-40"
+                          className={actionButtonClass("review") + " !p-2"}
                           title={locked ? "Payment activity exists; editing is locked." : "Edit installment"}
                         >
                           <Pencil className="h-4 w-4" />
@@ -499,7 +500,7 @@ export default function BookingPaymentSchedule({
                           type="button"
                           onClick={() => remove(item)}
                           disabled={locked}
-                          className="rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          className={actionButtonClass("danger") + " !p-2"}
                           title={locked ? "Payment activity exists; deletion is locked." : "Delete installment"}
                         >
                           <Trash2 className="h-4 w-4" />

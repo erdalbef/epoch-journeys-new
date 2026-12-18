@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -307,7 +308,7 @@ export default function HotelGroupAssignment({
           type="button"
           disabled={busy}
           onClick={() => void refresh()}
-          className="rounded-xl border px-4 py-2.5 text-sm font-semibold disabled:opacity-50"
+          className={actionButtonClass("review")}
         >
           Search / Refresh
         </button>
@@ -366,7 +367,7 @@ export default function HotelGroupAssignment({
               busy || !current || !approved ||
               !changed || !selectionValid
             }
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             Approve & Save Affiliation
           </button>

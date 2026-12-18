@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -83,9 +84,7 @@ export default function SendClientQuoteButton({
       type="button"
       onClick={handleSend}
       disabled={loading || disabled}
-      className={`rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${
-        mode === "client" ? "bg-blue-900" : "bg-red-800"
-      }`}
+      className={actionButtonClass("attention")}
       title={
         disabled
           ? "Generate the PDF first and complete required fields."

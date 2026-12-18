@@ -64,14 +64,16 @@ function hint(name:string) {
   const kind=/\.(xlsx|xls|csv)$/i.test(base)?"Spreadsheet / register":/\.(jpg|jpeg|png|webp)$/i.test(base)?"Photograph / scan":ext==="pdf"?"PDF document":ext==="txt"?"Text / instructions":"Other document";
   return {ext,proofCode,kind};
 }
-export async function buildImportPreview(files:InputFile[], onProgress:(message:string)=>void=()=>{}):Promise<Preview> {
+export async function buildImportPreview(files:InputFile[], onProgress:(message:string)=>void=()=>{}, options:{includePackageMetadata?:boolean}={}):Promise<Preview> {
   ensure(files.length>0 && files.length<=LIMITS.files,"Select 1 to 500 input files.");
   ensure(files.reduce((s,f)=>s+f.size,0)<=LIMITS.selectedBytes,"Selected files exceed 128 MiB.");
   ensure(globalThis.crypto?.subtle,"A secure browser context is required for SHA-256.");
   const rows:PreviewRow[]=[], errors:string[]=[]; const hashes=new Map<string,PreviewRow[]>(); let expanded=0, examined=0;
   async function add(source:string,path:string, size:number, load:()=>Promise<Uint8Array<ArrayBuffer>>){
-    const {ext,proofCode,kind}=hint(path);const row:PreviewRow={source,path,bytes:size,proofCode,kind,sha256:"",status:"ready"};
-    if(!extensions.has(ext)) row.status="unsupported";
+    const {ext,proofCode,kind}=hint(path);
+    const metadata=options.includePackageMetadata===true && ext==="json" && /(?:^|\/)\w[^/]*manifest\.json$/i.test(path) && size<=64*1024;
+    const row:PreviewRow={source,path,bytes:size,proofCode,kind:metadata?"Package manifest":kind,sha256:"",status:"ready"};
+    if(!extensions.has(ext) && !metadata) row.status="unsupported";
     else if(!size) row.status="empty";
     else {
       const data=await load();const digest=await crypto.subtle.digest("SHA-256",data);
@@ -122,4 +124,23 @@ export async function buildImportPreview(files:InputFile[], onProgress:(message:
   }
 
   return {rows,errors};
+}
+
+// Reuse the same bounded ZIP directory and CRC checks when a user explicitly
+// selects one inspected entry for a bank movement preview. No disk extraction.
+export async function extractImportArchiveFile(file: InputFile, entryPath: string, expectedSha256: string, maxBytes: number): Promise<File> {
+  ensure(/\.zip$/i.test(file.name) && file.size > 0 && file.size <= LIMITS.archiveBytes, "Select a supported ZIP archive.");
+  safePath(file.name);
+  ensure(Number.isSafeInteger(maxBytes) && maxBytes > 0 && maxBytes <= LIMITS.entryBytes, "Invalid extraction limit.");
+  ensure(/^[a-f0-9]{64}$/.test(expectedSha256), "A reviewed entry fingerprint is required.");
+  ensure(globalThis.crypto?.subtle, "A secure browser context is required for SHA-256.");
+  const buffer = await file.arrayBuffer();
+  const entry = readDirectory(buffer).find(e => !e.directory && e.name === entryPath);
+  ensure(entry && entry.size > 0 && entry.size <= maxBytes, "Selected archive entry is missing, empty or too large.");
+  const bytes = await unpack(buffer, entry);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const actual = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  ensure(actual === expectedSha256, "Archive entry has changed. Inspect the ZIP again.");
+  const name = entry.name.split("/").pop()!;
+  return new File([bytes], name, { type: "application/octet-stream" });
 }

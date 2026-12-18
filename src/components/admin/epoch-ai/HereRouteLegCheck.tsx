@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import RouteFeasibilityPanel from "./RouteFeasibilityPanel";
 import HereMultiLegCheck from "./HereMultiLegCheck";
@@ -59,7 +60,7 @@ export default function HereRouteLegCheck({ days, draftDays }: { days: number[];
       </label>
     </div>
     <button type="button" disabled={loading || !from.trim() || !to.trim()} onClick={checkRoute}
-      className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      className={actionButtonClass("review")}>
       {loading ? "Checking HERE..." : "Check road leg with HERE"}
     </button>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

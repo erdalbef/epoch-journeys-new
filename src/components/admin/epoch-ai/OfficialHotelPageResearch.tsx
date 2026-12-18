@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 import type { OfficialPageExtraction } from "@/lib/epoch-ai/hotelOfficialPageExtraction";
 
@@ -107,7 +108,7 @@ export default function OfficialHotelPageResearch({
             type="button"
             disabled={loading !== null}
             onClick={() => void retrieve(purpose)}
-            className="rounded-lg border border-blue-300 bg-white px-3 py-2 font-semibold text-[#001F3F] disabled:opacity-50"
+            className={actionButtonClass("review")}
           >
             {loading === purpose
               ? "Retrieving..."

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -70,7 +71,7 @@ export function DeleteAgentButton({
       type="button"
       onClick={handleDelete}
       disabled={isDeleting}
-      className="rounded border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+      className={actionButtonClass("danger")}
     >
       {isDeleting ? "Deleting..." : "Delete"}
     </button>

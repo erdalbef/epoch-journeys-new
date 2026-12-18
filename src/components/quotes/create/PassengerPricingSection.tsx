@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 type PricingMode = "CALCULATED" | "MANUAL";
 
 type PaxPricingRow = {
@@ -84,7 +85,7 @@ export default function PassengerPricingSection({
         <button
           type="button"
           onClick={onAddRow}
-          className="bg-white text-[#8B0000] px-3 py-1.5 rounded-md text-sm font-medium"
+          className={actionButtonClass("review")}
         >
           Add Row
         </button>
@@ -217,7 +218,7 @@ export default function PassengerPricingSection({
                     type="button"
                     onClick={() => onRemoveRow(index)}
                     disabled={paxPricingRows.length === 1}
-                    className="rounded-md border px-3 py-2 text-sm text-red-600 disabled:opacity-40"
+                    className={actionButtonClass("secondary")}
                   >
                     Remove
                   </button>
@@ -232,9 +233,9 @@ export default function PassengerPricingSection({
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={() => onPricingModeChange("CALCULATED")} className="rounded-md border bg-white px-3 py-2 text-xs font-medium">Use Calculated</button>
-                      {seasonalReference && <button type="button" onClick={() => applyFinalRates(seasonalReference.single, seasonalReference.doubleTwin, seasonalReference.triple)} className="rounded-md border bg-white px-3 py-2 text-xs font-medium">Use Seasonal</button>}
-                      <button type="button" onClick={() => applyFinalRates(recommendedSingle, recommendedDouble, recommendedTriple)} className="rounded-md bg-[#8B0000] px-3 py-2 text-xs font-medium text-white">Use Recommended</button>
+                      <button type="button" onClick={() => onPricingModeChange("CALCULATED")} className={actionButtonClass("review")}>Use Calculated</button>
+                      {seasonalReference && <button type="button" onClick={() => applyFinalRates(seasonalReference.single, seasonalReference.doubleTwin, seasonalReference.triple)} className={actionButtonClass("review")}>Use Seasonal</button>}
+                      <button type="button" onClick={() => applyFinalRates(recommendedSingle, recommendedDouble, recommendedTriple)} className={actionButtonClass("review")}>Use Recommended</button>
                     </div>
                   </div>
                   <div className="mt-3 grid gap-3 md:grid-cols-3 text-sm">

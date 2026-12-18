@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import Image from "next/image";
 import { getServerSession } from "next-auth";
@@ -252,7 +253,7 @@ export default async function B2BToursPage({
 
           <Link
             href="/b2b/custom-requests"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#001F3F] transition hover:bg-slate-100"
+            className={actionButtonClass("review")}
           >
             Request a Custom Journey
             <ArrowRight className="h-4 w-4" />
@@ -328,14 +329,14 @@ export default async function B2BToursPage({
           <div className="flex items-end gap-2">
             <button
               type="submit"
-              className="h-11 rounded-xl bg-[#8B0000] px-5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review") + " h-11"}
             >
               Apply
             </button>
 
             <Link
               href="/b2b/tours"
-              className="inline-flex h-11 items-center rounded-xl border px-4 text-sm font-semibold text-slate-700 transition hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("secondary") + " h-11"}
             >
               Clear
             </Link>
@@ -495,14 +496,14 @@ export default async function B2BToursPage({
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Link
                         href={`/b2b/tours/${tour.id}`}
-                        className="inline-flex items-center justify-center rounded-xl border px-4 py-2.5 text-sm font-semibold text-[#001F3F] transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                        className={actionButtonClass("review")}
                       >
                         View Tour
                       </Link>
 
                       <Link
                         href={`/b2b/custom-requests/new?tourId=${tour.id}`}
-                        className="inline-flex items-center justify-center rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                        className={actionButtonClass("review")}
                       >
                         Request Official Quote
                       </Link>

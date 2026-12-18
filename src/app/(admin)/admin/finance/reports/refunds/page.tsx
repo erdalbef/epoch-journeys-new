@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -403,7 +404,7 @@ export default async function RefundReportPage({
 
           <a
             href={exportHref}
-            className="rounded-xl bg-[#001F3F] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002b57]"
+            className={actionButtonClass("review")}
           >
             Export CSV
           </a>
@@ -518,7 +519,7 @@ export default async function RefundReportPage({
 
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             Apply Filters
           </button>

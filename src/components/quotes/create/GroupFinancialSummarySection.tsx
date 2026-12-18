@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import type { GroupFinancialSummary } from "@/lib/quotes/groupFinancialSummary";
 
 type Props = {
@@ -63,7 +64,7 @@ export default function GroupFinancialSummarySection({
               <h3 className="font-semibold text-[#001F3F]">Final Agency NET Selling Prices</h3>
               <p className="mt-1 text-xs text-slate-600">Prices per paying traveler for this exact group size ({summary.payingPassengers}). Edits create or update this group's pricing tier; they do not change supplier costs.</p>
             </div>
-            <button type="button" onClick={onUseCalculated} className="rounded-md border bg-white px-3 py-2 text-xs font-medium text-[#001F3F]">Use automated prices</button>
+            <button type="button" onClick={onUseCalculated} className={actionButtonClass("review")}>Use automated prices</button>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border bg-white p-3">

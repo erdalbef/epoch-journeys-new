@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import { redirect } from "next/navigation";
@@ -90,7 +91,7 @@ export default async function AdminCustomRequestsPage({ searchParams }: { search
         <select name="sort" defaultValue={filters.sort || "newest"} aria-label="Sort requests" className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
           <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
         </select>
-        <div className="flex items-center gap-2"><button type="submit" className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white">Search</button><Link href="/admin/custom-requests" className="text-sm text-slate-600 underline">Clear</Link></div>
+        <div className="flex items-center gap-2"><button type="submit" className={actionButtonClass("review")}>Search</button><Link href="/admin/custom-requests" className="text-sm text-slate-600 underline">Clear</Link></div>
       </form>
       <p className="mb-3 text-xs text-slate-500">{requests.length} matching requests</p>
       {requests.length === 0 ? (

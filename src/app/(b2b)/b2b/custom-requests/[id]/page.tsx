@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -114,7 +115,7 @@ export default async function Page({ params }: Props) {
 
             <Link
               href="/b2b/custom-requests/new"
-              className="rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review")}
             >
               New Request
             </Link>
@@ -133,7 +134,7 @@ export default async function Page({ params }: Props) {
                   <p className="text-sm text-slate-600">{quote.quoteReference || `Quote #${quote.quoteNumber}`}{quote.sentAt && ` · Sent ${formatDate(quote.sentAt)}`}</p>
                 </div>
                 <a href={agentProposalHref(request.id, quote.id)} target="_blank" rel="noopener noreferrer"
-                  className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white">
+                  className={actionButtonClass("review")}>
                   Open quotation PDF
                 </a>
               </li>
@@ -401,7 +402,7 @@ export default async function Page({ params }: Props) {
             <div className="mt-4 space-y-3">
               <Link
                 href="/b2b/custom-requests/new"
-                className="block rounded-lg bg-[#8B0000] px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review") + " text-center"}
               >
                 Submit Another Request
               </Link>

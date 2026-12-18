@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import HotelOfferRateDraft, { SupplierRatesLink } from "./HotelOfferRateDraft";
 import OfferDeadlines from "./OfferDeadlines";
@@ -153,12 +154,12 @@ export default function HotelReceivedOffers(props: ({ inquiryId: string } | { ma
         {attachmentSize !== null && <p className="text-xs text-slate-600">
           Selected file: {(attachmentSize / (1024 * 1024)).toFixed(2)} MB
         </p>}
-        <button type="submit" className={buttonClass}>Record received offer</button>
+        <button type="submit" className={actionButtonClass("confirm")}>Record received offer</button>
       </fieldset>
     </form>
     {status && <p role="status">{status}</p>}
     {busy && <p role="status">Working…</p>}
-    {!busy && offers === null && <button type="button" className={buttonClass} onClick={()=>void run(load)}>Reload offers</button>}
+    {!busy && offers === null && <button type="button" className={actionButtonClass("review")} onClick={()=>void run(load)}>Reload offers</button>}
     {offers?.map(offer => {
       const showPolicyLink = props.policiesHref && !offer.approvalBlock && offer.reviewStatus === "TERMS_VERIFIED" &&
         offer.reviewedTerms && !["REJECTED", "SUPERSEDED"].includes(offer.acceptanceStatus) &&
@@ -176,8 +177,8 @@ export default function HotelReceivedOffers(props: ({ inquiryId: string } | { ma
           Download {offer.sourceDocument.originalFileName}
         </a>}
         {offer.reviewStatus === "REVIEW_PENDING" && <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} className={buttonClass} onClick={()=>void run(()=>offerAction(offer.id,"analyze"))}>Extract with Epoch AI</button>
-          <button type="button" disabled={busy} className={buttonClass} onClick={()=>{
+          <button type="button" disabled={busy} className={actionButtonClass("review")} onClick={()=>void run(()=>offerAction(offer.id,"analyze"))}>Extract with Epoch AI</button>
+          <button type="button" disabled={busy} className={actionButtonClass("review")} onClick={()=>{
             if (editing !== offer.id) { setEditing(offer.id); setTerms(emptyTerms()); }
           }}>Enter terms manually</button>
         </div>}
@@ -222,7 +223,7 @@ export default function HotelReceivedOffers(props: ({ inquiryId: string } | { ma
             <textarea className={inputClass} value={terms[key]} rows={2} maxLength={2000} disabled={busy}
               onChange={event=>setTerms({...terms,[key]:event.target.value})} />
           </label>)}</div>
-          <button type="button" disabled={busy || !Object.values(terms).some(t=>t.trim())} className={buttonClass}
+          <button type="button" disabled={busy || !Object.values(terms).some(t=>t.trim())} className={actionButtonClass("confirm")}
             onClick={()=>{
               if (window.confirm("Verify these terms against the original offer and save the review?")) {
                 void run(()=>offerAction(offer.id,"review"));

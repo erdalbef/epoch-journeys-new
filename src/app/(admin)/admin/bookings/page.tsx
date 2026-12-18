@@ -278,7 +278,7 @@ export default async function AdminBookingsPage({ searchParams }: PageProps) {
                           label="Control"
                           href={`/admin/bookings/${b.id}/control`}
                           size="sm"
-                          variant="secondary"
+                          variant="review"
                         />
 
                         <DeleteBookingButton

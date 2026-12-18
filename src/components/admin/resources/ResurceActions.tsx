@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -73,7 +74,7 @@ export default function ResourceActions({
     <>
       <Link
         href={editHref}
-        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        className={actionButtonClass("review")}
       >
         Edit
       </Link>
@@ -83,7 +84,7 @@ export default function ResourceActions({
           type="button"
           disabled={busy}
           onClick={() => changeStatus(ResourceStatus.ARCHIVED)}
-          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+          className={actionButtonClass("attention")}
         >
           Archive
         </button>
@@ -92,7 +93,7 @@ export default function ResourceActions({
           type="button"
           disabled={busy}
           onClick={() => changeStatus(ResourceStatus.ACTIVE)}
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           Restore
         </button>
@@ -102,7 +103,7 @@ export default function ResourceActions({
         type="button"
         disabled={busy}
         onClick={removeResource}
-        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+        className={actionButtonClass("danger")}
       >
         Delete
       </button>

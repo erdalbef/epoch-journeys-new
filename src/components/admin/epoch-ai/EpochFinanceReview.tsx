@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
@@ -98,7 +99,7 @@ export default function EpochFinanceReview() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" disabled={controlsDisabled || (!file && !saved)} onClick={() => void assess()}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            className={actionButtonClass("review")}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? "Assessing…" : "Assess document"}
           </button>
           <p className="text-xs text-slate-600">This sends the selected document to the configured AI provider for analysis.</p>
@@ -153,7 +154,7 @@ export default function EpochFinanceReview() {
               {assessment.module === "statement" && <Link href="/admin/accounting/bank-statements/upload" className={routeLink}>Open Bank Statement upload</Link>}
               {file && accountingUpload && !accountingUpload.duplicate && !reviewingDraft &&
                 <button type="button" onClick={() => setReviewingDraft(true)}
-                  className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white">
+                  className={actionButtonClass("review")}>
                   Review filled Accounting form
                 </button>}
             </div>

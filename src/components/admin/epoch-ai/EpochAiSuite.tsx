@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useState } from "react";
 import EpochAiWorkspace from "./EpochAiWorkspace";
 import EpochFinanceReview from "./EpochFinanceReview";
@@ -233,8 +234,8 @@ export default function EpochAiSuite() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+    <div className="min-w-0 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <p role="status" className="text-xs text-slate-600">
           {storageStatus || "Working draft is temporary and browser-local."}
         </p>
@@ -242,14 +243,14 @@ export default function EpochAiSuite() {
           type="button"
           onClick={clearWorkingDraft}
           disabled={savingTour}
-          className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"
+          className={actionButtonClass("danger")}
         >
           Clear Draft
         </button>
       </div>
       <nav
         aria-label="Epoch AI tools"
-        className="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-3"
+        className="flex flex-wrap gap-2 rounded-2xl border border-slate-300 bg-slate-50 p-3 shadow-sm"
       >
         {tabs.map((item) => (
           <button
@@ -258,10 +259,10 @@ export default function EpochAiSuite() {
             aria-pressed={tab === item.id}
             onClick={() => setTab(item.id)}
             className={
-              "rounded-lg px-4 py-2 text-sm font-semibold " +
+              "min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F3A] " +
               (tab === item.id
-                ? "bg-[#001F3F] text-white"
-                : "bg-slate-100 text-slate-700 hover:bg-slate-200")
+                ? "border-[#0B1F3A] bg-[#0B1F3A] text-white shadow-sm ring-2 ring-[#C6A15B] ring-offset-1"
+                : "border-slate-300 bg-white text-slate-800 hover:border-[#AE8C4D] hover:bg-[#FBF8F2]")
             }
           >
             {item.label}
@@ -463,7 +464,7 @@ export default function EpochAiSuite() {
               type="button"
               disabled={savingTour || !draftLoaded || title.trim().length < 3 || !destinations.trim() || itinerary.trim().length < 40}
               onClick={() => void saveTourDraft()}
-              className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className={actionButtonClass("confirm")}
             >
               {savingTour ? "Saving…" : "Save as Tour Draft"}
             </button>

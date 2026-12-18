@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Image from "next/image";
 import Link from "next/link";
 import { AdminNotificationsBell } from "@/components/admin/AdminNotificationsBell";
@@ -793,7 +794,7 @@ export function AdminShell({
                         !value,
                     )
                   }
-                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#8B0000] px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#760000]"
+                  className={actionButtonClass("review") + " shrink-0"}
                 >
                   <Plus className="h-4 w-4" />
 
@@ -921,7 +922,7 @@ export function AdminShell({
                             "/admin-login",
                         })
                       }
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-[#8B0000] transition hover:bg-red-50"
+                      className={actionButtonClass("secondary") + " w-full justify-start"}
                     >
                       <LogOut className="h-4 w-4" />
 

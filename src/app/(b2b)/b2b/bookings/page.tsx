@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -221,7 +222,7 @@ export default async function AgentBookingsPage({ searchParams }: PageProps) {
         </div>
         <Link
           href="/b2b/tours"
-          className="inline-flex justify-center rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90"
+          className={actionButtonClass("review")}
         >
           Browse Tours
         </Link>
@@ -338,13 +339,13 @@ export default async function AgentBookingsPage({ searchParams }: PageProps) {
           <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-5">
             <button
               type="submit"
-              className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#123b5e]"
+              className={actionButtonClass("review")}
             >
               Apply Filters
             </button>
             <Link
               href="/b2b/bookings"
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className={actionButtonClass("secondary")}
             >
               Reset
             </Link>
@@ -437,7 +438,7 @@ export default async function AgentBookingsPage({ searchParams }: PageProps) {
                     <td className="px-4 py-4 text-right">
                       <Link
                         href={`/b2b/bookings/${booking.id}`}
-                        className="inline-flex whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 font-semibold text-[#001F3F] hover:bg-slate-50"
+                        className={actionButtonClass("review") + " whitespace-nowrap"}
                       >
                         View Booking
                       </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useTransition } from "react";
 
 export function UnapproveAgentButton({ agentId }: { agentId: string }) {
@@ -35,7 +36,7 @@ export function UnapproveAgentButton({ agentId }: { agentId: string }) {
     <button
       onClick={unapprove}
       disabled={isPending}
-      className="rounded-md border px-3 py-1 text-sm disabled:opacity-50"
+      className={actionButtonClass("attention")}
     >
       {isPending ? "Unapproving..." : "Unapprove"}
     </button>

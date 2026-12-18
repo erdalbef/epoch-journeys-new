@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -119,7 +120,7 @@ export default async function B2BPaymentsPage() {
 
         <Link
           href="/b2b/bookings"
-          className="rounded-xl bg-[#001F3F] px-4 py-2 text-sm font-medium text-white"
+          className={actionButtonClass("review")}
         >
           View Bookings
         </Link>
@@ -255,7 +256,7 @@ export default async function B2BPaymentsPage() {
                           href={`/api/b2b/payments/${latestSubmission.id}/receipt`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex rounded-lg border px-3 py-1.5 text-xs font-semibold text-[#001F3F] transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                          className={actionButtonClass("review")}
                         >
                           Download Receipt
                         </a>

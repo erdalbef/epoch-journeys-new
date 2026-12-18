@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 import SupplierCrmReviewPanel from "./SupplierCrmReviewPanel";
 import ExistingFinancialRecordsPanel, {
@@ -236,7 +237,7 @@ export default function InvoiceRecognitionPanel({
         type="button"
         disabled={!consent || busy || tooLarge}
         onClick={analyze}
-        className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+        className={actionButtonClass("review")}
       >
         {busy ? "Reading invoice..." : "Read invoice with Epoch AI"}
       </button>
@@ -373,7 +374,7 @@ export default function InvoiceRecognitionPanel({
                       type="button"
                       disabled={busy}
                       onClick={onRemoveCurrent}
-                      className="rounded-lg border border-[#8B0000] px-4 py-2 text-sm font-medium text-[#8B0000] disabled:opacity-50"
+                      className={actionButtonClass("secondary")}
                     >
                       Remove Current Invoice
                     </button>
@@ -497,7 +498,7 @@ export default function InvoiceRecognitionPanel({
           <button
             type="button"
             disabled={busy || !hasEdits}
-            className="rounded-lg bg-[#8B0000] px-3 py-2 text-sm font-medium text-white disabled:bg-slate-200 disabled:text-slate-500"
+            className={actionButtonClass("attention")}
             onClick={() =>
               original && setDraft({ ...original })
             }

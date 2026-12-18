@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
@@ -120,7 +121,7 @@ export default function AgentNotificationsPage() {
                   <button
                     type="button"
                     onClick={() => void markRead(alert.id)}
-                    className="text-sm text-slate-700 underline"
+                    className={actionButtonClass("confirm")}
                   >
                     Mark as Read
                   </button>

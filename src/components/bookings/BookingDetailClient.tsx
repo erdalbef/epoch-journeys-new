@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -231,7 +232,7 @@ export default function BookingDetailClient({ booking }: Props) {
         <button
           onClick={updateBooking}
           disabled={loading}
-          className="rounded-md bg-black px-4 py-2 text-white hover:bg-gray-800 disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading ? "Updating..." : "Save Booking Status"}
         </button>

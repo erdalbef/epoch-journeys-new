@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   FormEvent,
   useEffect,
@@ -371,7 +372,7 @@ Epoch Journeys OOD`
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold text-[#0B1F3A]">Epoch AI statement and package review</h4>
           <button type="button" onClick={() => setReviewAttempt((attempt) => attempt + 1)}
-            disabled={!currentReview} className="font-semibold text-[#8B0000] underline disabled:opacity-50">
+            disabled={!currentReview} className={actionButtonClass("review")}>
             Refresh review
           </button>
         </div>

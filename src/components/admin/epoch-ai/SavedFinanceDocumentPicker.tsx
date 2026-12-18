@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useId, useState } from "react";
 
 import { accountingCategoryLabels } from "@/lib/accounting/financeDocumentRouting";
@@ -48,7 +49,7 @@ export default function SavedFinanceDocumentPicker({
           placeholder="Title, filename or reference" disabled={disabled || searching} maxLength={150}
           className="min-w-0 flex-1 rounded-lg border px-2 py-1.5" />
         <button type="submit" disabled={disabled || searching}
-          className="rounded-lg bg-[#001F3F] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+          className={actionButtonClass("review")}>
           {searching ? "Searching…" : "Find"}
         </button>
       </form>
@@ -73,7 +74,7 @@ export default function SavedFinanceDocumentPicker({
       )}
       {selected && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-emerald-50 p-2">
         <a href={`/api/admin/finance/documents/${encodeURIComponent(selected.id)}/download`} className="break-all font-medium underline">{selected.title}</a>
-        <button type="button" disabled={disabled} onClick={() => onSelect(null)} className="text-xs font-semibold text-[#8B0000] underline">Remove</button>
+        <button type="button" disabled={disabled} onClick={() => onSelect(null)} className={actionButtonClass("secondary")}>Remove</button>
       </div>}
     </div>
   );

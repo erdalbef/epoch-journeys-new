@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -541,7 +542,7 @@ export default function PrivateGroupPricingManager({
             <button
               type="button"
               onClick={resetForm}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-[#001F3F]"
+              className={actionButtonClass("review")}
             >
               Create New Instead
             </button>
@@ -732,7 +733,7 @@ export default function PrivateGroupPricingManager({
           <button
             type="button"
             onClick={addSeason}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#001F3F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#002b57]"
+            className={actionButtonClass("review")}
           >
             <Plus className="h-4 w-4" />
             Add Season
@@ -764,7 +765,7 @@ export default function PrivateGroupPricingManager({
                 <button
                   type="button"
                   onClick={() => removeSeason(seasonIndex)}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-red-700 hover:underline"
+                  className={actionButtonClass("secondary")}
                 >
                   <Trash2 className="h-4 w-4" />
                   Remove Season
@@ -912,7 +913,7 @@ export default function PrivateGroupPricingManager({
                 <button
                   type="button"
                   onClick={() => addBand(seasonIndex)}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#8B0000]"
+                  className={actionButtonClass("review")}
                 >
                   <Plus className="h-4 w-4" />
                   Add Band
@@ -1001,7 +1002,7 @@ export default function PrivateGroupPricingManager({
                           onClick={() =>
                             removeBand(seasonIndex, bandIndex)
                           }
-                          className="mb-1 rounded-lg border border-red-200 p-2 text-red-700 hover:bg-red-50"
+                          className={actionButtonClass("danger") + " mb-1 !p-2"}
                           title="Remove price band"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -1034,7 +1035,7 @@ export default function PrivateGroupPricingManager({
             type="button"
             onClick={savePlan}
             disabled={isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-bold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-60"
+            className={actionButtonClass("confirm")}
           >
             <Save className="h-4 w-4" />
             {isPending
@@ -1103,7 +1104,7 @@ export default function PrivateGroupPricingManager({
                       <button
                         type="button"
                         onClick={() => editPlan(plan)}
-                        className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white"
+                        className={actionButtonClass("review")}
                       >
                         Edit
                       </button>
@@ -1113,7 +1114,7 @@ export default function PrivateGroupPricingManager({
                         onClick={() =>
                           setOpenPlanId(open ? null : plan.id)
                         }
-                        className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700"
+                        className={actionButtonClass("review")}
                       >
                         {open ? (
                           <ChevronUp className="h-4 w-4" />
@@ -1126,7 +1127,7 @@ export default function PrivateGroupPricingManager({
                       <button
                         type="button"
                         onClick={() => deletePlan(plan.id, plan.year)}
-                        className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                        className={actionButtonClass("danger")}
                       >
                         Delete
                       </button>

@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import {
   notFound,
@@ -240,7 +241,7 @@ export default async function Page({
           {document.documentNumber ? (
             <a
               href={`/api/admin/finance/sales-documents/${document.id}/pdf`}
-              className="rounded-xl border border-[#0B1F3A] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+              className={actionButtonClass("review")}
             >
               Download PDF
             </a>
@@ -315,7 +316,7 @@ export default async function Page({
 
             <Link
               href={`/admin/finance/sales-documents/${document.originalDocument.id}`}
-              className="mt-4 inline-flex rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+              className={actionButtonClass("review") + " mt-4"}
             >
               Open Original Invoice
             </Link>

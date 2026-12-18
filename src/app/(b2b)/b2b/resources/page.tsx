@@ -1,5 +1,6 @@
 "use server";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -545,14 +546,14 @@ export default async function B2BResourcesPage({
           <div className="flex flex-wrap gap-2 lg:col-span-4">
             <button
               type="submit"
-              className="h-11 rounded-xl bg-[#8B0000] px-5 text-sm font-semibold text-white hover:bg-[#6f0000]"
+              className={actionButtonClass("review") + " h-11"}
             >
               Apply Filters
             </button>
 
             <Link
               href="/b2b/resources"
-              className="inline-flex h-11 items-center rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("secondary") + " h-11"}
             >
               Clear
             </Link>
@@ -752,7 +753,7 @@ function ResourceCard({
             href={`/api/b2b/resources/${resource.id}/download?mode=open`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#001F3F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#002b57]"
+            className={actionButtonClass("review")}
           >
             <FileText className="h-4 w-4" />
             Open
@@ -760,7 +761,7 @@ function ResourceCard({
 
           <a
             href={`/api/b2b/resources/${resource.id}/download?mode=download`}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             <Download className="h-4 w-4" />
             Download
@@ -769,7 +770,7 @@ function ResourceCard({
           {resource.tour ? (
             <Link
               href={`/b2b/tours/${resource.tour.id}`}
-              className="inline-flex items-center rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("review")}
             >
               View Tour
             </Link>

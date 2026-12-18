@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderPlus, Loader2 } from "lucide-react";
@@ -45,7 +46,7 @@ export default function InitializeResourceCategoriesButton() {
         type="button"
         onClick={initialize}
         disabled={busy}
-        className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("confirm")}
       >
         {busy ? (
           <Loader2 className="h-4 w-4 animate-spin" />

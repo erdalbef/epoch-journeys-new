@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, FileText, Upload, X } from "lucide-react";
@@ -663,14 +664,14 @@ export default function EditSupplierPayableForm({
                 href={payable.document.storagePath}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg border px-3 py-2 text-sm font-semibold text-[#001F3F] hover:bg-slate-50"
+                className={actionButtonClass("review")}
               >
                 View Current
               </a>
               <button
                 type="button"
                 onClick={() => setRemoveExistingDocument(true)}
-                className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100"
+                className={actionButtonClass("secondary")}
               >
                 Remove Current
               </button>
@@ -684,7 +685,7 @@ export default function EditSupplierPayableForm({
             <button
               type="button"
               onClick={() => setRemoveExistingDocument(false)}
-              className="ml-2 font-semibold underline"
+              className={actionButtonClass("secondary") + " ml-2"}
             >
               Keep it
             </button>
@@ -758,7 +759,7 @@ export default function EditSupplierPayableForm({
                     href={`/api/admin/finance/documents/${document.id}/download`}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold text-[#001F3F] hover:bg-slate-50"
+                    className={actionButtonClass("review")}
                   >
                     View
                   </a>
@@ -850,7 +851,7 @@ export default function EditSupplierPayableForm({
         <button
           type="submit"
           disabled={loading}
-          className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#760000] disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading ? "Saving..." : "Save Changes"}
         </button>
@@ -859,7 +860,7 @@ export default function EditSupplierPayableForm({
           type="button"
           disabled={loading}
           onClick={() => router.push(`/admin/supplier-payables/${payable.id}`)}
-          className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className={actionButtonClass("secondary")}
         >
           Cancel
         </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 
 const REQUIRED_CC = "info@epochjourneys.com";
@@ -303,7 +304,7 @@ export default function HotelBounceReplacementPanel({
           type="button"
           disabled={disabled || busy}
           onClick={() => void loadReview()}
-          className="rounded border border-indigo-500 bg-white px-3 py-2 font-semibold text-indigo-950 disabled:opacity-40"
+          className={actionButtonClass("review")}
         >
           {busy ? "Working..." : "REVIEW"}
         </button>
@@ -357,13 +358,13 @@ export default function HotelBounceReplacementPanel({
                 type="button"
                 disabled={disabled || busy || !canValidate}
                 onClick={() => void authorize("VALIDATE_ONLY")}
-                className="rounded border border-teal-600 bg-teal-50 px-3 py-2 font-semibold text-teal-950 disabled:opacity-40"
+                className={actionButtonClass("review")}
               >VALIDATE</button>
               <button
                 type="button"
                 disabled={disabled || busy || !canSend}
                 onClick={() => void authorize("SEND")}
-                className="rounded border border-red-700 bg-red-50 px-3 py-2 font-semibold text-red-900 disabled:opacity-40"
+                className={actionButtonClass("attention")}
               >SEND</button>
             </div>
             <p className="text-xs text-slate-700">

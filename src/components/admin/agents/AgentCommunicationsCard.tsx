@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useCallback, useEffect, useState } from "react";
 
 type Communication = {
@@ -99,7 +100,7 @@ export default function AgentCommunicationsCard({ agentId }: Props) {
           <button
             type="button"
             onClick={handleAddNote}
-            className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-medium text-white"
+            className={actionButtonClass("confirm")}
           >
             Save Note
           </button>

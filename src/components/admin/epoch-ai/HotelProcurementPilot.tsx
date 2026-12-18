@@ -1,4 +1,5 @@
 "use client";
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -464,7 +465,7 @@ export default function HotelProcurementPilot({
       <h2 className="font-semibold text-[#001F3F]">Stay schedule</h2>
       <p className="text-slate-600">Review and save the hotel and ferry dates for quotation preparation.</p>
       <button type="button" disabled={!scheduleDraft.success || isSavedSchedule || savingSchedule}
-        onClick={() => void saveSchedule()} className="rounded-lg bg-[#001F3F] px-3 py-2 font-semibold text-white disabled:opacity-50">
+        onClick={() => void saveSchedule()} className={actionButtonClass("confirm")}>
         {savingSchedule ? "Saving…" : "Save stay schedule"}
       </button>
       {isSavedSchedule && <p role="status" className="text-green-800">Schedule saved for quotation preparation.</p>}
@@ -513,7 +514,7 @@ export default function HotelProcurementPilot({
       <div className="grid grid-cols-2 gap-3"><label className="text-sm font-medium">Check-in<input className="mt-1 w-full rounded-lg border p-2" type="date" value={stay.checkIn} onChange={e=>update("checkIn",e.target.value)}/></label><label className="text-sm font-medium">Check-out<input className="mt-1 w-full rounded-lg border p-2" type="date" value={stay.checkOut} onChange={e=>update("checkOut",e.target.value)}/></label></div>
       {referenceStay?<section className={`rounded-lg border p-3 text-xs ${referenceMismatch?"border-amber-400 bg-amber-50 text-amber-950":"border-sky-200 bg-sky-50 text-sky-950"}`}>
         <strong>2027 Balkan reference schedule (not a confirmed hotel booking):</strong> {referenceStay.city} · check-in {referenceStay.checkIn} · check-out {referenceStay.checkOut} · {referenceStay.rooms} rooms.
-        {referenceMismatch?<><p className="mt-1 font-semibold">The editable stay fields differ from the 2027 reference. Verify the intended tour schedule before saving any inquiry.</p><button type="button" className="mt-2 rounded border border-amber-600 bg-white px-2 py-1 font-semibold" onClick={()=>{clearLocationResearch();setResearchCountry(previous=>({...previous,[active]:countryForCity[referenceStay.city]||""}));setStays(current=>current.map(item=>item.id===active?{...item,...referenceStay}:item))}}>Restore 2027 reference stay (no database write)</button></>:<p className="mt-1">Current editable stay fields match the reference. Check the year and dates before approving.</p>}
+        {referenceMismatch?<><p className="mt-1 font-semibold">The editable stay fields differ from the 2027 reference. Verify the intended tour schedule before saving any inquiry.</p><button type="button" className={actionButtonClass("attention") + " mt-2"} onClick={()=>{clearLocationResearch();setResearchCountry(previous=>({...previous,[active]:countryForCity[referenceStay.city]||""}));setStays(current=>current.map(item=>item.id===active?{...item,...referenceStay}:item))}}>Restore 2027 reference stay (no database write)</button></>:<p className="mt-1">Current editable stay fields match the reference. Check the year and dates before approving.</p>}
       </section>:null}
       <p className="text-sm text-slate-600">Calculated nights: {nights(stay)||"Review dates"}</p>
       <label className="block text-sm font-medium">Number of rooms<input type="number" min={1} max={250} className="mt-1 w-full rounded-lg border p-2" value={stay.rooms} onChange={e=>update("rooms",Number(e.target.value))}/></label>
@@ -525,12 +526,12 @@ export default function HotelProcurementPilot({
       </label>}
       {plannedHotel && <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Hotel listed in the itinerary: <strong>{plannedHotel}</strong></span>
-        <button type="button" className="rounded border px-2 py-1 font-semibold text-blue-800" onClick={() => {
+        <button type="button" className={actionButtonClass("review")} onClick={() => {
           if (plannedMatches.length === 1) selectCrmHotel(plannedMatches[0]);
           else reviewHotelLead(plannedHotel);
         }}>{plannedMatches.length === 1 ? "Prepare inquiry for this hotel" : "Research this hotel"}</button>
       </div>}
-      <button type="button" onClick={removeStay} className="rounded border px-2 py-1 text-sm">Remove stay</button>
+      <button type="button" onClick={removeStay} className={actionButtonClass("danger")}>Remove stay</button>
     </section>:null}
     {stay?<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Quick hotel quotation preparation">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-lg font-bold text-[#001F3F]">1. Recommended hotels from Supplier CRM</h2><p className="text-sm text-slate-600">{stay.city} · {stay.checkIn||"Check-in needed"} to {stay.checkOut||"Check-out needed"} · {stay.rooms} rooms</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">Drafts only — no emails sent</span></div>
@@ -544,12 +545,12 @@ export default function HotelProcurementPilot({
         return <div key={hotel.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3">
           <div className="min-w-0"><p className="font-semibold text-sm">{hotel.name}</p><p className="text-xs text-slate-600">{hotel.city||stay.city} · {recipient||"Email missing in CRM — verification required"}</p></div>
           <div className="flex items-center gap-3"><label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={selected} onChange={e=>setSelectedForQuotes(previous=>{const names=previous[active]||[];return {...previous,[active]:e.target.checked?[...names.filter(n=>stableHotelIdentity(n)!==stableHotelIdentity(hotel.name)),hotel.name]:names.filter(n=>stableHotelIdentity(n)!==stableHotelIdentity(hotel.name))}})}/> Compare drafts</label>
-            <button type="button" onClick={()=>selectCrmHotel(hotel)} className="rounded bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white">{chosen?.id===hotel.id?"Selected — edit below":"Prepare inquiry"}</button></div>
+            <button type="button" onClick={()=>selectCrmHotel(hotel)} className={actionButtonClass("review")}>{chosen?.id===hotel.id?"Selected — edit below":"Prepare inquiry"}</button></div>
         </div>;
       })}</div>
       {!matches.length?<p className="text-sm text-amber-900">No matching CRM hotel. Open the optional research section below to investigate a new candidate.</p>:null}
       {matches.length>12?<p className="text-xs text-slate-600">Showing first 12 matches. Search to narrow the list.</p>:null}
-      <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!(selectedForQuotes[active]||[]).length} onClick={()=>setShowQuoteDrafts(value=>!value)} className="rounded border border-[#001F3F] px-3 py-2 text-sm font-semibold text-[#001F3F] disabled:opacity-40">{showQuoteDrafts?"Hide":"Preview"} selected drafts ({(selectedForQuotes[active]||[]).length})</button><p className="text-xs text-slate-600">Preview only. Save and approve each inquiry separately after checking its recipient.</p></div>
+      <div className="flex flex-wrap items-center gap-3"><button type="button" disabled={!(selectedForQuotes[active]||[]).length} onClick={()=>setShowQuoteDrafts(value=>!value)} className={actionButtonClass("review")}>{showQuoteDrafts?"Hide":"Preview"} selected drafts ({(selectedForQuotes[active]||[]).length})</button><p className="text-xs text-slate-600">Preview only. Save and approve each inquiry separately after checking its recipient.</p></div>
       {showQuoteDrafts&&(selectedForQuotes[active]||[]).length?<div className="space-y-2">{(selectedForQuotes[active]||[]).map(name=>{const candidate=hotels.find(h=>stableHotelIdentity(h.name)===stableHotelIdentity(name));const example=inquiry(stay,name);return <details key={name} className="rounded border p-3"><summary className="cursor-pointer text-sm font-semibold">{name} — {candidate?contactEmail(candidate)||"Email missing":"Research lead: CRM registration needed"}</summary><p className="mt-2 text-xs text-amber-900">Unsaved preview, not approved and not sent. Confirm the supplier identity and recipient before saving.</p><p className="mt-2 text-sm font-medium">{example.subject}</p><pre className="mt-2 whitespace-pre-wrap break-words text-xs">{example.body}</pre></details>})}</div>:null}
       <p className="text-xs text-slate-600">If dates or room requirements change, update Stay details above before saving any draft. The live supplier-sending lock remains unchanged.</p>
     </section>:null}
@@ -562,7 +563,7 @@ export default function HotelProcurementPilot({
       {chosen&&!pendingCrmContact?<HotelInquiryWorkspace key={`${active}:${chosen.id}:${stay.city}:${stay.checkIn}:${stay.checkOut}:${stay.rooms}:${stay.massRoom}:${stay.massDate ?? ""}`} tourId={tourId} hotel={chosen} stay={stay}/>:null}
     </div><div className="space-y-4 rounded-xl border bg-white p-5" aria-label="Optional hotel research">
       {coverage?<details className="rounded-xl border border-slate-200 bg-slate-50/50 p-3"><summary className="cursor-pointer font-semibold text-[#001F3F]">3. Discover additional hotels (optional)</summary><section className="mt-3 space-y-4 text-sm" aria-label="Hotel research and supplier selection">
-        <button type="button" disabled={destinationResearchLoading||!locationReady} onClick={()=>void researchDestinationHotels()} className="rounded border border-[#001F3F] px-3 py-2 text-xs font-semibold disabled:opacity-40">{destinationResearchLoading?"Researching...":"Find more hotel options"}</button>
+        <button type="button" disabled={destinationResearchLoading||!locationReady} onClick={()=>void researchDestinationHotels()} className={actionButtonClass("review")}>{destinationResearchLoading?"Researching...":"Find more hotel options"}</button>
         {!locationReady?<p className="text-xs text-slate-600">Enter a destination and country to search for hotels.</p>:null}
         <div className="space-y-1">
           <h3 className="text-base font-bold text-[#001F3F]">Hotel Research &amp; Supplier Selection</h3>
@@ -588,7 +589,7 @@ export default function HotelProcurementPilot({
                 className="mt-1 w-full rounded border p-2"
               />
             </label>
-            <button type="submit" disabled={!manualLead[active]?.trim()} className="rounded border border-[#001F3F] px-3 py-2 text-xs font-semibold disabled:opacity-40">
+            <button type="submit" disabled={!manualLead[active]?.trim()} className={actionButtonClass("review")}>
               Add hotel to list
             </button>
           </form>
@@ -636,7 +637,7 @@ export default function HotelProcurementPilot({
                     <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-700">{option.bullets.slice(0,5).map((reason,i)=><li key={`${i}:${reason}`}>{reason}</li>)}</ul>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    {!option.inCrm?<button type="button" onClick={()=>reviewHotelLead(option.name)} className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white">Verify contact &amp; register</button>:<button type="button" onClick={()=>{const hotel=matchHotelCrmRecords(option.name,stay.city,hotels)[0];if(hotel)selectCrmHotel(hotel);}} className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white">Prepare inquiry</button>}
+                    {!option.inCrm?<button type="button" onClick={()=>reviewHotelLead(option.name)} className={actionButtonClass("review")}>Verify contact &amp; register</button>:<button type="button" onClick={()=>{const hotel=matchHotelCrmRecords(option.name,stay.city,hotels)[0];if(hotel)selectCrmHotel(hotel);}} className={actionButtonClass("review")}>Prepare inquiry</button>}
                     <label className="flex items-center gap-1 text-xs font-semibold"><input type="checkbox" checked={selected.some(n=>stableHotelIdentity(n)===stableHotelIdentity(option.name))} onChange={e=>setSelectedForQuotes(p=>({...p,[active]:e.target.checked?[...selected.filter(n=>stableHotelIdentity(n)!==stableHotelIdentity(option.name)),option.name]:selected.filter(n=>stableHotelIdentity(n)!==stableHotelIdentity(option.name))}))}/> Compare drafts</label>
                   </div>
                 </div>
@@ -664,7 +665,7 @@ export default function HotelProcurementPilot({
               <p className="text-slate-600">{result.identityNote}</p>
               <p className="text-slate-600">{result.snippet||"No source excerpt"}</p>
               <div className="mt-1 flex flex-wrap gap-2"><a href={result.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Inspect source</a>
-                <button type="button" disabled={result.identityStatus==="identity-review"} onClick={()=>reviewHotelLead(result.name)} className="rounded border px-2 py-1 font-semibold disabled:cursor-not-allowed disabled:opacity-50">{result.identityStatus==="identity-review"?"Identity review required":"Review candidate"}</button></div>
+                <button type="button" disabled={result.identityStatus==="identity-review"} onClick={()=>reviewHotelLead(result.name)} className={actionButtonClass("review")}>{result.identityStatus==="identity-review"?"Identity review required":"Review candidate"}</button></div>
               <p className="mt-1 text-amber-800">Verify hotel identity, address and official website before using this name; group capacity and contact remain unknown.</p></div>)}</div>:null}
           {newWebResults.length?<details className="text-xs"><summary className="cursor-pointer font-medium text-blue-800">All search pages ({newWebResults.length}) — including non-hotel pages</summary><div className="mt-2 space-y-2">{newWebResults.map(result=><div key={result.url} className="border-t pt-2"><p className="font-semibold">{result.title}</p><p className="text-slate-600">{result.description||"Unverified search result"}</p><a href={result.url} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Inspect source</a></div>)}</div></details>:null}
           {researchMode[active]==="brave"&&!discovered.length?<p className="text-xs text-slate-500">No distinct hotel names could be identified from this search. Review the source pages or use manual search.</p>:null}
@@ -679,7 +680,7 @@ export default function HotelProcurementPilot({
             const activeItem=selectedName.toLocaleLowerCase()===item.name.toLocaleLowerCase();
             return <div key={item.name} className={`rounded-lg border p-3 ${activeItem?"border-blue-400 bg-blue-50":"border-slate-200 bg-white"}`}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0 flex-1"><p className="font-semibold text-[#001F3F]">{item.name}</p><p className="mt-1 text-xs text-slate-600">{item.inCrm?"Supplier CRM":"Research lead"} · {item.contactEvidence?"Contact source on file":"Contact needs verification"} · {item.capacityStatus==="unknown"?"Capacity unknown":item.capacityStatus==="capacity-caution"?"Capacity caution":"Size screen only"}</p>{activeItem?<p className="mt-1 text-xs text-blue-800">Next: {item.questions[0]}</p>:null}</div>
-                <div className="flex flex-wrap gap-2"><a href={hotelResearchSearchUrl(stay.city,item.name)} target="_blank" rel="noopener noreferrer" className="rounded border px-2 py-1 text-xs text-blue-700">Research</a><button type="button" onClick={()=>{if(crmHotel)selectCrmHotel(crmHotel);else reviewHotelLead(item.name);}} className="rounded bg-[#001F3F] px-2 py-1 text-xs font-semibold text-white">{activeItem?"Selected":item.inCrm?"Select CRM":"Review lead"}</button></div>
+                <div className="flex flex-wrap gap-2"><a href={hotelResearchSearchUrl(stay.city,item.name)} target="_blank" rel="noopener noreferrer" className="rounded border px-2 py-1 text-xs text-blue-700">Research</a><button type="button" onClick={()=>{if(crmHotel)selectCrmHotel(crmHotel);else reviewHotelLead(item.name);}} className={actionButtonClass("review")}>{activeItem?"Selected":item.inCrm?"Select CRM":"Review lead"}</button></div>
               </div>
             </div>;
           })}</div>
@@ -703,12 +704,12 @@ export default function HotelProcurementPilot({
             <p><strong>Publicly advertised:</strong> {profile.publishedFacts.join("; ")}</p>
             <p className="text-amber-900"><strong>Confirm with hotel:</strong> {profile.openQuestions.join("; ")}</p>
             <div className="flex flex-wrap items-center gap-2"><a href={profile.source} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Contact evidence</a><a href={profile.facilitiesSource} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Facilities evidence</a>
-              {(!chosen || pendingCrmContact) ? <button type="button" onClick={()=>updateContact({email:profile.email,source:profile.source,phone:profile.phone})} className="rounded border border-blue-300 bg-white px-2 py-1 font-semibold">Use published contact in draft</button> : null}</div>
+              {(!chosen || pendingCrmContact) ? <button type="button" onClick={()=>updateContact({email:profile.email,source:profile.source,phone:profile.phone})} className={actionButtonClass("review")}>Use published contact in draft</button> : null}</div>
             <p className="text-slate-600">This research snapshot is not live monitoring, and the published address may be a general inbox. Check recipient and terms before approval. No message is sent or CRM record created.</p>
           </div>:null; })()}
           <section className="rounded-lg border border-blue-200 bg-blue-50/50 p-3 text-xs space-y-2" aria-label="Automated hotel evidence research">
             <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-[#001F3F]">Automated public research</p>
-              <button type="button" disabled={Boolean(evidenceLoading[evidenceKey])||!contactLocationReady} onClick={()=>void researchSelectedHotel(selectedName,contactCity,contactCountry,evidenceKey)} className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{evidenceLoading[evidenceKey]?"Researching...":"Research hotel contact and facilities"}</button></div>
+              <button type="button" disabled={Boolean(evidenceLoading[evidenceKey])||!contactLocationReady} onClick={()=>void researchSelectedHotel(selectedName,contactCity,contactCountry,evidenceKey)} className={actionButtonClass("review")}>{evidenceLoading[evidenceKey]?"Researching...":"Research hotel contact and facilities"}</button></div>
             <p className="text-slate-600">Searches public pages and groups source-linked indications. This does not automatically verify claims, update CRM, or confirm supplier terms.</p>
             {evidenceErrors[evidenceKey]?<p role="alert" className="text-amber-900">{evidenceErrors[evidenceKey]}</p>:null}
             {partialResearchByKey[evidenceKey] ? <p role="status">Some research sources were unavailable. You can retry the search.</p> : null}
@@ -786,7 +787,7 @@ export default function HotelProcurementPilot({
                         </a>
                         <div>
                           <button type="button"
-                            className="rounded border border-blue-300 px-2 py-1 font-semibold"
+                            className={actionButtonClass("review")}
                             onClick={()=>updateContact({email:item.email,source:item.sourceUrl})}>
                             Use candidate in manual draft
                           </button>
@@ -878,7 +879,7 @@ export default function HotelProcurementPilot({
             {crmSaveState ? <p role="status">{crmSaveState}</p> : null}
             <p>Select the existing supplier record for this stay.</p>
             {crmMatchesForSelected.map(hotel => <button key={hotel.id} type="button"
-              className="block rounded border bg-white px-3 py-2 font-semibold" onClick={()=>selectCrmHotel(hotel)}>
+              className={actionButtonClass("review")} onClick={()=>selectCrmHotel(hotel)}>
               {hotel.contactPending && !contactEmail(hotel) ? "Review pending contact" : "Use CRM record"} — {hotel.name}{contactEmail(hotel) ? ` · ${contactEmail(hotel)}` : ""}
             </button>)}
           </section> : <section className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm" aria-label="Review and approve hotel for Supplier CRM">
@@ -916,7 +917,7 @@ export default function HotelProcurementPilot({
             {contactReviewKey && !researchForm.phone.trim() ? <p className="text-xs text-amber-900">Add the hotel’s published phone to complete verified registration.</p> : null}
             {!contactReviewKey && !evidenceLoading[evidenceKey] ? <button type="button" disabled={!contactLocationReady}
               onClick={()=>void researchSelectedHotel(selectedName, contactCity, contactCountry, evidenceKey)}
-              className="rounded border border-blue-300 bg-white px-2 py-1 font-medium text-blue-800 disabled:opacity-50">
+              className={actionButtonClass("review")}>
               Search again for contact details
             </button> : null}
             <details className="space-y-2 rounded border bg-white p-2">
@@ -947,13 +948,13 @@ export default function HotelProcurementPilot({
               <a href="#epoch-hotel-inquiry" className="text-blue-700 underline">Review inquiry draft</a>
               {(!registeredSupplierId || pendingCrmContact) && contactChecked && researchForm.phone.trim() ? (
                 <button type="button" disabled={crmSaving || !contactLocationReady} onClick={()=>void saveApprovedLead("verified")}
-                  className="rounded-lg bg-[#001F3F] px-3 py-2 font-semibold text-white disabled:opacity-50">
+                  className={actionButtonClass("confirm")}>
                   {crmSaving ? "Saving…" : pendingCrmContact ? "Approve & save verified contact" : "Approve & register in Supplier CRM"}
                 </button>
               ) : null}
               {!chosen && !registeredSupplierId && (!contactChecked || !researchForm.phone.trim()) ? (
                 <button type="button" disabled={crmSaving || !contactLocationReady} onClick={()=>void saveApprovedLead("pending-contact")}
-                  className="rounded-lg bg-[#001F3F] px-3 py-2 font-semibold text-white disabled:opacity-50">
+                  className={actionButtonClass("confirm")}>
                   {crmSaving ? "Saving…" : "Save inactive lead · contact pending"}
                 </button>
               ) : null}
@@ -967,6 +968,6 @@ export default function HotelProcurementPilot({
         </div></details>:null}
 
     </div></div>:!ferry ? <p className="text-sm text-slate-600">No hotel stays found. Add a stay to begin.</p> : null}
-    <button type="button" onClick={addStay} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium">+ Add hotel stay</button>
+    <button type="button" onClick={addStay} className={actionButtonClass("review")}>+ Add hotel stay</button>
   </div>;
 }

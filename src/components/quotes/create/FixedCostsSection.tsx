@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRef, useState } from "react";
 import { findDuplicatePerPersonRow, normalizeServiceLabel } from "@/lib/quotes/perPersonDuplicate";
 import type { MealQuantityResult } from "@/lib/quotes/mealQuantityValidation";
@@ -439,7 +440,7 @@ export default function FixedCostsSection({
               </div>
               <button type="button" onClick={addManualPerPersonCost}
                 disabled={!manualLabel.trim() || !/^\d+(\.\d{1,2})?$/.test(manualPrice.trim()) || (manualCategory !== "ENTRANCE" && (!Number.isInteger(Number(manualQuantity)) || Number(manualQuantity) < 1))}
-                className="mt-4 rounded-md bg-[#001F3F] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
+                className={actionButtonClass("review") + " mt-4"}>
                 Add manual cost
               </button>
             </div>
@@ -459,16 +460,16 @@ export default function FixedCostsSection({
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => resolveDuplicate(false)}
-              className="rounded-md border border-amber-400 bg-white px-4 py-2 font-semibold">No, keep one</button>
+              className={actionButtonClass("secondary")}>No, keep one</button>
             <button type="button" onClick={() => resolveDuplicate(true)}
-              className="rounded-md bg-[#001F3F] px-4 py-2 font-semibold text-white">Yes, add again</button>
+              className={actionButtonClass("attention")}>Yes, add again</button>
           </div>
         </div>
       )}
       {notice && !pendingDuplicate && (
         <div role="status" aria-live="polite" className={`mx-5 my-3 flex items-start justify-between gap-3 rounded-lg border p-3 text-sm ${notice.type === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
           <span>{notice.text}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notice" className="font-semibold underline">Dismiss</button>
+          <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss notice" className={actionButtonClass("secondary")}>Dismiss</button>
         </div>
       )}
 
@@ -681,7 +682,7 @@ export default function FixedCostsSection({
                         onClick={() =>
                           onRemoveRow(index)
                         }
-                        className="rounded-md border border-red-200 bg-white px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                        className={actionButtonClass("secondary")}
                       >
                         Remove
                       </button>

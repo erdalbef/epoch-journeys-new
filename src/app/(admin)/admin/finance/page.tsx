@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -990,7 +991,7 @@ export default async function AdminFinanceDashboardPage({
         <div className="flex flex-wrap gap-3">
           <Link
             href="/admin/finance/intelligent-import"
-            className="rounded-xl border border-[#8B0000] px-4 py-2 text-sm font-medium text-[#8B0000] transition hover:bg-red-50"
+            className={actionButtonClass("review")}
           >
             Epoch AI Finance Import
           </Link>
@@ -1018,7 +1019,7 @@ export default async function AdminFinanceDashboardPage({
 
           <Link
             href="/admin/finance/expenses/create"
-            className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             Add Additional Expense
           </Link>
@@ -1052,8 +1053,8 @@ export default async function AdminFinanceDashboardPage({
             <Link href="/admin/finance?view=tour" className={`rounded-xl border px-4 py-2 text-sm font-semibold ${requestedView === "tour" ? "border-[#001F3F] bg-[#001F3F] text-white" : "bg-white text-[#001F3F]"}`}>Tour / Package</Link>
           </div>
         </div>
-        {requestedView === "agency" ? <form method="get" className="mt-5 grid gap-3 md:grid-cols-[1fr_auto]"><input type="hidden" name="view" value="agency"/><select name="agency" defaultValue={selectedAgency} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm"><option value="">Select Agency / Parish / Group</option>{agencyPositionList.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select><button type="submit" className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white">View Financial Position</button></form> : null}
-        {requestedView === "tour" ? <form method="get" className="mt-5 grid gap-3 md:grid-cols-[1fr_auto]"><input type="hidden" name="view" value="tour"/><select name="tour" defaultValue={selectedTour} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm"><option value="">Select Tour / Package</option>{tourPositionList.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select><button type="submit" className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white">View Financial Position</button></form> : null}
+        {requestedView === "agency" ? <form method="get" className="mt-5 grid gap-3 md:grid-cols-[1fr_auto]"><input type="hidden" name="view" value="agency"/><select name="agency" defaultValue={selectedAgency} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm"><option value="">Select Agency / Parish / Group</option>{agencyPositionList.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select><button type="submit" className={actionButtonClass("review")}>View Financial Position</button></form> : null}
+        {requestedView === "tour" ? <form method="get" className="mt-5 grid gap-3 md:grid-cols-[1fr_auto]"><input type="hidden" name="view" value="tour"/><select name="tour" defaultValue={selectedTour} className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm"><option value="">Select Tour / Package</option>{tourPositionList.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}</select><button type="submit" className={actionButtonClass("review")}>View Financial Position</button></form> : null}
         <div className="mt-4 rounded-xl bg-slate-50 px-4 py-3"><p className="text-xs font-medium uppercase tracking-wide text-slate-500">Current View</p><p className="mt-1 font-semibold text-[#001F3F]">{selectedLabel}</p>{requestedView !== "overall" && !selectedPosition ? <p className="mt-1 text-xs text-amber-700">Select a record above to display its individual financial position.</p> : null}</div>
       </section>
 

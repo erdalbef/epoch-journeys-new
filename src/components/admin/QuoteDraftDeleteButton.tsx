@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -52,7 +53,7 @@ export default function QuoteDraftDeleteButton({ quoteId, quoteReference }: Prop
       onClick={handleDelete}
       disabled={isDeleting}
       aria-label={`Delete draft quotation ${quoteReference}`}
-      className="rounded-md border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+      className={actionButtonClass("danger")}
     >
       {isDeleting ? "Deleting..." : "Delete"}
     </button>

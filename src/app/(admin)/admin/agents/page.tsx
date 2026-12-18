@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -126,7 +127,7 @@ export default async function AdminAgentsPage() {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/admin/agents/${u.id}`}
-                    className="rounded bg-[#001F3F] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#001533]"
+                    className={actionButtonClass("review")}
                   >
                     Commercial
                   </Link>
@@ -177,7 +178,7 @@ export default async function AdminAgentsPage() {
                 <div className="flex items-center gap-2">
                   <Link
                     href={`/admin/agents/${u.id}`}
-                    className="rounded bg-[#001F3F] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#001533]"
+                    className={actionButtonClass("review")}
                   >
                     Commercial
                   </Link>

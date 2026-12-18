@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { notFound } from "next/navigation";
@@ -439,7 +440,7 @@ export default async function SupplierDetailPage({
               "CHURCH_SHRINE" && (
               <Link
                 href={`/admin/mass-arrangements/new?supplierId=${supplier.id}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-[#001F3F]"
+                className={actionButtonClass("review")}
               >
                 <Church className="h-4 w-4" />
                 Arrange Mass
@@ -448,7 +449,7 @@ export default async function SupplierDetailPage({
 
             <Link
               href={`/admin/suppliers/${supplier.id}/edit`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white"
+              className={actionButtonClass("review")}
             >
               <Pencil className="h-4 w-4" />
               Edit Supplier

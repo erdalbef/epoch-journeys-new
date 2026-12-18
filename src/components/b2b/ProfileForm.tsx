@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, useTransition } from "react";
 
 type ProfileFormProps = {
@@ -743,7 +744,7 @@ export function ProfileForm({
               !logoFile ||
               uploadingLogo
             }
-            className="rounded-xl bg-[#001F3F] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {uploadingLogo
               ? "Uploading..."
@@ -759,7 +760,7 @@ export function ProfileForm({
               disabled={
                 deletingLogo
               }
-              className="rounded-xl border border-red-300 px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className={actionButtonClass("attention")}
             >
               {deletingLogo
                 ? "Removing..."
@@ -811,7 +812,7 @@ export function ProfileForm({
           <button
             type="submit"
             disabled={isPending}
-            className="rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className={actionButtonClass("confirm")}
           >
             {isPending
               ? "Saving..."

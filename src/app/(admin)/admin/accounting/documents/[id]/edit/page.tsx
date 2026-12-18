@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -383,7 +384,7 @@ export default async function AccountingDocumentEditPage({
             href={document.storagePath}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center justify-center rounded-lg border bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-100"
+            className={actionButtonClass("review")}
           >
             Open Current File
           </a>
@@ -890,14 +891,14 @@ export default async function AccountingDocumentEditPage({
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             href={returnHref}
-            className="inline-flex items-center justify-center rounded-lg border px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </Link>
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm")}
           >
             <Save className="h-4 w-4" />
             Save Changes

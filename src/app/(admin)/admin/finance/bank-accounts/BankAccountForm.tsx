@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
@@ -88,7 +89,7 @@ export default function BankAccountForm() {
         <div className="flex items-end">
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm") + " w-full"}
           >
             Add Bank Account
           </button>

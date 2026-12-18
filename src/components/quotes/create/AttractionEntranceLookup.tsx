@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search, Ticket } from "lucide-react";
 import type { AttractionCatalogueItem } from "@/lib/attractions/catalogue";
@@ -117,7 +118,7 @@ export default function AttractionEntranceLookup({ currency, onSelect, formatMon
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => setRefreshCounter(value => value + 1)} disabled={loading} className="inline-flex items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className="h-4 w-4" /> Refresh</button>
+        <button type="button" onClick={() => setRefreshCounter(value => value + 1)} disabled={loading} className={actionButtonClass("review")}><RefreshCw className="h-4 w-4" /> Refresh</button>
       </div>
       {loading && <p className="mt-2 text-xs text-slate-500">Loading catalogue...</p>}
       {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
@@ -129,10 +130,10 @@ export default function AttractionEntranceLookup({ currency, onSelect, formatMon
         {selected.admissionFee === null ? <p className="mt-1 text-amber-800">Enter a verified price in the catalogue or add a manual cost below.</p> : !currencyMatches ? <p className="mt-1 text-amber-800">Catalogue uses {selected.currency}; this quotation uses {currency}. Enter a manually verified converted amount or change the quotation currency.</p> : <p className="mt-1 text-slate-500">Rate snapshot will be saved with the quotation; later catalogue updates will not change existing quotes.</p>}
       </div>}
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <button type="button" disabled={!canUse} onClick={addCatalogueRate} className="inline-flex items-center gap-2 rounded-md bg-[#001F3F] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Ticket className="h-4 w-4" /> Add selected entrance</button>
+        <button type="button" disabled={!canUse} onClick={addCatalogueRate} className={actionButtonClass("review")}><Ticket className="h-4 w-4" /> Add selected entrance</button>
         {!hideManual && (<>
         <label className="flex-1 text-xs font-semibold text-slate-700" style={{ minWidth: "200px", maxWidth: "350px" }}>Or enter attraction manually<input value={manualName} onChange={e => setManualName(e.target.value)} placeholder="Attraction without a catalogue rate" className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label>
-        <button type="button" onClick={addManual} disabled={!manualName.trim() && !selected} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40">Add manual entrance</button>
+        <button type="button" onClick={addManual} disabled={!manualName.trim() && !selected} className={actionButtonClass("review")}>Add manual entrance</button>
         </>)}
       </div>
       <p className="mt-3 text-[11px] text-slate-500">The imported amount is a per-person fee. COMP costs remain separate in the existing quotation calculator. This action does not create a supplier, invoice or payable.</p>

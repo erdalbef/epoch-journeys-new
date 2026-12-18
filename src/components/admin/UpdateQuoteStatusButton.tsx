@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
@@ -80,7 +81,7 @@ export default function UpdateQuoteStatusButton({
         type="button"
         onClick={() => handleUpdate("DRAFT")}
         disabled={loading || currentStatus === "DRAFT"}
-        className="rounded-md bg-slate-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("attention")}
       >
         {loading && currentStatus !== "DRAFT" ? "Updating..." : "Draft"}
       </button>
@@ -89,7 +90,7 @@ export default function UpdateQuoteStatusButton({
         type="button"
         onClick={() => handleUpdate("SENT")}
         disabled={loading || currentStatus === "SENT"}
-        className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("attention")}
       >
         {loading && currentStatus !== "SENT" ? "Updating..." : "Sent"}
       </button>
@@ -98,7 +99,7 @@ export default function UpdateQuoteStatusButton({
         type="button"
         onClick={() => handleUpdate("FINALIZED")}
         disabled={loading || currentStatus === "FINALIZED"}
-        className="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("confirm")}
       >
         {loading && currentStatus !== "FINALIZED" ? "Updating..." : "Finalize"}
       </button>
@@ -107,7 +108,7 @@ export default function UpdateQuoteStatusButton({
         type="button"
         onClick={() => handleUpdate("CONVERTED")}
         disabled={loading || currentStatus === "CONVERTED"}
-        className="rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("confirm")}
       >
         {loading && currentStatus !== "CONVERTED" ? "Updating..." : "Convert"}
       </button>
@@ -116,7 +117,7 @@ export default function UpdateQuoteStatusButton({
         type="button"
         onClick={() => handleUpdate("CANCELLED")}
         disabled={loading || currentStatus === "CANCELLED"}
-        className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+        className={actionButtonClass("danger")}
       >
         {loading && currentStatus !== "CANCELLED" ? "Updating..." : "Cancel"}
       </button>

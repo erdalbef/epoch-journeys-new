@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
@@ -409,7 +410,7 @@ export default function CustomerPaymentForm({
                   window.open(url, "_blank", "noopener,noreferrer");
                   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
                 }}
-                className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"
+                className={actionButtonClass("review")}
               >
                 <ExternalLink className="h-4 w-4" />
                 View Proof
@@ -447,7 +448,7 @@ export default function CustomerPaymentForm({
         <button
           type="submit"
           disabled={loading}
-          className="rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-bold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading ? "Recording..." : "Record Received Payment"}
         </button>

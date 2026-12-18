@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SupportConversation } from "@/components/support/SupportConversation";
 import { SupportArchiveButton } from "@/components/support/SupportArchiveButton";
@@ -183,7 +184,7 @@ export function AgentTicketHistory() {
         <button
           type="button"
           onClick={refresh}
-          className="rounded-lg border px-4 py-2 text-sm"
+          className={actionButtonClass("review")}
         >
           Refresh
         </button>
@@ -233,7 +234,7 @@ export function AgentTicketHistory() {
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  className="rounded-lg border px-4 py-2 text-sm"
+                  className={actionButtonClass("review")}
                   onClick={() =>
                     setExpanded(
                       expanded === ticket.id ? null : ticket.id

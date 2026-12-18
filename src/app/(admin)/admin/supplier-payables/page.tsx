@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -492,7 +493,7 @@ export default async function SupplierPayablesPage({
 
         <Link
           href="/admin/supplier-payables/new"
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white"
+          className={actionButtonClass("review") + " w-fit"}
         >
           <FilePlus2 className="h-4 w-4" />
           New Payable
@@ -654,7 +655,7 @@ export default async function SupplierPayablesPage({
           )}
         </select>
 
-        <button className="h-10 rounded-xl bg-[#001F3F] px-5 text-sm font-semibold text-white">
+        <button className={actionButtonClass("review") + " h-10"}>
           Filter
         </button>
       </form>

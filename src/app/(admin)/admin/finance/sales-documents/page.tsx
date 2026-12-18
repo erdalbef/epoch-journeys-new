@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -98,7 +99,7 @@ export default async function SalesDocumentsPage() {
 
           <Link
             href="/admin/finance/sales-documents/create"
-            className="rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             + New Document
           </Link>
@@ -224,7 +225,7 @@ export default async function SalesDocumentsPage() {
                       <div className="flex justify-end gap-2">
                         <Link
                           href={`/admin/finance/sales-documents/${document.id}`}
-                          className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white hover:bg-[#002b57]"
+                          className={actionButtonClass("review")}
                         >
                           Open
                         </Link>

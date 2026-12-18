@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -696,7 +697,7 @@ export default async function FinanceLedgerPage({
           <div className="flex items-end">
             <button
               type="submit"
-              className="w-full rounded-xl bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+              className={actionButtonClass("review") + " w-full"}
             >
               Apply
             </button>
@@ -731,7 +732,7 @@ export default async function FinanceLedgerPage({
           <div className="flex items-end">
             <Link
               href="/admin/finance/ledger"
-              className="w-full rounded-xl border px-4 py-2.5 text-center text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("secondary") + " w-full text-center"}
             >
               Reset Filters
             </Link>

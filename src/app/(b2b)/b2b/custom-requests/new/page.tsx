@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   ChangeEvent,
   FormEvent,
@@ -1042,7 +1043,7 @@ export default function NewCustomRequestPage() {
                     "/b2b/custom-requests",
                   )
                 }
-                className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-[#001F3F]"
+                className={actionButtonClass("secondary")}
               >
                 Cancel
               </button>
@@ -1054,7 +1055,7 @@ export default function NewCustomRequestPage() {
                   journeyLoading ||
                   Boolean(tourId && journey?.id !== tourId)
                 }
-                className="rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-60"
+                className={actionButtonClass("attention")}
               >
                 {loading
                   ? "Submitting..."

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { approveHotelDinnerChoices, dinnerRoomLabels, dinnerRoomTypes, suggestHotelDinnerChoices, type HotelDinnerChoices } from "@/lib/epoch-ai/hotelDinnerChoices";
 import { readHotelOfferResponse, type HotelOfferTerms } from "@/lib/epoch-ai/receivedHotelOffer";
@@ -73,7 +74,7 @@ export default function HotelOfferDinnerChoices({rate, saved, terms, url, onSave
           </div>
         </div>
         {error && <p role="alert" className="text-red-800">{error}</p>}
-        <button type="button" className="rounded border border-blue-500 px-3 py-2 font-semibold disabled:opacity-50"
+        <button type="button" className={actionButtonClass("confirm")}
           onClick={() => void save()}>{saving ? "Saving…" : "Approve and save dinner choices"}</button>
       </fieldset>
     </details>

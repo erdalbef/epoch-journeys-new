@@ -395,7 +395,7 @@ export function EditAgentForm({
         ) : null}
 
         <div className="flex justify-end">
-          <Button onClick={onSave} disabled={isPending}>
+          <Button variant="confirm" onClick={onSave} disabled={isPending}>
             {isPending ? "Saving..." : "Save Partner Details"}
           </Button>
         </div>

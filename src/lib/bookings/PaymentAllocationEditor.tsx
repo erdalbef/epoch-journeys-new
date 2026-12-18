@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -380,7 +381,7 @@ export default function PaymentAllocationEditor({
             <button
               type="button"
               onClick={() => toggleLock("unlock")}
-              className="rounded-md border border-amber-300 px-3 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50"
+              className={actionButtonClass("attention")}
               disabled={isPending}
             >
               Unlock
@@ -389,7 +390,7 @@ export default function PaymentAllocationEditor({
             <button
               type="button"
               onClick={() => toggleLock("lock")}
-              className="rounded-md border border-green-300 px-3 py-1 text-xs font-medium text-green-700 hover:bg-green-50"
+              className={actionButtonClass("attention")}
               disabled={isPending}
             >
               Lock
@@ -400,7 +401,7 @@ export default function PaymentAllocationEditor({
             <button
               type="button"
               onClick={() => setIsEditing(true)}
-              className="rounded-md border border-gray-300 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+              className={actionButtonClass("review")}
             >
               Edit Allocation
             </button>
@@ -411,7 +412,7 @@ export default function PaymentAllocationEditor({
               <button
                 type="button"
                 onClick={autoFillOldestFirst}
-                className="rounded-md border border-blue-300 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                className={actionButtonClass("review")}
                 disabled={isPending}
               >
                 Auto Fill
@@ -419,7 +420,7 @@ export default function PaymentAllocationEditor({
               <button
                 type="button"
                 onClick={clearRows}
-                className="rounded-md border border-gray-300 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className={actionButtonClass("secondary")}
                 disabled={isPending}
               >
                 Clear
@@ -430,7 +431,7 @@ export default function PaymentAllocationEditor({
                   resetRows();
                   setIsEditing(false);
                 }}
-                className="rounded-md border border-gray-300 px-3 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                className={actionButtonClass("secondary")}
                 disabled={isPending}
               >
                 Cancel
@@ -438,7 +439,7 @@ export default function PaymentAllocationEditor({
               <button
                 type="button"
                 onClick={save}
-                className="rounded-md bg-black px-3 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-60"
+                className={actionButtonClass("confirm")}
                 disabled={isPending || hasBlockingErrors}
               >
                 {isPending ? "Saving..." : "Save"}
@@ -611,7 +612,7 @@ export default function PaymentAllocationEditor({
                 <button
                   type="button"
                   onClick={() => removeRow(index)}
-                  className="rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                  className={actionButtonClass("secondary")}
                 >
                   Remove
                 </button>
@@ -622,7 +623,7 @@ export default function PaymentAllocationEditor({
           <button
             type="button"
             onClick={addRow}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className={actionButtonClass("review")}
           >
             Add Allocation
           </button>

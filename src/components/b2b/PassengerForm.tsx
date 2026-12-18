@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -392,7 +393,7 @@ export default function PassengerForm({
         <button
           type="submit"
           disabled={isSaving}
-          className="rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#6f0000] disabled:opacity-60"
+          className={actionButtonClass("confirm")}
         >
           {isSaving
             ? "Saving..."
@@ -403,7 +404,7 @@ export default function PassengerForm({
 
         <Link
           href={cancelHref}
-          className="rounded-xl border px-5 py-3 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+          className={actionButtonClass("secondary")}
         >
           Cancel
         </Link>
@@ -413,7 +414,7 @@ export default function PassengerForm({
             type="button"
             onClick={handleDelete}
             disabled={isDeleting}
-            className="rounded-xl border border-red-200 px-5 py-3 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:opacity-60"
+            className={actionButtonClass("danger")}
           >
             {isDeleting ? "Deleting..." : "Delete Passenger"}
           </button>

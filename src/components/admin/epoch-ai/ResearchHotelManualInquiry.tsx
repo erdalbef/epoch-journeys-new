@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { inquiry, type Stay } from "@/lib/epoch-ai/hotelProcurement";
 
@@ -103,7 +104,7 @@ export default function ResearchHotelManualInquiry({
           type="button"
           disabled={!ready}
           onClick={() => void copy(recipient)}
-          className="rounded border border-[#001F3F] bg-white px-3 py-2 text-sm disabled:opacity-40"
+          className={actionButtonClass("review")}
         >
           Copy recipient
         </button>
@@ -111,7 +112,7 @@ export default function ResearchHotelManualInquiry({
           type="button"
           disabled={!ready}
           onClick={() => void copy(subject)}
-          className="rounded border border-[#001F3F] bg-white px-3 py-2 text-sm disabled:opacity-40"
+          className={actionButtonClass("review")}
         >
           Copy subject
         </button>
@@ -119,7 +120,7 @@ export default function ResearchHotelManualInquiry({
           type="button"
           disabled={!ready}
           onClick={() => void copy(body)}
-          className="rounded bg-[#001F3F] px-3 py-2 text-sm text-white disabled:opacity-40"
+          className={actionButtonClass("review")}
         >
           Copy inquiry
         </button>

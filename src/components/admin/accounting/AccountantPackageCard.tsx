@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   Archive,
   Download,
@@ -39,6 +40,24 @@ export default function AccountantPackageCard({
         </div>
       </div>
 
+      <div className="border-b bg-white px-6 py-5">
+        <a
+          href={`/api/admin/accounting/export/${year}/${month}/accountant-package`}
+          className={actionButtonClass("review")}
+        >
+          <Download className="h-4 w-4" />
+          Download accountant review package (ZIP)
+        </a>
+        <p className="mt-3 text-sm text-slate-600">
+          Bank movements, original bank statements, expense sheet, income sheet and actual proof documents.
+          Review copy only; missing originals and incomplete accounting records are identified in the package.
+          Downloading does not submit or change the accounting period.
+        </p>
+      </div>
+      <details>
+        <summary className="cursor-pointer px-6 py-4 text-sm font-semibold text-slate-700">
+          Detailed exports and existing submission workflow
+        </summary>
       <div className="border-b bg-slate-50 px-6 py-5">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">
           Package Preview
@@ -98,7 +117,7 @@ export default function AccountantPackageCard({
             {part1Count > 0 ? (
               <a
                 href={`/api/admin/accounting/package/${year}/${month}/1`}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review") + " mt-5"}
               >
                 <Download className="h-4 w-4" />
                 Download ZIP Part 1
@@ -178,7 +197,7 @@ export default function AccountantPackageCard({
             {part2Count > 0 ? (
               <a
                 href={`/api/admin/accounting/package/${year}/${month}/2`}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review") + " mt-5"}
               >
                 <Download className="h-4 w-4" />
                 Download ZIP Part 2
@@ -211,6 +230,7 @@ export default function AccountantPackageCard({
         part1Count={part1Count}
         part2Count={part2Count}
       />
+      </details>
     </section>
   );
 }

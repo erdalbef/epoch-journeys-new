@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { BookingInstallmentType } from "@prisma/client";
 import { useRouter } from "next/navigation";
@@ -331,7 +332,7 @@ export default function PaymentScheduleManager({
               type="button"
               onClick={createInstallment}
               disabled={creating}
-              className="w-full rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-60"
+              className={actionButtonClass("review") + " w-full"}
             >
               {creating ? "Saving..." : "Add Installment"}
             </button>
@@ -443,7 +444,7 @@ export default function PaymentScheduleManager({
                               "Installment updated."
                             )
                           }
-                          className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className={actionButtonClass("confirm")}
                         >
                           Save
                         </button>
@@ -474,7 +475,7 @@ export default function PaymentScheduleManager({
                               "Installment marked as paid."
                             )
                           }
-                          className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          className={actionButtonClass("confirm")}
                         >
                           Mark Paid
                         </button>
@@ -489,7 +490,7 @@ export default function PaymentScheduleManager({
                               "Installment reset."
                             )
                           }
-                          className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className={actionButtonClass("secondary")}
                         >
                           Reset
                         </button>
@@ -504,7 +505,7 @@ export default function PaymentScheduleManager({
                               "Installment cancelled."
                             )
                           }
-                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className={actionButtonClass("secondary")}
                         >
                           Cancel
                         </button>
@@ -513,7 +514,7 @@ export default function PaymentScheduleManager({
                           type="button"
                           disabled={isBusy}
                           onClick={() => deleteInstallment(item.id)}
-                          className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+                          className={actionButtonClass("danger")}
                         >
                           Delete
                         </button>

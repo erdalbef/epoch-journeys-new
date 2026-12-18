@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
@@ -951,7 +952,7 @@ export default async function AdditionalExpensesPage({
 
           <Link
             href="/admin/finance/expenses/create"
-            className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             Add Expense
           </Link>
@@ -1385,7 +1386,7 @@ export default async function AdditionalExpensesPage({
           <div className="flex items-end">
             <button
               type="submit"
-              className="w-full rounded-xl bg-black px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800"
+              className={actionButtonClass("review") + " w-full"}
             >
               Apply
             </button>
@@ -1394,7 +1395,7 @@ export default async function AdditionalExpensesPage({
           <div className="flex items-end">
             <Link
               href="/admin/finance/expenses"
-              className="w-full rounded-xl border px-4 py-2.5 text-center text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("secondary") + " w-full text-center"}
             >
               Reset Filters
             </Link>

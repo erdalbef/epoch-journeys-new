@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -289,7 +290,7 @@ export default async function SupplierPayableDetailPage({ params }: Props) {
             {payable.approvalStatus !== "CANCELLED" ? (
               <Link
                 href={`/admin/supplier-payables/${payable.id}/edit`}
-                className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#001F3F] transition hover:bg-slate-100"
+                className={actionButtonClass("review")}
               >
                 Edit Payable
               </Link>
@@ -561,7 +562,7 @@ export default async function SupplierPayableDetailPage({ params }: Props) {
                       href={`/api/admin/finance/documents/${document.id}/download`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#001F3F] hover:bg-slate-50"
+                      className={actionButtonClass("review")}
                     >
                       View Document
                     </a>
@@ -707,7 +708,7 @@ export default async function SupplierPayableDetailPage({ params }: Props) {
                           href={`/api/admin/finance/documents/${proof.id}/download`}
                           target="_blank"
                           rel="noreferrer"
-                          className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#001F3F] hover:bg-slate-50"
+                          className={actionButtonClass("review")}
                         >
                           View Proof
                         </a>
@@ -715,7 +716,7 @@ export default async function SupplierPayableDetailPage({ params }: Props) {
 
                       <Link
                         href={`/admin/supplier-payables/${payable.id}/payments/${payment.id}/edit`}
-                        className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white hover:bg-[#00172f]"
+                        className={actionButtonClass("review")}
                       >
                         Edit Payment
                       </Link>

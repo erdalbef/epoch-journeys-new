@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import {
   AccountingCategory,
@@ -319,7 +320,7 @@ export default async function AdminAccountingPage() {
 
         <Link
           href={`/admin/accounting/${currentPeriod.year}/${currentPeriod.month}`}
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+          className={actionButtonClass("review")}
         >
           Open Current Month
           <ArrowRight className="h-4 w-4" />

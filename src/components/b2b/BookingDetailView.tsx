@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 
 import PayNowModal from "@/components/b2b/payments/PayNowModal";
@@ -357,7 +358,7 @@ export default function BookingDetailView({
           <div className="grid gap-3 sm:grid-cols-2">
             <Link
               href={`/api/b2b/bookings/${booking.id}/voucher`}
-              className="rounded-xl bg-[#8B0000] px-4 py-2 text-center text-sm font-medium text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review")}
             >
               Download Voucher
             </Link>
@@ -383,7 +384,7 @@ export default function BookingDetailView({
                 href={`/api/b2b/payments/${latestSubmission.id}/receipt`}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-xl border px-4 py-2 text-center text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                className={actionButtonClass("review")}
               >
                 Download Receipt
               </a>
@@ -1161,7 +1162,7 @@ export default function BookingDetailView({
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href={`/b2b/support?bookingId=${booking.id}`}
-            className="rounded-xl border p-4 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("review")}
           >
             Request Change
           </Link>
@@ -1177,14 +1178,14 @@ export default function BookingDetailView({
 
           <Link
             href={uploadPassengerListHref}
-            className="rounded-xl border p-4 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("review")}
           >
             Upload Passenger List
           </Link>
 
           <Link
             href={`/api/b2b/bookings/${booking.id}/voucher`}
-            className="rounded-xl border p-4 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("review")}
           >
             Download Documents
           </Link>

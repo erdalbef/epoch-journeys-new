@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import ToursBulkActions from "@/components/admin/ToursBulkActions";
@@ -144,7 +145,7 @@ export default async function AdminToursPage({ searchParams }: PageProps) {
         <div className="flex items-center gap-3">
           <Link
             href="/admin/tours/create"
-            className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+            className={actionButtonClass("review")}
           >
             + Create Tour
           </Link>
@@ -210,14 +211,14 @@ export default async function AdminToursPage({ searchParams }: PageProps) {
         <div className="md:col-span-4 flex items-center gap-3">
           <button
             type="submit"
-            className="rounded bg-[#001F3F] px-4 py-2 text-white hover:opacity-90"
+            className={actionButtonClass("review")}
           >
             Apply Filters
           </button>
 
           <Link
             href="/admin/tours"
-            className="rounded border px-4 py-2 text-sm hover:bg-gray-50"
+            className={actionButtonClass("secondary")}
           >
             Reset
           </Link>

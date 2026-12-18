@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -154,14 +155,14 @@ export default async function AdminPayoutsPage({
         <div className="flex items-end gap-2">
           <button
             type="submit"
-            className="rounded-lg bg-[#8B0000] px-4 py-2 text-white"
+            className={actionButtonClass("review")}
           >
             Apply
           </button>
 
           <Link
             href="/admin/payouts"
-            className="rounded-lg border px-4 py-2"
+            className={actionButtonClass("secondary")}
           >
             Reset
           </Link>

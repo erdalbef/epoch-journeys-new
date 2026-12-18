@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useId, useState } from "react";
 import {
   operationalCategoryLabels, operationalDisplayBasis, operationalRateSnapshotIssue, operationalRateUnitLabel,
@@ -304,7 +305,7 @@ export default function OperationalCostsSection({
         <button
           type="button"
           onClick={onAddRow}
-          className="rounded-md border border-white/30 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20"
+          className={actionButtonClass("review")}
         >
           + Add Operational Cost
         </button>
@@ -602,7 +603,7 @@ export default function OperationalCostsSection({
 
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <button type="button" onClick={() => setRateTarget(rateTarget === index ? null : index)}
-                    className="rounded-md border bg-white px-3 py-2 font-semibold text-[#001F3F]">
+                    className={actionButtonClass("review")}>
                     {crmRate ? "Change CRM rate" : "Find CRM rate"}
                   </button>
                   {crmRate && <span>
@@ -611,7 +612,7 @@ export default function OperationalCostsSection({
                   </span>}
                   {crmRate && <button type="button"
                     onClick={() => enterManualCost(index, row.scope)}
-                    className="font-medium underline">Enter manual cost</button>}
+                    className={actionButtonClass("review")}>Enter manual cost</button>}
                 </div>
                 {rateIssue && <p role="status" className="text-sm text-amber-900">{rateIssue}</p>}
                 {rateTarget === index && <OperationalSupplierRatePicker
@@ -976,7 +977,7 @@ export default function OperationalCostsSection({
                       {setRateTarget(null); onRemoveRow(index);}
                     }
                     disabled={rows.length === 1}
-                    className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={actionButtonClass("secondary")}
                   >
                     Remove
                   </button>
@@ -991,12 +992,12 @@ export default function OperationalCostsSection({
           <button
             type="button"
             onClick={onAddRow}
-            className="rounded-lg border-2 border-dashed border-[#001F3F]/30 bg-slate-50 px-8 py-3 text-sm font-semibold text-[#001F3F] transition hover:border-[#001F3F]/60 hover:bg-blue-50"
+            className={actionButtonClass("review")}
           >
             + Add Another Operational Cost
           </button>
           <button type="button" onClick={() => setRateTarget(rateTarget === "additional" ? null : "additional")}
-            className="rounded-lg bg-[#001F3F] px-6 py-3 text-sm font-semibold text-white">
+            className={actionButtonClass("review")}>
             + Add Additional Service
           </button>
         </div>

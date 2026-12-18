@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -59,7 +60,7 @@ export function CreatePayoutButton({ agentId }: Props) {
         type="button"
         onClick={handleCreate}
         disabled={isSubmitting}
-        className="rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("attention")}
       >
         {isSubmitting ? "Creating payout..." : "Create & Lock Payout"}
       </button>

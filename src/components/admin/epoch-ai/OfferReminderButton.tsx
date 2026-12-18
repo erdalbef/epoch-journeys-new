@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -29,7 +30,7 @@ export default function OfferReminderButton({offerId, enabled}: {offerId: string
 
   return <div className="space-y-1">
     <button type="button" disabled={saving} onClick={() => void toggle()}
-      className="rounded border border-blue-500 bg-white px-3 py-2 font-semibold disabled:opacity-50">
+      className={actionButtonClass("attention")}>
       {saving ? "Saving…" : current ? "Disable deadline reminders" : "Enable deadline reminders"}
     </button>
     {current && <p role="status">Admin alerts are enabled for this offer.</p>}

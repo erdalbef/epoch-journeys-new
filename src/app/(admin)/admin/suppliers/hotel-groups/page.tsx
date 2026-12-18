@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -307,7 +308,7 @@ export default function HotelGroupsPage() {
           <h2 className="text-lg font-bold">Registered Hotel Groups</h2>
           <Link
             href="/admin/suppliers/hotel-groups/audit"
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-[#001F3F]"
+            className={actionButtonClass("review")}
           >
             Audit History
           </Link>
@@ -329,7 +330,7 @@ export default function HotelGroupsPage() {
             type="button"
             disabled={busy}
             onClick={() => void refreshGroups()}
-            className={buttonClass}
+            className={actionButtonClass("review")}
           >
             Search / Refresh
           </button>
@@ -342,7 +343,7 @@ export default function HotelGroupsPage() {
               setError("");
               setSuccess("");
             }}
-            className={buttonClass}
+            className={actionButtonClass("review")}
           >
             New Group
           </button>
@@ -391,7 +392,7 @@ export default function HotelGroupsPage() {
               type="button"
               disabled={busy}
               onClick={() => editGroup(group)}
-              className={buttonClass}
+              className={actionButtonClass("review")}
             >
               Edit
             </button>
@@ -458,7 +459,7 @@ export default function HotelGroupsPage() {
             <button
               type="button"
               onClick={resetForm}
-              className={buttonClass}
+              className={actionButtonClass("secondary")}
             >
               Cancel
             </button>
@@ -466,7 +467,7 @@ export default function HotelGroupsPage() {
             <button
               type="submit"
               disabled={busy || !approved || !draft.name.trim()}
-              className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+              className={actionButtonClass("confirm")}
             >
               {editing
                 ? "Approve & Save Group"

@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import Image from "next/image";
 import { db } from "@/lib/db";
@@ -57,24 +58,24 @@ export default async function TourDetailPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link href={`/admin/tours/${tour.id}/hotel-procurement`} className="rounded-xl bg-[#001F3F] px-4 py-2.5 text-sm font-semibold text-white">Prepare Hotel Inquiries</Link>
+          <Link href={`/admin/tours/${tour.id}/hotel-procurement`} className={actionButtonClass("review")}>Prepare Hotel Inquiries</Link>
           <Link
             href={`/admin/tours/${tour.id}/hotel-inquiry-history`}
-            className="rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-800"
+            className={actionButtonClass("review")}
           >
             Hotel Inquiry History
           </Link>
 
           <Link
             href={`/admin/tours/${tour.id}/private-group-pricing`}
-            className="rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("review")}
           >
             Private Group Pricing
           </Link>
 
           <Link
             href={`/admin/tours/${tour.id}/edit`}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#001F3F] hover:text-[#001F3F]"
+            className={actionButtonClass("review")}
           >
             Edit Tour
           </Link>

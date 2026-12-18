@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import {
   useState,
@@ -341,9 +342,7 @@ export default function DocumentActions({
                 ) ||
                 !issueDate
               }
-              className={
-                primary
-              }
+              className={actionButtonClass("confirm")}
             >
               {busy ===
               "issue"
@@ -392,9 +391,7 @@ export default function DocumentActions({
                   busy,
                 )
               }
-              className={
-                secondary
-              }
+              className={actionButtonClass("attention")}
             >
               {busy ===
               "send"
@@ -408,7 +405,7 @@ export default function DocumentActions({
             href={`/admin/finance/sales-documents/create?creditFrom=${encodeURIComponent(
               id,
             )}`}
-            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100"
+            className={actionButtonClass("attention")}
           >
             Create Credit Note
           </Link>
@@ -426,9 +423,7 @@ export default function DocumentActions({
                 busy,
               )
             }
-            className={
-              deleteButton
-            }
+            className={actionButtonClass("danger")}
           >
             {busy ===
             "delete-draft"
@@ -448,9 +443,7 @@ export default function DocumentActions({
                 busy,
               )
             }
-            className={
-              latestDeleteButton
-            }
+            className={actionButtonClass("danger")}
           >
             {busy ===
             "delete-latest"

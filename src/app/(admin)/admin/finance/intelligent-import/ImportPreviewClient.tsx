@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRef as useNextInvoiceRef } from "react";
 
 import { useState } from "react";
@@ -221,7 +222,7 @@ export default function ImportPreviewClient() {
                 <button
                   type="button"
                   disabled={busy}
-                  className="rounded border px-2 py-1 text-[#8B0000] disabled:opacity-50"
+                  className={actionButtonClass("secondary")}
                   onClick={() => {
                     setFiles(prev => prev.filter((_, j) => j !== i));
                     resetPreview();
@@ -244,7 +245,7 @@ export default function ImportPreviewClient() {
             type="button"
             disabled={busy || !files.length || !entity.trim()}
             onClick={scan}
-            className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className={actionButtonClass("review")}
           >
             {busy ? "Inspecting..." : "Analyze document batch (preview)"}
           </button>
@@ -252,7 +253,7 @@ export default function ImportPreviewClient() {
           <button
             type="button"
             disabled={busy || (!files.length && !referenceEvidence)}
-            className="rounded-xl border px-4 py-2 text-sm disabled:opacity-50"
+            className={actionButtonClass("secondary")}
             onClick={() => {
               setFiles([]);
               setReferenceEvidence(null);
@@ -299,7 +300,7 @@ export default function ImportPreviewClient() {
             <button
               type="button"
               disabled={busy}
-              className="rounded-lg border px-3 py-2 text-sm"
+              className={actionButtonClass("secondary")}
               onClick={() => setReferenceEvidence(null)}
             >
               Clear retained comparison
@@ -424,7 +425,7 @@ export default function ImportPreviewClient() {
           <button
             type="button"
             onClick={download}
-            className="rounded-xl border px-4 py-2 text-sm font-medium"
+            className={actionButtonClass("review")}
           >
             Download complete preview manifest (JSON)
           </button>

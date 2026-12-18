@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import HotelCrmDraftEntries from "@/components/admin/epoch-ai/HotelCrmDraftEntries";
@@ -86,7 +87,7 @@ export default function HotelCrmResearch({hotel}: {hotel: Hotel}) {
   return <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Hotel research with Epoch AI">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold text-[#001F3F]">Fill hotel details with Epoch AI</h2>
-      <button type="button" className={button} disabled={Boolean(busy) || !hotel.city || !hotel.country} onClick={() => void prepareDraft()}>
+      <button type="button" className={actionButtonClass("review")} disabled={Boolean(busy) || !hotel.city || !hotel.country} onClick={() => void prepareDraft()}>
         {busy === "research" ? "Researching…" : "Find missing details"}
       </button>
     </div>
@@ -97,7 +98,7 @@ export default function HotelCrmResearch({hotel}: {hotel: Hotel}) {
       <p className="text-sm">Check the property and its sources. Select the details to save.</p>
       <HotelCrmDraftEntries entries={draft} excluded={excluded} onToggle={key => setExcluded(previous =>
         previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key])} />
-      <button type="button" className={button} disabled={Boolean(busy) || !selected.length} onClick={() => void saveDraft()}>
+      <button type="button" className={actionButtonClass("confirm")} disabled={Boolean(busy) || !selected.length} onClick={() => void saveDraft()}>
         {busy === "save" ? "Saving…" : "Approve and save details"}
       </button>
     </> : null}

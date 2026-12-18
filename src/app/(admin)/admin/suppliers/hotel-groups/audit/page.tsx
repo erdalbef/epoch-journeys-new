@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -335,7 +336,7 @@ export default function HotelGroupAuditPage() {
                 type="button"
                 disabled={groupBusy}
                 onClick={() => void findGroups()}
-                className="mt-1 rounded-xl border px-3 text-sm font-semibold disabled:opacity-50"
+                className={actionButtonClass("review") + " mt-1"}
               >
                 Find
               </button>
@@ -458,7 +459,7 @@ export default function HotelGroupAuditPage() {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white"
+            className={actionButtonClass("review")}
           >
             Apply filters
           </button>
@@ -466,7 +467,7 @@ export default function HotelGroupAuditPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="rounded-xl border px-5 py-2.5 text-sm font-semibold"
+            className={actionButtonClass("secondary")}
           >
             Clear filters
           </button>
@@ -573,7 +574,7 @@ export default function HotelGroupAuditPage() {
             type="button"
             disabled={busy || page <= 1}
             onClick={() => setPage((value) => Math.max(1, value - 1))}
-            className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            className={actionButtonClass("secondary")}
           >
             Previous
           </button>
@@ -586,7 +587,7 @@ export default function HotelGroupAuditPage() {
             type="button"
             disabled={busy || !hasMore}
             onClick={() => setPage((value) => value + 1)}
-            className="rounded-xl border px-4 py-2 text-sm font-semibold disabled:opacity-40"
+            className={actionButtonClass("secondary")}
           >
             Next
           </button>

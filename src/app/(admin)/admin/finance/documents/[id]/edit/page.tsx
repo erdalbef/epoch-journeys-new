@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -330,7 +331,7 @@ export default async function EditFinanceDocumentPage({
                 href={`/api/admin/finance/documents/${document.id}/edit?view=1`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-[#8B0000] hover:text-[#8B0000]"
+                className={actionButtonClass("review")}
               >
                 View Document
               </a>
@@ -534,14 +535,14 @@ export default async function EditFinanceDocumentPage({
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm")}
           >
             Save Changes
           </button>
 
           <Link
             href="/admin/finance/documents"
-            className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </Link>
@@ -561,11 +562,11 @@ export default async function EditFinanceDocumentPage({
             <div className="mt-3 flex flex-wrap gap-3">
               <form action={`/api/admin/finance/documents/${document.id}/edit`} method="POST">
                 <input type="hidden" name="_action" value="delete-confirmed" />
-                <button type="submit" className="rounded-xl bg-red-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-800">
+                <button type="submit" className={actionButtonClass("danger")}>
                   Yes, Delete Permanently
                 </button>
               </form>
-              <Link href={`/admin/finance/documents/${document.id}/edit`} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <Link href={`/admin/finance/documents/${document.id}/edit`} className={actionButtonClass("secondary")}>
                 Keep Document
               </Link>
             </div>
@@ -573,7 +574,7 @@ export default async function EditFinanceDocumentPage({
         ) : (
           <form action={`/api/admin/finance/documents/${document.id}/edit`} method="POST" className="mt-4">
             <input type="hidden" name="_action" value="delete" />
-            <button type="submit" className="rounded-xl border border-red-300 bg-white px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-100">
+            <button type="submit" className={actionButtonClass("danger")}>
               Delete Document
             </button>
           </form>

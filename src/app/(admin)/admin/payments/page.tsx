@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -177,7 +178,7 @@ export default async function AdminPaymentsPage() {
 
         <Link
           href="/admin/payments/new"
-          className="inline-flex items-center justify-center rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+          className={actionButtonClass("review")}
         >
           + Record Payment
         </Link>

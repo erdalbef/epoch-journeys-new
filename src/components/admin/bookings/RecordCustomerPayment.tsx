@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -451,7 +452,7 @@ export default function RecordCustomerPayment({
             setError("");
           }}
           disabled={outstanding <= 0}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("review")}
         >
           <Plus className="h-4 w-4" />
           Record Payment
@@ -624,14 +625,14 @@ export default function RecordCustomerPayment({
                       window.open(url, "_blank", "noopener,noreferrer");
                       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
                     }}
-                    className="rounded-lg border px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                    className={actionButtonClass("review")}
                   >
                     View Proof
                   </button>
                   <button
                     type="button"
                     onClick={() => setPaymentProof(null)}
-                    className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50"
+                    className={actionButtonClass("secondary")}
                   >
                     Remove
                   </button>
@@ -657,7 +658,7 @@ export default function RecordCustomerPayment({
                   <button
                     type="button"
                     onClick={autoAllocate}
-                    className="rounded-lg border border-[#001F3F] px-3 py-2 text-xs font-semibold text-[#001F3F] hover:bg-slate-50"
+                    className={actionButtonClass("attention")}
                   >
                     Auto Allocate Oldest First
                   </button>
@@ -665,7 +666,7 @@ export default function RecordCustomerPayment({
                   <button
                     type="button"
                     onClick={addAllocation}
-                    className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white"
+                    className={actionButtonClass("review")}
                   >
                     Add Allocation
                   </button>
@@ -725,7 +726,7 @@ export default function RecordCustomerPayment({
                         <button
                           type="button"
                           onClick={() => removeAllocation(index)}
-                          className="rounded-lg border border-red-200 px-3 py-2 text-red-700 hover:bg-red-50"
+                          className={actionButtonClass("secondary")}
                         >
                           Remove
                         </button>
@@ -766,7 +767,7 @@ export default function RecordCustomerPayment({
               type="button"
               onClick={submit}
               disabled={isPending || bankAccounts.length === 0}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-bold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+              className={actionButtonClass("confirm")}
             >
               <Banknote className="h-4 w-4" />
               {isPending ? "Recording..." : "Record Received Payment"}

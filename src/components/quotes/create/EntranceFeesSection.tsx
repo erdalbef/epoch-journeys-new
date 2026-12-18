@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import CostBreakdownCard from "@/components/quotes/create/CostBreakdownCard";
 
 type EntranceRow = {
@@ -68,7 +69,7 @@ export default function EntranceFeesSection({
         <button
           type="button"
           onClick={onAddRow}
-          className="rounded-md border px-3 py-2 text-sm hover:bg-slate-50"
+          className={actionButtonClass("review")}
         >
           + Add Entrance
         </button>
@@ -158,7 +159,7 @@ export default function EntranceFeesSection({
                   type="button"
                   onClick={() => onRemoveRow(index)}
                   disabled={entranceRows.length === 1}
-                  className="rounded-md border px-3 py-2 text-sm text-red-600 disabled:opacity-40"
+                  className={actionButtonClass("secondary")}
                 >
                   Remove
                 </button>

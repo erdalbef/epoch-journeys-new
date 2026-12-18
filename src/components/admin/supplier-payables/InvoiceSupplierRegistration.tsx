@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 
 const fieldClass = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900";
@@ -90,10 +91,10 @@ export default function InvoiceSupplierRegistration({
       <p>No active supplier matches the name on this invoice.</p>
       {!open ? (
         <div className="flex flex-wrap gap-3">
-          <button type="button" className="font-semibold text-[#001F3F] underline" onClick={() => setOpen(true)}>
+          <button type="button" className={actionButtonClass("review")} onClick={() => setOpen(true)}>
             Set up supplier and service
           </button>
-          <button type="button" className="font-semibold text-[#001F3F] underline" onClick={onRefresh}>
+          <button type="button" className={actionButtonClass("review")} onClick={onRefresh}>
             Refresh supplier choices
           </button>
         </div>
@@ -126,11 +127,11 @@ export default function InvoiceSupplierRegistration({
           </div>
           {error && <p role="alert" className="text-red-700">{error}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="rounded-lg bg-[#001F3F] px-3 py-2 font-semibold text-white disabled:opacity-50"
+            <button type="button" className={actionButtonClass("confirm")}
               onClick={(event) => void register(event.currentTarget.form)}>
               {submitting ? "Saving supplier and service…" : "Create supplier and service"}
             </button>
-            <button type="button" className="font-semibold text-slate-700" onClick={() => setOpen(false)}>
+            <button type="button" className={actionButtonClass("secondary")} onClick={() => setOpen(false)}>
               Cancel
             </button>
           </div>

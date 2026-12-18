@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
@@ -100,7 +101,7 @@ export default async function CommissionsPage({ searchParams }: PageProps) {
 
         <a
           href={exportHref}
-          className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+          className={actionButtonClass("review")}
         >
           Export CSV
         </a>

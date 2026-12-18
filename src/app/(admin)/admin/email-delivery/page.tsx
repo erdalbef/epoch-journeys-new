@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -106,7 +107,7 @@ export default function EmailDeliveryPage() {
         type="button"
         onClick={() => void load()}
         disabled={loading}
-        className="rounded bg-slate-800 px-4 py-2 text-sm text-white disabled:opacity-50"
+        className={actionButtonClass("review")}
       >
         {loading ? "Loading..." : "Refresh"}
       </button>

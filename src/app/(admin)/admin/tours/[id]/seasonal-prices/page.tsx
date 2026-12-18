@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Season } from "@prisma/client";
@@ -433,7 +434,7 @@ export default async function AdminTourSeasonalPricesPage({
 
           <button
             type="submit"
-            className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+            className={actionButtonClass("confirm")}
           >
             Add Seasonal Rate
           </button>
@@ -618,7 +619,7 @@ export default async function AdminTourSeasonalPricesPage({
                         >
                           <button
                             type="submit"
-                            className="text-red-700 underline underline-offset-4"
+                            className={actionButtonClass("danger")}
                           >
                             Delete
                           </button>

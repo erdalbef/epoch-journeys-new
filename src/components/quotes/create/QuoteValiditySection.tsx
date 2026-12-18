@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo } from "react";
 
 type Props = {
@@ -137,7 +138,7 @@ export default function QuoteValiditySection({
               onClick={() =>
                 onValidUntilChange(suggestedValidUntil)
               }
-              className="rounded-md border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-[#001F3F] transition hover:bg-blue-100"
+              className={actionButtonClass("review")}
             >
               Reset to 14 Days
             </button>
@@ -170,7 +171,7 @@ export default function QuoteValiditySection({
               onClick={() =>
                 onAvailabilityNotesChange(DEFAULT_AVAILABILITY_TEXT)
               }
-              className="self-start rounded-md border px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              className={actionButtonClass("review") + " self-start"}
             >
               Use Standard Wording
             </button>
@@ -203,7 +204,7 @@ export default function QuoteValiditySection({
               onClick={() =>
                 onNextStepNotesChange(DEFAULT_NEXT_STEP_TEXT)
               }
-              className="self-start rounded-md border px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+              className={actionButtonClass("review") + " self-start"}
             >
               Use Standard Wording
             </button>

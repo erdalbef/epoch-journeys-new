@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useState } from "react";
 import { itineraryProcurementStays } from "@/lib/epoch-ai/hotelStayCities";
 import { MAX_SAVED_FLYER_BYTES, type openRepeatTourFlyer } from "@/lib/epoch-ai/repeatTourFlyer";
@@ -98,7 +99,7 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
             if (file) void run(() => openFile(file, file.name, false));
           }} />
         </label>
-        <button type="button" className={flyerButton} disabled={busy} onClick={() => void run(() => loadSaved())}>Open Saved flyers</button>
+        <button type="button" className={actionButtonClass("review")} disabled={busy} onClick={() => void run(() => loadSaved())}>Open Saved flyers</button>
       </div>
       {saved && (
         <div className="rounded-lg border bg-white p-3">
@@ -109,7 +110,7 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
               <li key={key} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <div><span className="break-all">{filename}</span>
                   <span className="ml-2 text-xs text-slate-500">{new Date(uploadedAt).toLocaleDateString()}</span></div>
-                <button type="button" className={flyerButton} disabled={busy} onClick={() => void run(async () => {
+                <button type="button" className={actionButtonClass("review")} disabled={busy} onClick={() => void run(async () => {
                   const params = new URLSearchParams({ savedKey: key });
                   const response = await fetch(`${flyerEndpoint}?${params}`, { cache: "no-store" });
                   if (!response.ok) throw await responseError(response, "Could not open this flyer.");
@@ -118,18 +119,18 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
               </li>
             ))}
           </ul>}
-          {cursor && <button type="button" className={flyerButton} disabled={busy} onClick={() => void run(() => loadSaved(cursor))}>Show older flyers</button>}
+          {cursor && <button type="button" className={actionButtonClass("review")} disabled={busy} onClick={() => void run(() => loadSaved(cursor))}>Show older flyers</button>}
         </div>
       )}
       {source && <>
         <div className="flex flex-wrap items-center gap-3 border-t pt-3">
           <p className="break-all font-semibold">{source.filename}</p>
-          {!sourceIsSaved && <button type="button" className={flyerButton} disabled={busy} onClick={() => void run(async () => {
+          {!sourceIsSaved && <button type="button" className={actionButtonClass("confirm")} disabled={busy} onClick={() => void run(async () => {
             await saveWordFlyer(source.file, source.filename);
             setSourceIsSaved(true);
             setStatus("Original added to Saved flyers.");
           })}>Save original flyer</button>}
-          <button type="button" className={flyerButton} disabled={busy} onClick={() => downloadFlyer(source.file, source.filename)}>Download original</button>
+          <button type="button" className={actionButtonClass("review")} disabled={busy} onClick={() => downloadFlyer(source.file, source.filename)}>Download original</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="font-medium">Departure date
@@ -148,7 +149,7 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
             </label>
           ))}
         </div>
-        <div><button type="button" className={flyerButton} disabled={busy || !startDate} onClick={() => void run(async () => {
+        <div><button type="button" className={actionButtonClass("review")} disabled={busy || !startDate} onClick={() => void run(async () => {
           const file = await source.flyer.revise(startDate, changes);
           const base = source.filename.replace(/(?:-\d{4}-\d{2}-\d{2})?\.docx$/i, "");
           setReview({ file, filename: `${base}-${startDate}.docx` });
@@ -167,8 +168,8 @@ export function RepeatFlyer({ itinerary }: { itinerary: string }) {
           <p>The Word draft uses the original route text.</p>
         </details>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={flyerButton} onClick={() => downloadFlyer(review.file, review.filename)}>Download revised Word flyer</button>
-          <button type="button" className={flyerButton} disabled={busy} onClick={() => void run(async () => {
+          <button type="button" className={actionButtonClass("review")} onClick={() => downloadFlyer(review.file, review.filename)}>Download revised Word flyer</button>
+          <button type="button" className={actionButtonClass("confirm")} disabled={busy} onClick={() => void run(async () => {
             await saveWordFlyer(review.file, review.filename);
             setStatus("Revised Word flyer saved as a new copy.");
           })}>Save revised flyer</button>
@@ -458,7 +459,7 @@ export function DestinationBanner({ draft, loadPhoto, composeBanner, approvedFil
           setLandmark(event.target.value); setProposal(undefined); setAlternatives(undefined); onBannerChange(undefined);
         }} />
     </label>
-    <div><button type="button" className={flyerButton} disabled={searching || (!places.trim() && !landmark.trim())} onClick={() => void search()}>
+    <div><button type="button" className={actionButtonClass("review")} disabled={searching || (!places.trim() && !landmark.trim())} onClick={() => void search()}>
       {searching ? "Finding photos…" : "Find photos and make banner"}
     </button></div>
     {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -470,7 +471,7 @@ export function DestinationBanner({ draft, loadPhoto, composeBanner, approvedFil
       <ul className="space-y-2">
         {proposal.panels.map(({ photo }, panel) => <li key={photo.source} className="flex flex-wrap items-center justify-between gap-2">
           <span>{photo.place} · {photo.author} · {photo.license} · <a className="underline" href={photo.source} target="_blank" rel="noreferrer">Source and license</a></span>
-          <button type="button" className={flyerButton} disabled={searching}
+          <button type="button" className={actionButtonClass("review")} disabled={searching}
             onClick={() => void searchAlternatives(panel, photo.place)}>Find alternatives for {photo.place}</button>
         </li>)}
       </ul>
@@ -480,11 +481,11 @@ export function DestinationBanner({ draft, loadPhoto, composeBanner, approvedFil
             onChange={(event) => setAlternatives({ ...alternatives, query: event.target.value, choices: [], shown: [], message: undefined })} />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={flyerButton} disabled={searching || !alternatives.query.trim()}
+          <button type="button" className={actionButtonClass("review")} disabled={searching || !alternatives.query.trim()}
             onClick={() => void searchAlternatives(alternatives.panel, alternatives.query, alternatives.shown)}>
             {searching ? "Finding photos…" : alternatives.shown.length ? "Find more alternatives" : "Search alternatives"}
           </button>
-          <button type="button" className={flyerButton} disabled={searching} onClick={() => setAlternatives(undefined)}>Close alternatives</button>
+          <button type="button" className={actionButtonClass("secondary")} disabled={searching} onClick={() => setAlternatives(undefined)}>Close alternatives</button>
         </div>
         {alternatives.message && <p role="status">{alternatives.message}</p>}
         {!!alternatives.choices.length && <ul className="grid gap-3 sm:grid-cols-3">
@@ -494,12 +495,12 @@ export function DestinationBanner({ draft, loadPhoto, composeBanner, approvedFil
             <a className="block text-xs underline" href={choice.photo.source} target="_blank" rel="noreferrer">
               {choice.photo.author} · {choice.photo.license}
             </a>
-            <button type="button" className={flyerButton} disabled={searching}
+            <button type="button" className={actionButtonClass("review")} disabled={searching}
               onClick={() => void replacePhoto(alternatives.panel, choice)}>Use alternative {index + 1}</button>
           </li>)}
         </ul>}
       </div>}
-      <div><button type="button" className={flyerButton} disabled={approved || searching} onClick={() => {
+      <div><button type="button" className={actionButtonClass("review")} disabled={approved || searching} onClick={() => {
         const credits = proposal.panels.flatMap(({ photo }, index) => photo.commonsPageId
           ? [{ panel: index + 1, author: photo.author, commonsPageId: photo.commonsPageId }] : []);
         onBannerChange({ file: proposal.file, credits });

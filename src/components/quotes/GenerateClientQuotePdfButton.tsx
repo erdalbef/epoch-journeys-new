@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -58,7 +59,7 @@ export default function GenerateClientQuotePdfButton({
         type="button"
         onClick={handleGenerate}
         disabled={loading || disabled}
-        className="rounded-md border px-4 py-2 text-sm disabled:opacity-50"
+        className={actionButtonClass("review")}
         title={disabled ? "Complete the client-facing fields first" : undefined}
       >
         {loading ? "Generating..." : "Client PDF"}
@@ -69,7 +70,7 @@ export default function GenerateClientQuotePdfButton({
           href={pdfUrl}
           target="_blank"
           rel="noreferrer"
-          className="rounded-md border px-4 py-2 text-sm"
+          className={actionButtonClass("review")}
         >
           Open Client PDF
         </a>

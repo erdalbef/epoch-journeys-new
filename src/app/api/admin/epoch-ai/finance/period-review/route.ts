@@ -6,8 +6,9 @@ import { reviewSavedDocuments } from "@/lib/accounting/reviewSavedDocuments";
 import { accountingMonthDates } from "@/lib/accounting/statementPaymentMonth";
 import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
-import { isTrustedEpochAiOrigin } from "@/lib/epoch-ai/trustedOrigin";
+import { isTrustedFinanceReviewRequest } from "@/lib/security/financeReviewTrustedOrigin";
 import { summarizeFinancePeriod } from "@/lib/epoch-ai/finance/periodFinanceReview";
+import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 
 export const runtime = "nodejs";
@@ -19,7 +20,7 @@ const periodInput = z.object({
   year: z.number().int().min(2000).max(2100),
   month: z.number().int().min(1).max(12),
   scope: z.enum(["year-to-date", "month"]),
-});
+}).strict();
 
 export async function GET() {
   const denied = await requireAdminApiAccess();
@@ -40,12 +41,9 @@ export async function POST(request: Request) {
   const denied = await requireAdminApiAccess();
   if (denied) return denied;
 
-  if (!isTrustedEpochAiOrigin(request.headers.get("origin"), {
-    nextAuthUrl: process.env.NEXTAUTH_URL,
-    publicAppUrl: process.env.NEXT_PUBLIC_APP_URL,
-    allowedOrigin: process.env.EPOCH_AI_ALLOWED_ORIGIN,
-  })) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  if (!isTrustedFinanceReviewRequest(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
 
+  if (!(await isRequestWithinLimit(request, 8192))) return NextResponse.json({ error: "Review request is too large." }, { status: 413, headers: privateHeaders });
   const parsed = periodInput.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose an account and period." }, { status: 400 });
 

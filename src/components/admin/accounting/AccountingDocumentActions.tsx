@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -102,7 +103,7 @@ export default function AccountingDocumentActions({
     <div className="flex flex-wrap items-center gap-2">
       <Link
         href={editHref}
-        className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+        className={actionButtonClass("review")}
       >
         <Edit3 className="h-4 w-4" />
         Edit
@@ -112,7 +113,7 @@ export default function AccountingDocumentActions({
         type="button"
         onClick={handleDelete}
         disabled={deleting}
-        className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("danger")}
       >
         {deleting ? (
           <Loader2 className="h-4 w-4 animate-spin" />

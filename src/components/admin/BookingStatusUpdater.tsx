@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -117,7 +118,7 @@ export default function BookingStatusUpdater({
           type="button"
           onClick={handleSave}
           disabled={disabled}
-          className="rounded-xl bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className={actionButtonClass("confirm")}
         >
           {isSaving || isPending ? "Saving..." : "Save Changes"}
         </button>

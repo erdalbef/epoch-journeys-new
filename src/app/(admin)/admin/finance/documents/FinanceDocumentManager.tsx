@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useMemo,
   useState,
@@ -1715,7 +1716,7 @@ export default function FinanceDocumentManager({
             disabled={
               uploading
             }
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000] disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {uploading
               ? "Uploading..."
@@ -1907,14 +1908,14 @@ export default function FinanceDocumentManager({
                         <div className="flex justify-end gap-2">
                           <a
                             href={`/api/admin/finance/documents/${document.id}/download`}
-                            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#001F3F] hover:border-[#001F3F]"
+                            className={actionButtonClass("review")}
                           >
                             Download
                           </a>
 
                           <Link
                             href={`/admin/finance/documents/${document.id}/edit`}
-                            className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                            className={actionButtonClass("review")}
                           >
                             Edit
                           </Link>
@@ -1930,7 +1931,7 @@ export default function FinanceDocumentManager({
                                 document.id,
                               )
                             }
-                            className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                            className={actionButtonClass("danger")}
                           >
                             {deletingId ===
                             document.id

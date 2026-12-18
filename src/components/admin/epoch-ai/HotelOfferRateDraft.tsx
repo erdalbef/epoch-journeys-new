@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -128,7 +129,7 @@ export default function HotelOfferRateDraft({terms, url, analysisUrl, checkIn, c
     <h5 className="font-semibold">Rate draft for {checkIn} to {checkOut}</h5>
     <p>Review the rates and supplier wording before saving. You can save while details are pending.</p>
     <button type="button" disabled={busy || extracting} onClick={() => void extractRates()}
-      className="rounded border border-blue-500 bg-white px-3 py-2 font-semibold disabled:opacity-50">
+      className={actionButtonClass("review")}>
       {extracting ? "Reading original offer…" : "Refill rates from original offer"}
     </button>
     <p className="text-xs text-slate-600">Refill checks the original offer for fields that are still blank.</p>
@@ -230,7 +231,7 @@ export default function HotelOfferRateDraft({terms, url, analysisUrl, checkIn, c
         </div> : null}
       </div>
         <button type="submit" disabled={busy || Boolean(approvalIssues.length)} aria-describedby={approvalRequirementsId}
-        className="rounded border border-blue-500 bg-white px-3 py-2 font-semibold disabled:opacity-50">
+        className={actionButtonClass("confirm")}>
         {busy ? "Saving…" : importingRates ? "Approve and save to Supplier CRM" : "Save partial draft with offer"}
       </button>
     </fieldset>

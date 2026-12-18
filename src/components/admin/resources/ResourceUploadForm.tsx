@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -267,13 +268,13 @@ export default function ResourceUploadForm({
         </section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link href="/admin/resources" className="rounded-xl border border-slate-200 bg-white px-5 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50">
+          <Link href="/admin/resources" className={actionButtonClass("secondary")}>
             Cancel
           </Link>
           <button
             type="submit"
             disabled={busy}
-            className="rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-bold text-white hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {busy ? "Uploading..." : "Upload Resource"}
           </button>

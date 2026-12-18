@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -350,7 +351,7 @@ export default async function TourDetailPage({
           <div className="mt-6 grid gap-3">
             <Link
               href={`/b2b/custom-requests/new?tourId=${tour.id}`}
-              className="inline-flex items-center justify-center rounded-xl bg-[#8B0000] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review")}
             >
               Request Official Quote
             </Link>
@@ -362,7 +363,7 @@ export default async function TourDetailPage({
                 }
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold transition hover:bg-white/10"
+                className={actionButtonClass("review")}
               >
                 <Download className="h-4 w-4" />
 
@@ -821,7 +822,7 @@ export default async function TourDetailPage({
 
         <Link
           href={`/b2b/custom-requests/new?tourId=${tour.id}`}
-          className="mt-6 inline-flex rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-bold text-white transition hover:bg-[#6f0000] lg:mt-0"
+          className={actionButtonClass("review") + " mt-6 lg:mt-0"}
         >
           Request Official Quote
         </Link>

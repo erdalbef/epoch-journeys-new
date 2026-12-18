@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -307,14 +308,14 @@ export default function SupplierForm({
         <button
           type="button"
           onClick={() => router.back()}
-          className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700"
+          className={actionButtonClass("secondary")}
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {saving ? "Saving..." : editing ? "Save Supplier" : "Create Supplier"}
         </button>

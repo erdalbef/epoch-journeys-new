@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -134,7 +135,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
       <h2 className="font-semibold text-[#001F3F]">Prepare a new quote with Epoch AI</h2>
       <p className="text-sm text-slate-700">Draft the client document title, daily visits, accommodation and itinerary services. Review the draft and available Supplier CRM rates before applying it.</p>
       <button type="button" disabled={!tour || hasIncompleteDates || groupSize < 1 || loading}
-        onClick={() => void prepare()} className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        onClick={() => void prepare()} className={actionButtonClass("review")}>
         {loading ? "Checking itinerary and CRM rates…" : proposal ? "Check rates again" : "Prepare quote draft"}
       </button>
       {tour && hasIncompleteDates ? (
@@ -215,7 +216,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
         </ul>
         <button type="button" onClick={() => {
           if (servicePreview) onApply(selectedHotels, servicePreview, proposal.warnings, proposal.clientBrief.briefItinerary);
-        }} className="rounded-lg border border-blue-700 bg-white px-4 py-2 text-sm font-semibold text-blue-800">
+        }} className={actionButtonClass("review")}>
           Use in quote builder
         </button>
       </> : null}

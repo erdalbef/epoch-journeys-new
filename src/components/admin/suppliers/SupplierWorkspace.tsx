@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -441,7 +442,7 @@ export default function SupplierWorkspace({
                 !value,
             )
           }
-          className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-[#8B0000] px-3 py-2 text-sm font-semibold text-white"
+          className={actionButtonClass("review") + " ml-auto"}
         >
           <Plus className="h-4 w-4" />
           Add
@@ -544,8 +545,8 @@ export default function SupplierWorkspace({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2">
-                      <button type="button" disabled={busyId !== null} onClick={() => { setActionError(""); setEditingContactId((previous) => previous === item.id ? null : item.id); }} className="rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-800">{editingContactId === item.id ? "Cancel" : "Edit"}</button>
-                      <button type="button" disabled={busyId !== null} onClick={() => { void confirmDelete(`/api/admin/suppliers/${supplier.id}/contacts/${item.id}`, `contact ${[item.firstName, item.lastName].filter(Boolean).join(" ")}`); }} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>
+                      <button type="button" disabled={busyId !== null} onClick={() => { setActionError(""); setEditingContactId((previous) => previous === item.id ? null : item.id); }} className={actionButtonClass("review")}>{editingContactId === item.id ? "Cancel" : "Edit"}</button>
+                      <button type="button" disabled={busyId !== null} onClick={() => { void confirmDelete(`/api/admin/suppliers/${supplier.id}/contacts/${item.id}`, `contact ${[item.firstName, item.lastName].filter(Boolean).join(" ")}`); }} className={actionButtonClass("danger")}>Delete</button>
                       {item.isPrimary && (
                         <Badge>
                           Primary
@@ -644,7 +645,7 @@ export default function SupplierWorkspace({
                         type="button"
                         aria-expanded={viewingServiceId === item.id}
                         onClick={() => setViewingServiceId((current) => current === item.id ? null : item.id)}
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-[#001F3F] hover:bg-slate-50"
+                        className={actionButtonClass("review")}
                       >
                         {viewingServiceId === item.id ? "Close" : "View"}
                       </button>
@@ -652,13 +653,13 @@ export default function SupplierWorkspace({
                         type="button"
                         disabled={savingServiceId !== null}
                         onClick={() => editingServiceId === item.id ? setEditingServiceId(null) : startEditingService(item)}
-                        className="rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50"
+                        className={actionButtonClass("review")}
                       >
                         {editingServiceId === item.id ? "Cancel Edit" : "Edit"}
                       </button>
                       <button type="button" disabled={savingServiceId !== null || busyId !== null} onClick={() => {
                         void confirmDelete(`/api/admin/suppliers/${supplier.id}/services/${item.id}`, `service ${item.name}`);
-                      }} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800 disabled:opacity-50">Delete</button>
+                      }} className={actionButtonClass("danger")}>Delete</button>
                       <button
                         type="button"
                         disabled={savingServiceId !== null}
@@ -667,7 +668,7 @@ export default function SupplierWorkspace({
                             void patchService(item.id, { isActive: !item.isActive });
                           }
                         }}
-                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${item.isActive ? "border-amber-300 text-amber-800 hover:bg-amber-50" : "border-emerald-300 text-emerald-800 hover:bg-emerald-50"}`}
+                        className={actionButtonClass(item.isActive ? "attention" : "confirm")}
                       >
                         {savingServiceId === item.id ? "Saving..." : item.isActive ? "Deactivate" : "Reactivate"}
                       </button>
@@ -702,10 +703,10 @@ export default function SupplierWorkspace({
                         ))}
                       </div>
                       <div className="flex gap-2">
-                        <button type="submit" disabled={savingServiceId !== null} className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                        <button type="submit" disabled={savingServiceId !== null} className={actionButtonClass("confirm")}>
                           {savingServiceId === item.id ? "Saving..." : "Save Changes"}
                         </button>
-                        <button type="button" onClick={() => { setEditingServiceId(null); setServiceError(""); }} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+                        <button type="button" onClick={() => { setEditingServiceId(null); setServiceError(""); }} className={actionButtonClass("secondary")}>Cancel</button>
                       </div>
                     </form>
                   )}
@@ -819,9 +820,9 @@ export default function SupplierWorkspace({
                           : "Inactive"}
                       </Badge>
                       <div className="mt-2 flex flex-wrap justify-end gap-2">
-                        <button type="button" disabled={busyId !== null} onClick={() => { setActionError(""); setEditingRateId((current) => current === item.id ? null : item.id); }} className="rounded-lg border border-blue-300 px-3 py-1.5 text-xs font-semibold text-blue-800">{editingRateId === item.id ? "Cancel" : "Edit"}</button>
-                        <button type="button" disabled={busyId !== null} onClick={() => { void writeAction(`/api/admin/suppliers/${supplier.id}/rates/${item.id}`, "PATCH", { isActive: !item.isActive }).catch(() => undefined); }} className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-semibold text-amber-800">{item.isActive ? "Deactivate" : "Reactivate"}</button>
-                        <button type="button" disabled={busyId !== null} onClick={() => { void confirmDelete(`/api/admin/suppliers/${supplier.id}/rates/${item.id}`, `rate ${item.name}`); }} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800">Delete</button>
+                        <button type="button" disabled={busyId !== null} onClick={() => { setActionError(""); setEditingRateId((current) => current === item.id ? null : item.id); }} className={actionButtonClass("review")}>{editingRateId === item.id ? "Cancel" : "Edit"}</button>
+                        <button type="button" disabled={busyId !== null} onClick={() => { void writeAction(`/api/admin/suppliers/${supplier.id}/rates/${item.id}`, "PATCH", { isActive: !item.isActive }).catch(() => undefined); }} className={actionButtonClass("attention")}>{item.isActive ? "Deactivate" : "Reactivate"}</button>
+                        <button type="button" disabled={busyId !== null} onClick={() => { void confirmDelete(`/api/admin/suppliers/${supplier.id}/rates/${item.id}`, `rate ${item.name}`); }} className={actionButtonClass("danger")}>Delete</button>
                       </div>
                     </div>
                   </div>
@@ -1687,9 +1688,9 @@ function ContractUploadForm({
             <p className="text-xs text-slate-500">Set an actual due date and warning period for each payment.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => addPayment("DEPOSIT")} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">+ Deposit</button>
-            <button type="button" onClick={() => addPayment("INSTALLMENT")} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">+ Installment</button>
-            <button type="button" onClick={() => addPayment("FINAL_BALANCE")} className="rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white">+ Final Balance</button>
+            <button type="button" onClick={() => addPayment("DEPOSIT")} className={actionButtonClass("review")}>+ Deposit</button>
+            <button type="button" onClick={() => addPayment("INSTALLMENT")} className={actionButtonClass("review")}>+ Installment</button>
+            <button type="button" onClick={() => addPayment("FINAL_BALANCE")} className={actionButtonClass("review")}>+ Final Balance</button>
           </div>
         </div>
         {payments.length === 0 && <p className="text-sm text-slate-500">No scheduled payments added yet.</p>}
@@ -1720,13 +1721,13 @@ function ContractUploadForm({
             </label>
             <div className="xl:col-span-4 flex items-center justify-between gap-3">
               {item.paymentType === "FINAL_BALANCE" && !item.amount && !item.percent ? <p className="text-xs text-slate-500">Amount will be recorded as remaining balance.</p> : <span />}
-              <button type="button" className="text-xs font-semibold text-red-700" onClick={() => setPayments((current) => current.filter((row) => row.key !== item.key))}>Remove payment</button>
+              <button type="button" className={actionButtonClass("secondary")} onClick={() => setPayments((current) => current.filter((row) => row.key !== item.key))}>Remove payment</button>
             </div>
           </div>
         ))}
       </div>
       {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
-      <button type="submit" disabled={saving} className="rounded-xl bg-[#001F3F] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Uploading..." : "Upload contract and save schedule"}</button>
+      <button type="submit" disabled={saving} className={actionButtonClass("confirm")}>{saving ? "Uploading..." : "Upload contract and save schedule"}</button>
     </form>
   );
 }
@@ -1781,7 +1782,7 @@ function MiniForm({
 
       <button
         disabled={saving}
-        className="rounded-xl bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className={actionButtonClass("confirm")}
       >
         {saving
           ? "Saving..."

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import type { TourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 
@@ -37,7 +38,7 @@ export default function EpochTourDocumentImport({ onApply, workingDraftMode = fa
     <h3 className="font-bold text-[#001F3F]">Import itinerary from Word or PDF</h3>
     <p className="mt-1 text-sm text-slate-700">Read-only AI extraction. Review the preview before inserting into the Tour form. No tour is created or published automatically.</p>
     <input className="mt-4 block w-full text-sm" type="file" accept=".docx,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setDraft(null); setError(""); }} />
-    <button className="mt-3 rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" type="button" disabled={!file || working} onClick={analyze}>{working ? "Analyzing document..." : "Analyze itinerary"}</button>
+    <button className={`mt-3 ${actionButtonClass("review")}`} type="button" disabled={!file || working} onClick={analyze}>{working ? "Analyzing document..." : "Analyze itinerary"}</button>
     {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700">{error}</p>}
     {draft && <div className="mt-4 rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-800">
       <p className="text-xs text-slate-600">Source: {source}</p>
@@ -47,7 +48,7 @@ export default function EpochTourDocumentImport({ onApply, workingDraftMode = fa
       <p className="mt-1 text-xs text-slate-600">These are document-derived values, not a recalculation using the AI Itinerary Designer defaults. Verify against the source.</p>
       <details className="mt-3"><summary className="cursor-pointer font-semibold">Preview extracted itinerary</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 font-sans text-xs">{draft.itinerary}</pre></details>
       {draft.reviewNotes.length > 0 && <div className="mt-3 rounded-lg bg-amber-50 p-3"><p className="font-semibold">Needs your verification</p><ul className="mt-1 list-disc space-y-1 pl-5">{draft.reviewNotes.map((note, i) => <li key={i}>{note}</li>)}</ul></div>}
-      <button className="mt-4 rounded-lg bg-[#8B0000] px-4 py-2 font-semibold text-white" type="button" onClick={apply}>{workingDraftMode ? "Apply Import to Working Draft" : "Insert into Tour form (not saved)"}</button>
+      <button className={`mt-4 ${actionButtonClass("review")}`} type="button" onClick={apply}>{workingDraftMode ? "Apply Import to Working Draft" : "Insert into Tour form (not saved)"}</button>
     </div>}
   </section>;
 }

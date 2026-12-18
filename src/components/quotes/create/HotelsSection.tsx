@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useMemo,
   useState,
@@ -472,7 +473,7 @@ export default function HotelsSection({
           onClick={
             onAddHotel
           }
-          className="rounded-md border border-white/30 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20"
+          className={actionButtonClass("review")}
         >
           + Add Hotel
         </button>
@@ -659,7 +660,7 @@ export default function HotelsSection({
                         disabled={
                           searchState?.loading
                         }
-                        className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[#001F3F] px-4 text-sm font-semibold text-white transition hover:bg-[#002d59] disabled:cursor-not-allowed disabled:opacity-50"
+                        className={actionButtonClass("review") + " h-10"}
                       >
                         <Search className="h-4 w-4" />
 
@@ -792,7 +793,7 @@ export default function HotelsSection({
                                           result,
                                         )
                                       }
-                                      className="rounded-md bg-[#8B0000] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#760000] disabled:cursor-not-allowed disabled:bg-slate-300"
+                                      className={actionButtonClass(result.rateValidity === "EXPIRED_ESTIMATE" ? "attention" : "review")}
                                     >
                                       {result.rateValidity ===
                                       "EXPIRED_ESTIMATE"
@@ -1416,7 +1417,7 @@ export default function HotelsSection({
                         hotels.length ===
                         1
                       }
-                      className="rounded-md border border-red-200 bg-white px-4 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      className={actionButtonClass("secondary")}
                     >
                       Remove Hotel
                     </button>
@@ -1433,7 +1434,7 @@ export default function HotelsSection({
             onClick={
               onAddHotel
             }
-            className="rounded-lg border-2 border-dashed border-[#001F3F]/30 bg-slate-50 px-8 py-3 text-sm font-semibold text-[#001F3F] transition hover:border-[#001F3F]/60 hover:bg-blue-50"
+            className={actionButtonClass("review")}
           >
             + Add Another Hotel
           </button>

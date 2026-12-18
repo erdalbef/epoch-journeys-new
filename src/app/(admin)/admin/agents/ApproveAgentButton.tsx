@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useTransition } from "react";
 
 export function ApproveAgentButton({ agentId }: { agentId: string }) {
@@ -36,7 +37,7 @@ export function ApproveAgentButton({ agentId }: { agentId: string }) {
     <button
       onClick={approve}
       disabled={isPending}
-      className="rounded-md bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+      className={actionButtonClass("confirm")}
     >
       {isPending ? "Approving..." : "Approve"}
     </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useMemo,
   useRef,
@@ -1415,7 +1416,7 @@ export default function SupplierPayableForm({
                   window.open(url, "_blank", "noopener,noreferrer");
                   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
                 }}
-                className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#001F3F] hover:bg-slate-50"
+                className={actionButtonClass("review")}
               >
                 View Document
               </button>
@@ -1443,7 +1444,7 @@ export default function SupplierPayableForm({
               type="button"
               onClick={prepareInvoiceDraft}
               disabled={invoiceAnalyzing || loading || registeringInvoiceSupplier}
-              className="rounded-lg bg-[#001F3F] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className={actionButtonClass("review")}
             >
               {invoiceAnalyzing ? "Reading invoice…" : "Read invoice with Epoch AI"}
             </button>
@@ -1501,7 +1502,7 @@ export default function SupplierPayableForm({
                 <button
                   type="button"
                   onClick={(event) => fillInvoiceFields(event.currentTarget.form)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 font-semibold text-[#001F3F]"
+                  className={actionButtonClass("review")}
                 >
                   Fill invoice fields
                 </button>
@@ -2327,7 +2328,7 @@ export default function SupplierPayableForm({
         <button
           type="submit"
           disabled={loading || registeringInvoiceSupplier}
-          className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#760000] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading
             ? "Creating..."
@@ -2339,7 +2340,7 @@ export default function SupplierPayableForm({
           name="submitForApproval"
           value="true"
           disabled={loading || registeringInvoiceSupplier}
-          className="rounded-xl bg-[#001F3F] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#002d59] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading
             ? "Creating..."

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -53,7 +54,7 @@ export function ApprovePayoutButton({ payoutId, status }: Props) {
         type="button"
         onClick={handleApprove}
         disabled={isSubmitting}
-        className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("confirm")}
       >
         {isSubmitting ? "Approving..." : "Approve"}
       </button>

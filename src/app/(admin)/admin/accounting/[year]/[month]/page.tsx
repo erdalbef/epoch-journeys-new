@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -593,7 +594,7 @@ export default async function AccountingMonthPage({
 
           <a
             href={`/api/admin/accounting/export/${year}/${month}/eur-excel`}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-700 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
+            className={actionButtonClass("review")}
           >
             <FileSpreadsheet className="h-4 w-4" />
             Download EUR Accounting Excel
@@ -607,7 +608,7 @@ export default async function AccountingMonthPage({
             <div className="flex flex-wrap justify-end gap-2">
               <Link
                 href={bankStatementUploadHref}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review")}
               >
                 <FileUp className="h-4 w-4" />
                 Upload Bank Statement (PDF)
@@ -615,7 +616,7 @@ export default async function AccountingMonthPage({
 
               <Link
                 href={bankReconciliationHref}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#0B1F3A] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+                className={actionButtonClass("review")}
               >
                 <RefreshCcw className="h-4 w-4" />
                 Bank Reconciliation
@@ -879,7 +880,7 @@ export default async function AccountingMonthPage({
 
           <Link
             href={bankReconciliationHref}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#0B1F3A] bg-white px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+            className={actionButtonClass("review")}
           >
             <RefreshCcw className="h-4 w-4" />
             Open Bank Reconciliation
@@ -965,7 +966,7 @@ export default async function AccountingMonthPage({
 
           <a
             href={`/api/admin/accounting/sales-invoices/${year}/${month}`}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#163554]"
+            className={actionButtonClass("review") + " shrink-0"}
           >
             Download Sales Invoices ZIP
           </a>
@@ -1088,7 +1089,7 @@ export default async function AccountingMonthPage({
 
               <Link
                 href={`/admin/accounting/cash?year=${year}&month=${month}`}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review")}
               >
                 <Banknote className="h-4 w-4" />
                 Open Cash Register
@@ -1175,7 +1176,7 @@ export default async function AccountingMonthPage({
               {!isClosed && canManualUploadSelectedCategory ? (
                 <Link
                   href={manualUploadHref}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#8B0000] px-3 py-2 text-xs font-semibold text-[#8B0000] transition hover:bg-red-50"
+                  className={actionButtonClass("review")}
                 >
                   <FileUp className="h-4 w-4" />
                   Upload Additional Document
@@ -1203,7 +1204,7 @@ export default async function AccountingMonthPage({
             {!isClosed && canManualUploadSelectedCategory ? (
               <Link
                 href={manualUploadHref}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("review") + " mt-5"}
               >
                 <FileUp className="h-4 w-4" />
                 Upload Additional Document
@@ -1275,7 +1276,7 @@ export default async function AccountingMonthPage({
                         href={`/api/admin/finance/documents/${document.id}/download`}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center justify-center rounded-lg border px-3 py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+                        className={actionButtonClass("review")}
                       >
                         Open Document
                       </a>
@@ -1321,11 +1322,11 @@ export default async function AccountingMonthPage({
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <Link href={bankStatementUploadHref}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-[#0B1F3A] hover:bg-slate-50">
+                    className={actionButtonClass("review")}>
                     <FileUp className="h-4 w-4" /> Upload Bank Statement (PDF)
                   </Link>
                   <Link href={bankMovementsImportHref}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#6f0000]">
+                    className={actionButtonClass("review")}>
                     <FileSpreadsheet className="h-4 w-4" /> Import Bank Movements (Excel)
                   </Link>
                 </div>

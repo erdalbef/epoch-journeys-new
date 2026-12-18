@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { db } from "@/lib/db";
 import { sentAgentProposalWhere } from "@/lib/quotes/agentProposalDelivery";
 import { getServerSession } from "next-auth";
@@ -57,7 +58,7 @@ export default async function CustomRequestsPage() {
 
         <Link
           href="/b2b/custom-requests/new"
-          className="inline-flex items-center justify-center rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-800"
+          className={actionButtonClass("review")}
         >
           New Request
         </Link>
@@ -74,7 +75,7 @@ export default async function CustomRequestsPage() {
 
           <Link
             href="/b2b/custom-requests/new"
-            className="mt-5 inline-flex items-center justify-center rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-800"
+            className={actionButtonClass("review") + " mt-5"}
           >
             Create Your First Request
           </Link>

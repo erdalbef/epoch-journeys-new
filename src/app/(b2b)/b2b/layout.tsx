@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { AgentNotificationsBell } from "@/components/support/AgentNotificationsBell";
 import { getServerSession } from "next-auth";
@@ -86,7 +87,7 @@ export default async function B2BLayout({
             <form action="/api/auth/signout" method="post" className="mt-4">
               <button
                 type="submit"
-                className="w-full rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-800"
+                className={actionButtonClass("secondary") + " w-full"}
               >
                 Logout
               </button>

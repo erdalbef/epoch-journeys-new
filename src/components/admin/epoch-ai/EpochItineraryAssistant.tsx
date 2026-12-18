@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { getItineraryApplyPermission } from "@/lib/epoch-ai/itineraryApplyPermission";
 import { reviewWrittenItineraryChanges } from "@/lib/epoch-ai/unifiedItineraryChangeReview";
@@ -195,7 +196,7 @@ export default function EpochItineraryAssistant({ importedTour, currentItinerary
         Revise the existing itinerary rather than create a new draft
       </label>
       <button type="button" onClick={generate} disabled={working || durationConflict || Boolean(importedTour && (!revise || importedTour.dayOnePattern === "same_day_flight_and_arrival"))}
-        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        className={actionButtonClass("review") + " mt-4"}>
         {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         {working ? "Preparing draft..." : `Generate ${tourDuration}-day draft`}
       </button>
@@ -384,7 +385,7 @@ export default function EpochItineraryAssistant({ importedTour, currentItinerary
           )}
           {generatedForDuration !== tourDuration && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">Tour Identity duration has changed. Regenerate to get a correctly sized draft.</p>}
           <button type="button" onClick={applyDraft} disabled={!applyPermission.allowed}
-            className="rounded-lg border border-[#001F3F] px-4 py-2 text-sm font-semibold text-[#001F3F] hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
+            className={actionButtonClass("review")}>
             Insert draft into Tour Editor
           </button>
           {inserted && <p className="rounded-lg bg-green-50 p-3 text-sm font-semibold text-green-900">{workingDraftMode ? "Proposal applied to the temporary Working Draft. Browser-local recovery is enabled; nothing was published." : "Draft inserted into the Tour Editor. Review and save the Tour form separately. No supplier facts were verified and nothing was published automatically."}</p>}

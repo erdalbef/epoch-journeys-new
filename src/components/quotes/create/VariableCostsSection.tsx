@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import CostBreakdownCard from "@/components/quotes/create/CostBreakdownCard";
 
 type VariableCostRow = {
@@ -93,7 +94,7 @@ export default function VariableCostsSection({
         <button
           type="button"
           onClick={onAddRow}
-          className="rounded-md border px-3 py-2 text-sm hover:bg-slate-50"
+          className={actionButtonClass("review")}
         >
           + Add Cost
         </button>
@@ -215,7 +216,7 @@ export default function VariableCostsSection({
                   type="button"
                   onClick={() => onRemoveRow(index)}
                   disabled={rows.length === 1}
-                  className="rounded-md border px-3 py-2 text-sm text-red-600 disabled:opacity-40"
+                  className={actionButtonClass("secondary")}
                 >
                   Remove
                 </button>

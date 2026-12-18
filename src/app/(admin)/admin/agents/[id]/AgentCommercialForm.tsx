@@ -183,7 +183,7 @@ export function AgentCommercialForm({
         <div className="text-sm text-green-600">Saved successfully.</div>
       )}
 
-      <Button onClick={onSave} disabled={isPending}>
+      <Button variant="confirm" onClick={onSave} disabled={isPending}>
         {isPending ? "Saving..." : "Save Commercial Settings"}
       </Button>
     </div>

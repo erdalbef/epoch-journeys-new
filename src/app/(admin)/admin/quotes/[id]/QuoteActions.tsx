@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -470,7 +471,7 @@ export default function QuoteActions({ quote }: Props) {
                   "pdfUrl"
                 )
               }
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className={actionButtonClass("review")}
               disabled={loading}
             >
               {loading
@@ -486,7 +487,7 @@ export default function QuoteActions({ quote }: Props) {
                   "agentClientPdfUrl"
                 )
               }
-              className="rounded-md bg-purple-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className={actionButtonClass("review")}
               disabled={loading}
             >
               {loading
@@ -503,7 +504,7 @@ export default function QuoteActions({ quote }: Props) {
                     "_blank"
                   )
                 }
-                className="rounded-md border px-4 py-2 text-sm font-medium"
+                className={actionButtonClass("review")}
               >
                 View Internal
               </button>
@@ -518,7 +519,7 @@ export default function QuoteActions({ quote }: Props) {
                     "_blank"
                   )
                 }
-                className="rounded-md border px-4 py-2 text-sm font-medium"
+                className={actionButtonClass("review")}
               >
                 View Agent
               </button>
@@ -560,7 +561,7 @@ export default function QuoteActions({ quote }: Props) {
               <p className="text-xs text-slate-600">Checks saved costs and mandatory fields. Drafts remain editable.</p>
             </div>
             <button type="button" onClick={handleReadinessCheck} disabled={loading}
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 disabled:opacity-50">
+              className={actionButtonClass("review")}>
               Check Approval Readiness
             </button>
           </div>
@@ -596,7 +597,7 @@ export default function QuoteActions({ quote }: Props) {
             {isDraft && (
               <Link
                 href={`/admin/quotes/${quote.id}/edit`}
-                className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                className={actionButtonClass("review")}
               >
                 Edit Draft
               </Link>
@@ -607,7 +608,7 @@ export default function QuoteActions({ quote }: Props) {
                 type="button"
                 onClick={handleFinalize}
                 disabled={loading}
-                className="rounded-md bg-indigo-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className={actionButtonClass("confirm")}
               >
                 Finalize Draft
               </button>
@@ -617,7 +618,7 @@ export default function QuoteActions({ quote }: Props) {
               type="button"
               onClick={handleDuplicate}
               disabled={loading}
-              className="rounded-md bg-slate-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className={actionButtonClass("attention")}
             >
               Duplicate
             </button>
@@ -627,7 +628,7 @@ export default function QuoteActions({ quote }: Props) {
                 type="button"
                 onClick={handleApprove}
                 disabled={loading}
-                className="rounded-md bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className={actionButtonClass("confirm")}
               >
                 Mark Approved
               </button>
@@ -638,7 +639,7 @@ export default function QuoteActions({ quote }: Props) {
                 type="button"
                 onClick={handleConvert}
                 disabled={loading}
-                className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                className={actionButtonClass("confirm")}
               >
                 Convert Quote to Booking
               </button>
@@ -649,7 +650,7 @@ export default function QuoteActions({ quote }: Props) {
                 type="button"
                 onClick={handleCancel}
                 disabled={loading}
-                className="rounded-md border border-amber-500 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                className={actionButtonClass("danger")}
               >
                 Cancel Quote
               </button>
@@ -660,7 +661,7 @@ export default function QuoteActions({ quote }: Props) {
                 type="button"
                 onClick={handleDelete}
                 disabled={loading}
-                className="rounded-md border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                className={actionButtonClass("danger")}
               >
                 Delete Draft
               </button>

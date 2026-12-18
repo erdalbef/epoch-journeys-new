@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -377,7 +378,7 @@ export default function BankTransferForm({
             submitting ||
             destinationAccounts.length === 0
           }
-          className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {submitting
             ? "Posting..."

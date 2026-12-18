@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -263,7 +264,7 @@ export default function CreateQuoteTemplatePage() {
             type="submit"
             form="create-template-form"
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {isSubmitting ? "Saving..." : "Save Template"}
           </button>
@@ -347,7 +348,7 @@ export default function CreateQuoteTemplatePage() {
               <button
                 type="button"
                 onClick={addItem}
-                className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
+                className={actionButtonClass("review")}
               >
                 <Plus className="h-4 w-4" />
                 Add Item
@@ -493,7 +494,7 @@ export default function CreateQuoteTemplatePage() {
                           type="button"
                           onClick={() => removeItem(item.id)}
                           disabled={items.length === 1}
-                          className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                          className={actionButtonClass("secondary")}
                         >
                           <Trash2 className="h-4 w-4" />
                           Remove

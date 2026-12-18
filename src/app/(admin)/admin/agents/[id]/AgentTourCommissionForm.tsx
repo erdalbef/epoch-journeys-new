@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -187,7 +188,7 @@ export default function AgentTourCommissionForm({
       <button
         type="submit"
         disabled={loading}
-        className="rounded-lg bg-[#8B0000] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("confirm")}
       >
         {loading ? "Saving..." : "Save Commission"}
       </button>

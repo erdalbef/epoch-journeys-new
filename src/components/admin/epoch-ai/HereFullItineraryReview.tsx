@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import type { ItineraryDay } from "@/lib/epoch-ai/itineraryReview";
 import { proposeFullItineraryRoutes, summarizeOperationalFindings } from "@/lib/epoch-ai/fullItineraryRoutePlan";
@@ -100,14 +101,14 @@ export default function HereFullItineraryReview({ days }: { days: ItineraryDay[]
       <p className="mt-1 text-sm text-slate-600">Check the proposed road journeys for the whole pilgrimage. Only important exceptions appear below.</p>
     </div>
     <button type="button" onClick={verify} disabled={working}
-      className="w-full rounded-lg bg-[#001F3F] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
+      className={actionButtonClass("review") + " w-full"}>
       {working ? "Checking itinerary routes..." : "Verify Itinerary & Find Improvements"}
     </button>
     {progress && <p role="status" className="text-sm text-slate-600">{progress}</p>}
     {error && <p role="alert" className="rounded bg-red-50 p-2 text-sm text-red-800">{error}</p>}
     <p className="text-xs text-slate-600">Routes are initially proposed from overnight-city changes. Intermediate shrines, same-city excursions, airport transfers, and road conditions are not automatically established yet.</p>
     <button type="button" onClick={() => setShowRoutes(s => !s)} disabled={working}
-      aria-expanded={showRoutes} className="text-sm font-medium text-[#001F3F] underline">
+      aria-expanded={showRoutes} className={actionButtonClass("review")}>
       {showRoutes ? "Hide proposed stops" : `Review / correct proposed stops (${toCheck.length} routes, ${missing.length} incomplete days)`}
     </button>
     {showRoutes && <div className="max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-slate-200 p-3">
@@ -146,7 +147,7 @@ export default function HereFullItineraryReview({ days }: { days: ItineraryDay[]
         <p className="text-xs text-slate-600">Alternative route sequences and road-condition comparisons have not yet been calculated. No route optimization has been validated.</p>
       </div>
       <button type="button" onClick={() => setShowWarnings(v => !v)} aria-expanded={showWarnings}
-        className="text-sm text-[#001F3F] underline">{showWarnings ? "Hide detailed findings" : `View technical findings (${findings.length} categories)`}</button>
+        className={actionButtonClass("review")}>{showWarnings ? "Hide detailed findings" : `View technical findings (${findings.length} categories)`}</button>
       {showWarnings && <div className="space-y-2 text-xs text-slate-700">{findings.map(g => <div key={g.category}>
         <strong>{g.category}</strong><span> — {g.count} distinct findings</span>
         <ul className="list-disc pl-5">{g.examples.map(s => <li key={s}>{s}</li>)}</ul>

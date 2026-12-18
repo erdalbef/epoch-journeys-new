@@ -1,7 +1,13 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
+
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import SupplierAmendmentReviewPanel from "./SupplierAmendmentReviewPanel";
+import SupplierLegalEntityHistoryPanel from "./SupplierLegalEntityHistoryPanel";
+import SupplierLegalEntityReviewPanel from "./SupplierLegalEntityReviewPanel";
+import { buildSupplierLegalEntityReview, isOperationalContactAmendmentField, operationalContactComparisons, summarizeContactComparisons } from "@/lib/epoch-ai/finance/supplierLegalEntityReview";
 import { buildSupplierEnrichmentProposals } from "@/lib/epoch-ai/finance/buildSupplierEnrichmentProposals";
 
 const kindSchema = z.enum([
@@ -248,7 +254,11 @@ const labels: Record<z.infer<typeof kindSchema>, string> = {
   UNKNOWN: "Not established",
 };
 
-export default function SupplierDocumentReviewPanel({
+export default function SupplierDocumentReviewPanel({ supplierId }: { supplierId: string }) {
+  return <SupplierDocumentReviewInstance key={supplierId} supplierId={supplierId} />;
+}
+
+function SupplierDocumentReviewInstance({
   supplierId,
 }: {
   supplierId: string;
@@ -259,11 +269,13 @@ export default function SupplierDocumentReviewPanel({
   const [error, setError] = useState("");
   const activeRequest = useRef<AbortController | null>(null);
 
+  const contactRows = review?.crmComparison
+    ? operationalContactComparisons(review.crmComparison.comparisons) : [];
+  const contactSummary = summarizeContactComparisons(contactRows);
   const enrichment = review?.crmComparison
-    ? buildSupplierEnrichmentProposals(
-        review.crmComparison.comparisons,
-      )
-    : null;
+    ? buildSupplierEnrichmentProposals(contactRows) : null;
+  const legalEntityReview = review?.crmComparison
+    ? buildSupplierLegalEntityReview(review.crmComparison.comparisons, review.classification) : null;
 
   useEffect(() => {
     return () => {
@@ -384,11 +396,13 @@ export default function SupplierDocumentReviewPanel({
         text recognition. No external AI provider is used.
       </p>
 
+      <SupplierLegalEntityHistoryPanel key={supplierId} supplierId={supplierId} documents={(list?.contracts || []).filter(d=>d.hasStoredFile).map(d=>({id:d.id,label:d.originalFileName || d.title}))} />
+
       <button
         type="button"
         disabled={busy}
         onClick={() => run("LIST")}
-        className="rounded-md border bg-white px-3 py-2 font-medium disabled:opacity-50"
+        className={actionButtonClass("review")}
       >
         {busy ? "Processing..." : "Review Existing Documents"}
       </button>
@@ -436,7 +450,7 @@ export default function SupplierDocumentReviewPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => run("REVIEW", document.id)}
-                  className="rounded-md border bg-white px-3 py-2 font-medium disabled:opacity-50"
+                  className={actionButtonClass("review")}
                 >
                   Analyze Document
                 </button>
@@ -445,7 +459,7 @@ export default function SupplierDocumentReviewPanel({
                   href={`/api/admin/suppliers/${encodeURIComponent(supplierId)}/contracts/${encodeURIComponent(document.id)}/file`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-700 underline"
+                  className={actionButtonClass("review")}
                 >
                   Open Original
                 </a>
@@ -531,7 +545,7 @@ export default function SupplierDocumentReviewPanel({
 
                       <div>
                         <p className="text-slate-600">
-                          Current CRM legal company name
+                          Legacy CRM legal name (unverified)
                         </p>
                         <p className="font-semibold break-words">
                           {review.supplierIdentityContext.registeredLegalName
@@ -557,8 +571,8 @@ export default function SupplierDocumentReviewPanel({
 
                     <p className="text-sm text-amber-800">
                       Legal identity and payment beneficiary require
-                      separate verification. All existing CRM discrepancy
-                      warnings remain applicable.
+                      separate verification. Legacy legal-name values are
+                      not independently verified.
                     </p>
                   </div>
                 )}
@@ -580,31 +594,37 @@ export default function SupplierDocumentReviewPanel({
                       </p>
                     )}
 
+                    {legalEntityReview && (
+                      <SupplierLegalEntityReviewPanel key={`${supplierId}:${document.id}`} supplierId={supplierId} contractId={document.id} review={legalEntityReview}
+                        source={document.originalFileName || document.title}
+                        limited={review.supplierInformation.previewLimited || review.supplierInformation.candidateLimitReached} />
+                    )}
+
                     {review.crmComparison && (
                       <div className="space-y-2 rounded-md border bg-slate-50 p-3">
                         <h5 className="font-semibold">
-                          Intelligent Supplier CRM Audit
+                          Operational Contact CRM Audit
                         </h5>
 
                         <div className="grid grid-cols-3 gap-2 text-sm">
                           <div>
                             <p>Not recorded</p>
                             <p className="text-xl font-semibold text-amber-800">
-                              {review.crmComparison.summary.notRecorded}
+                              {contactSummary.notRecorded}
                             </p>
                           </div>
 
                           <div>
                             <p>Text matches</p>
                             <p className="text-xl font-semibold">
-                              {review.crmComparison.summary.textMatches}
+                              {contactSummary.textMatches}
                             </p>
                           </div>
 
                           <div>
                             <p>Possible discrepancies</p>
                             <p className="text-xl font-semibold text-red-700">
-                              {review.crmComparison.summary.possibleDiscrepancies}
+                              {contactSummary.possibleDiscrepancies}
                             </p>
                           </div>
                         </div>
@@ -619,7 +639,7 @@ export default function SupplierDocumentReviewPanel({
                     {enrichment && (
                       <section className="space-y-3 rounded-md border border-blue-200 bg-blue-50 p-3">
                         <h5 className="font-semibold">
-                          Proposed Supplier CRM Improvements
+                          Proposed Operational Contact Improvements
                         </h5>
 
                         <p className="text-xs text-slate-600">
@@ -720,13 +740,21 @@ export default function SupplierDocumentReviewPanel({
                         <p className="text-xs text-slate-600">
                           Counts represent distinct proposed CRM fields,
                           not independently verified supplier information.
-                          Hotel Group affiliations and banking details
-                          are excluded from enrichment.
+                          Legal identity, tax, document addresses, Hotel Group affiliations
+                          and banking details are excluded from operational contact amendments.
                         </p>
                       </section>
                     )}
 
-                    {review.supplierInformation.candidates.map((candidate, index) => (
+                    {review.supplierId === supplierId && review.contractId === document.id && (
+                      <SupplierAmendmentReviewPanel
+                        key={`${supplierId}:${document.id}`}
+                        supplierId={supplierId}
+                        contractId={document.id}
+                      />
+                    )}
+
+                    {review.supplierInformation.candidates.map((candidate, index) => isOperationalContactAmendmentField(candidate.field) ? (
                       <div
                         key={`${candidate.field}-${candidate.sourceLine}-${index}`}
                         className="space-y-1 rounded border p-2"
@@ -774,7 +802,7 @@ export default function SupplierDocumentReviewPanel({
                             : "Ownership not established. May belong to the customer or another party."}
                         </p>
                       </div>
-                    ))}
+                    ) : null)}
 
                     <p>
                       Customer-labelled fields excluded:{" "}

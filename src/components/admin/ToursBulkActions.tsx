@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -98,7 +99,7 @@ export default function ToursBulkActions({ tours }: Props) {
             <button
               type="button"
               onClick={toggleAll}
-              className="rounded border px-3 py-2 text-sm hover:bg-gray-50"
+              className={actionButtonClass("secondary")}
             >
               {allSelected ? "Unselect All" : "Select All"}
             </button>
@@ -130,7 +131,7 @@ export default function ToursBulkActions({ tours }: Props) {
 
             <button
               type="submit"
-              className="rounded bg-[#001F3F] px-4 py-2 text-sm text-white hover:opacity-90"
+              className={actionButtonClass("attention")}
             >
               Apply Bulk Action
             </button>

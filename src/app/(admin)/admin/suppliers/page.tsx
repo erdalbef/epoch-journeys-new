@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { Building2, Church, FileText, Plus, Search, Star } from "lucide-react";
 
@@ -140,21 +141,21 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/suppliers/hotel-groups"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
+            className={actionButtonClass("review")}
           >
             <Building2 className="h-4 w-4" />
             Hotel Groups / Chains
           </Link>
           <Link
             href="/admin/mass-arrangements"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"
+            className={actionButtonClass("review")}
           >
             <Church className="h-4 w-4" />
             Mass Arrangements
           </Link>
           <Link
             href="/admin/suppliers/new"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white"
+            className={actionButtonClass("review")}
           >
             <Plus className="h-4 w-4" />
             New Supplier
@@ -198,7 +199,7 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           <option value="yes">Preferred only</option>
         </select>
 
-        <button className="h-10 rounded-xl bg-[#001F3F] px-5 text-sm font-semibold text-white">
+        <button className={actionButtonClass("review") + " h-10"}>
           Filter
         </button>
       </form>

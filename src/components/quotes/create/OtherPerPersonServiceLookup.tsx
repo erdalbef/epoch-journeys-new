@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import {
@@ -150,10 +151,10 @@ export default function OtherPerPersonServiceLookup({ currency, totalTravelers, 
           <option value="">Choose a real supplier rate</option>{supplierOptions.map(entry => <option key={entry.key} value={entry.key}>{entry.service.supplier.name} / {entry.service.service.name} / {entry.rate.name} — {entry.rate.amount === null ? "No rate" : money(entry.rate.amount, entry.rate.currency)} — {entry.rate.unit}</option>)}
         </select>}
       </label>
-      <button type="button" onClick={() => setRefreshCounter(x => x + 1)} disabled={loading} className="inline-flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-xs font-semibold disabled:opacity-50"><RefreshCw className="h-4 w-4"/> Refresh</button>
+      <button type="button" onClick={() => setRefreshCounter(x => x + 1)} disabled={loading} className={actionButtonClass("review")}><RefreshCw className="h-4 w-4"/> Refresh</button>
       <button type="button" onClick={activeSource === "STANDARD" ? addStandard : addSupplier}
         disabled={activeSource === "STANDARD" ? !standard || Boolean(standardIssue) : !supplier || Boolean(supplierIssue)}
-        className="rounded-md bg-[#001F3F] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Add selected service</button>
+        className={actionButtonClass("review")}>Add selected service</button>
     </div>
     {loading && <p className="mt-2 text-xs text-slate-500">Loading rates...</p>}
     {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
@@ -168,7 +169,7 @@ export default function OtherPerPersonServiceLookup({ currency, totalTravelers, 
       <label className="w-32 text-xs font-semibold text-slate-700">Price / unit ({currency})
         <input type="number" min="0" step="0.01" value={manualPrice} onChange={event => setManualPrice(event.target.value)} placeholder="0.00" className="mt-1 w-full rounded-md border bg-white p-2 text-sm"/></label>
       <button type="button" disabled={!query.trim() || !/^\d+(\.\d{1,2})?$/.test(manualPrice.trim())} onClick={addManual}
-        className="rounded-md border bg-white px-4 py-2 text-xs font-semibold text-slate-800 disabled:opacity-40">Add manual cost</button>
+        className={actionButtonClass("review")}>Add manual cost</button>
     </div>
     )}
     <p className="mt-3 text-[11px] text-slate-500">These are per-traveler prices only. Set the actual number of Meals / Days / Tickets in the row below (e.g. two dinners, not an eight-day tour). Do not re-enter services already included in hotel prices. No invoices, Supplier Payables or accounting entries are created.</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import RouteFeasibilityPanel from "./RouteFeasibilityPanel";
 import type { buildRouteFeasibilitySummary } from "@/lib/epoch-ai/routeFeasibilitySummary";
@@ -75,7 +76,7 @@ export default function HereMultiLegCheck({ days }: { days: number[] }) {
       onChange={e => { setFixedAppointments(e.target.checked); invalidate(); }}/>
       Fixed Mass / guide / reservation appointments need schedule review</label>
     <button type="button" disabled={loading || parsedStops.length < 2 || parsedStops.length > 7 || invalidAllowance}
-      onClick={review} className="rounded-lg bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      onClick={review} className={actionButtonClass("review")}>
       {loading ? "Checking all road legs..." : "Verify listed road legs with HERE"}
     </button>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

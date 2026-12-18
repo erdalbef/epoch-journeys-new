@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { calculateNetGroupPricing } from "@/lib/quotes/netGroupPricing";
 import type { QuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
 import { buildGroupFinancialSummary } from "@/lib/quotes/groupFinancialSummary";
@@ -5353,7 +5354,7 @@ export default function QuoteCreateForm({
               type="button"
               onClick={() => void reloadBriefItinerary()}
               disabled={!tourId || briefItineraryLoading}
-              className="shrink-0 rounded-md border bg-white px-3 py-2 text-xs font-medium text-[#001F3F] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className={actionButtonClass("review") + " shrink-0"}
             >
               {briefItineraryLoading ? "Reading tour itinerary…" : "Reload from Tour"}
             </button>
@@ -5627,7 +5628,7 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
             type="button"
             onClick={onSubmit}
             disabled={loading}
-            className="rounded-md bg-[#8B0000] px-6 py-2.5 font-medium text-white transition hover:bg-[#700000] disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             {loading
               ? mode === "edit"

@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -235,21 +236,21 @@ export default async function B2BGroupsPage({
           <div className="grid gap-3 sm:grid-cols-2">
             <Link
               href="/b2b/bookings/new-group"
-              className="rounded-xl bg-[#8B0000] px-5 py-3 text-center text-sm font-medium text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review") + " text-center"}
             >
               New Group Booking
             </Link>
 
             <Link
               href="/b2b/custom-requests"
-              className="rounded-xl border px-5 py-3 text-center text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("review") + " text-center"}
             >
               Tailor-Made Request
             </Link>
 
             <Link
               href="/b2b/resources"
-              className="rounded-xl border px-5 py-3 text-center text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+              className={actionButtonClass("review")}
             >
               Travel Documents
             </Link>
@@ -419,7 +420,7 @@ export default async function B2BGroupsPage({
           <div className="flex items-end gap-3">
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+              className={actionButtonClass("review") + " w-full"}
             >
               Apply Filters
             </button>
@@ -527,14 +528,14 @@ export default async function B2BGroupsPage({
                         <div className="flex flex-wrap gap-2">
                           <Link
                             href={`/b2b/groups/${group.id}`}
-                            className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                            className={actionButtonClass("review")}
                           >
                             View
                           </Link>
 
                           <Link
                             href={`/b2b/support?bookingId=${group.id}`}
-                            className="rounded-lg border px-3 py-1.5 text-xs font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                            className={actionButtonClass("review")}
                           >
                             Request Help
                           </Link>

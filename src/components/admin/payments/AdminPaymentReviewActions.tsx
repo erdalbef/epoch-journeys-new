@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -108,7 +109,7 @@ export default function AdminPaymentReviewActions({
           type="button"
           disabled={isPending}
           onClick={() => handleAction("approve")}
-          className="rounded-lg bg-green-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className={actionButtonClass("confirm")}
         >
           {isPending ? "Processing..." : "Approve"}
         </button>
@@ -117,7 +118,7 @@ export default function AdminPaymentReviewActions({
           type="button"
           disabled={isPending}
           onClick={() => handleAction("reject")}
-          className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className={actionButtonClass("attention")}
         >
           {isPending ? "Processing..." : "Reject"}
         </button>

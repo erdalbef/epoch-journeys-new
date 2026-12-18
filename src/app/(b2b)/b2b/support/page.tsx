@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -160,7 +161,7 @@ export default function B2BSupportPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="rounded-xl bg-[#8B0000] px-6 py-3 text-sm font-medium text-white transition hover:bg-[#6f0000] disabled:opacity-60"
+            className={actionButtonClass("attention")}
           >
             {isSubmitting ? "Sending..." : "Send Support Request"}
           </button>

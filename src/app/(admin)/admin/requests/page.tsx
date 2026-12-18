@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -124,7 +125,7 @@ export default async function AdminRequestsPage() {
                     <td className="px-4 py-4">
                       <Link
                         href={`/admin/requests/${request.id}`}
-                        className="inline-flex rounded-lg bg-[#001F3F] px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+                        className={actionButtonClass("review")}
                       >
                         View
                       </Link>

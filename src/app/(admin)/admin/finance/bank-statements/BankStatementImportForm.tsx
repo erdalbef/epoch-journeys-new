@@ -1,7 +1,9 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import BankStatementZipPreview from "./BankStatementZipPreview";
 import { toast } from "sonner";
 
 type Account = {
@@ -18,6 +20,7 @@ type Props = {
 export default function BankStatementImportForm({ accounts, period }: Props) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [sourceMode, setSourceMode] = useState<"zip" | "single">("zip");
   const firstDate = period && new Date(Date.UTC(period.year, period.month - 1, 1)).toISOString().slice(0, 10);
   const lastDate = period && new Date(Date.UTC(period.year, period.month, 0)).toISOString().slice(0, 10);
 
@@ -80,7 +83,7 @@ export default function BankStatementImportForm({ accounts, period }: Props) {
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div>
         <h2 className="mt-1 text-lg font-bold text-[#001F3F]">
-          Import Bank Movements (Excel)
+          Bank Statement Import
         </h2>
         {period && <p className="mt-1 text-sm font-medium text-slate-700">
           {new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -89,15 +92,22 @@ export default function BankStatementImportForm({ accounts, period }: Props) {
         </p>}
 
         <p className="mt-1 text-sm leading-6 text-slate-500">
-          Upload the bank’s original workbook. Its transactions are imported for reconciliation
-          and the original file is kept for the monthly Accounting ZIP.
+          {sourceMode === "zip" ? "Inspect a ZIP and check its movements before any import." : "Upload an original movement file for reconciliation. The original file is kept for the monthly Accounting ZIP."}
         </p>
       </div>
 
+      {accounts.length > 0 && (
+        <div role="group" aria-label="Bank statement source" className="mt-4 flex flex-wrap gap-2">
+          <button type="button" aria-pressed={sourceMode === "zip"} disabled={submitting} onClick={() => setSourceMode("zip")} className={actionButtonClass(sourceMode === "zip" ? "review" : "secondary")}>Bank ZIP package</button>
+          <button type="button" aria-pressed={sourceMode === "single"} disabled={submitting} onClick={() => setSourceMode("single")} className={actionButtonClass(sourceMode === "single" ? "review" : "secondary")}>Excel / CSV file</button>
+        </div>
+      )}
       {accounts.length === 0 ? (
         <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
           No active bank or cash accounts are available.
         </div>
+      ) : sourceMode === "zip" ? (
+        <BankStatementZipPreview accounts={accounts} period={period} />
       ) : (
         <form
           onSubmit={handleSubmit}
@@ -218,7 +228,7 @@ export default function BankStatementImportForm({ accounts, period }: Props) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-11 rounded-xl bg-[#8B0000] px-5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+                className={actionButtonClass("confirm") + " h-11"}
               >
                 {submitting ? "Importing…" : "Import Movements"}
               </button>

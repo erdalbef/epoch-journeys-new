@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useState } from "react";
 import {
   applyOperationalSupplierRate, operationalCategoryLabels, operationalRateUnitLabel, validOperationalRateDates,
@@ -77,7 +78,7 @@ export default function OperationalSupplierRatePicker({
   return <section aria-label="Find operational rates in Supplier CRM" className="space-y-3 rounded-lg border border-blue-200 bg-blue-50 p-4">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="font-semibold text-[#001F3F]">{operationalCategoryLabels[category]} · Supplier CRM</h3>
-      <button type="button" onClick={onClose} className="text-sm font-medium underline">Close rate search</button>
+      <button type="button" onClick={onClose} className={actionButtonClass("secondary")}>Close rate search</button>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {changingScope && <label className="text-sm font-medium">Cost scope
@@ -113,7 +114,7 @@ export default function OperationalSupplierRatePicker({
     {searching && <p role="status" className="text-sm">Checking Supplier CRM rates…</p>}
     {!request && <p className="text-sm text-amber-900">Enter the service dates and set the quote currency and group size.</p>}
     {loaded?.error && <div role="alert" className="text-sm text-red-800">{loaded.error}{" "}
-      <button type="button" className="font-semibold underline" onClick={() => {setSelectedId(""); setRetry(value => value + 1);}}>Retry</button>
+      <button type="button" className={actionButtonClass("review")} onClick={() => {setSelectedId(""); setRetry(value => value + 1);}}>Retry</button>
     </div>}
     {loaded?.services && options.length === 0 && <p className="text-sm text-amber-900">
       No matching active CRM rates with tax included for this service, date range, group size and currency.
@@ -129,12 +130,12 @@ export default function OperationalSupplierRatePicker({
         </select>
         </label>
         <button type="button" disabled={!selection} onClick={() => {if (selection) onSelect(selection);}}
-          className="rounded-md bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          className={actionButtonClass("review")}>
           {adding ? "Add service to quote" : "Use CRM rate"}
         </button>
       </>}
       <button type="button" onClick={() => onManual(scope)}
-        className="rounded-md border bg-white px-4 py-2 text-sm font-semibold text-[#001F3F]">
+        className={actionButtonClass("review")}>
         Enter manual cost
       </button>
     </div>

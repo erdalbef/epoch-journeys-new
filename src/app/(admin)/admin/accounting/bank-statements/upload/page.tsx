@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { Landmark, ArrowLeft, Upload } from "lucide-react";
 
@@ -323,7 +324,7 @@ export default async function BankStatementUploadPage({
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Link
             href={`/admin/accounting/${defaultYear}/${defaultMonth}?category=BANK_STATEMENTS`}
-            className="inline-flex items-center justify-center rounded-lg border px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </Link>
@@ -331,7 +332,7 @@ export default async function BankStatementUploadPage({
           <button
             type="submit"
             disabled={bankAccounts.length === 0}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000] disabled:cursor-not-allowed disabled:opacity-50"
+            className={actionButtonClass("confirm")}
           >
             <Upload className="h-4 w-4" />
             Upload Statement

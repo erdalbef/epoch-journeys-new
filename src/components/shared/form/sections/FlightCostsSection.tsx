@@ -52,7 +52,7 @@ export function FlightCostsSection({ value, onChange }: Props) {
     <Card className="rounded-3xl border-slate-200 shadow-sm">
       <CardHeader className="flex flex-row items-center justify-between pb-3">
         <CardTitle className="text-lg">Flight Costs</CardTitle>
-        <Button type="button" onClick={addItem}>
+        <Button variant="review" type="button" onClick={addItem}>
           Add Row
         </Button>
       </CardHeader>
@@ -95,7 +95,7 @@ export function FlightCostsSection({ value, onChange }: Props) {
               <div className="flex items-end">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="actionSecondary"
                   className="w-full"
                   onClick={() => removeItem(item.id)}
                 >

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useMemo,
   useState,
@@ -1217,7 +1218,7 @@ export default function BookingOperationControlForm({
                 section.key,
               )
             }
-            className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
+            className={actionButtonClass("review")}
           >
             Add
           </button>
@@ -1475,7 +1476,7 @@ export default function BookingOperationControlForm({
                         item.id,
                       )
                     }
-                    className="text-sm font-medium text-red-600 hover:text-red-800"
+                    className={actionButtonClass("secondary")}
                   >
                     Remove
                   </button>
@@ -2043,7 +2044,7 @@ export default function BookingOperationControlForm({
                 onClick={
                   addDailyItineraryItem
                 }
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
+                className={actionButtonClass("review")}
               >
                 Add Day
               </button>
@@ -2262,7 +2263,7 @@ export default function BookingOperationControlForm({
                             item.id,
                           )
                         }
-                        className="text-sm font-medium text-red-600 hover:text-red-800"
+                        className={actionButtonClass("secondary")}
                       >
                         Remove
                         Day
@@ -2298,7 +2299,7 @@ export default function BookingOperationControlForm({
                 onClick={
                   addPaymentResponsibility
                 }
-                className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700"
+                className={actionButtonClass("review")}
               >
                 Add
               </button>
@@ -2454,7 +2455,7 @@ export default function BookingOperationControlForm({
                             item.id,
                           )
                         }
-                        className="text-sm font-medium text-red-600 hover:text-red-800"
+                        className={actionButtonClass("secondary")}
                       >
                         Remove
                       </button>
@@ -2552,7 +2553,7 @@ export default function BookingOperationControlForm({
           disabled={
             loading
           }
-          className="rounded-xl bg-[#8B0000] px-6 py-3 font-semibold text-white shadow-lg hover:bg-[#700000] disabled:cursor-not-allowed disabled:opacity-60"
+          className={actionButtonClass("confirm")}
         >
           {loading
             ? "Saving..."

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import {
   BrainCircuit, FileText, LoaderCircle, MessageSquareText,
@@ -159,13 +160,12 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-7 sm:px-8">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8B0000]">Admin workspace</p>
-          <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold text-[#001F3F]">
-            <BrainCircuit className="h-8 w-8" /> Epoch AI
-          </h1>
+          <h2 className="flex items-center gap-3 text-xl font-semibold text-[#0B1F3A]">
+            <BrainCircuit aria-hidden="true" className="h-6 w-6 text-[#795820]" /> Chat &amp; Analysis
+          </h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
             Ask questions, review records, analyze documents and prepare drafts. Nothing is saved to suppliers, quotations, bookings or accounting.
           </p>
@@ -175,7 +175,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
         </span>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[310px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(270px,310px)_minmax(0,1fr)]">
         <aside className="space-y-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#001F3F]"><Search className="h-4 w-4" /> Record context</h2>
@@ -200,7 +200,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                     placeholder={recordSearch[kind].placeholder}
                     className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
                   <button type="submit" disabled={searching}
-                    className="rounded-xl bg-[#001F3F] px-3 text-xs font-semibold text-white disabled:opacity-50">
+                    className={actionButtonClass("review")}>
                     {searching ? "Finding…" : "Find"}
                   </button>
                 </form>
@@ -233,7 +233,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                       Open Monthly Accounting to review saved documents
                     </a>
                   )}
-                  <button type="button" onClick={() => { void findRecords(kind, search); }} className="mt-2 font-semibold text-emerald-900 underline">Change selection</button>
+                  <button type="button" onClick={() => { void findRecords(kind, search); }} className={actionButtonClass("review") + " mt-2"}>Change selection</button>
                 </div>}
               </div>
             )}
@@ -245,7 +245,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
             <input ref={uploadRef} type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.csv" onChange={onFileChange}
               className="block w-full text-xs text-slate-700 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold" />
             {document && <button type="button" onClick={() => { setDocument(null); if (uploadRef.current) uploadRef.current.value = ""; }}
-              className="mt-2 flex items-center gap-1 text-xs font-medium text-[#8B0000]"><X className="h-3 w-3" /> Remove {document.name}</button>}
+              className={actionButtonClass("secondary") + " mt-2"}><X className="h-3 w-3" /> Remove {document.name}</button>}
             <div className="mt-4 border-t pt-3">
               <SavedFinanceDocumentPicker selected={savedDocument} disabled={busy} onSelect={(item) => {
                 setSavedDocument(item);
@@ -261,9 +261,9 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
         </aside>
 
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-[#F5EFE3] px-5 py-4">
             <div className="flex items-center gap-2 text-sm font-bold text-[#001F3F]"><MessageSquareText className="h-5 w-5" /> Assistant</div>
-            <button type="button" onClick={() => { setHistory([]); setError(""); setSavedDocument(null); }} className="text-xs font-semibold text-[#8B0000] hover:underline">New conversation</button>
+            <button type="button" onClick={() => { setHistory([]); setError(""); setSavedDocument(null); }} className={actionButtonClass("attention")}>New conversation</button>
           </div>
           <div className="max-h-[590px] min-h-[360px] space-y-4 overflow-y-auto p-5" aria-live="polite">
             {history.length === 0 ? (
@@ -271,7 +271,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                 <div className="flex items-center gap-3 text-[#001F3F]"><Sparkles className="h-6 w-6" /><p className="font-semibold">What would you like Epoch AI to help with?</p></div>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {suggestions.map((prompt) => <button type="button" key={prompt} onClick={() => setQuestion(prompt)}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left text-xs leading-relaxed text-slate-700 hover:border-slate-400">{prompt}</button>)}
+                    className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm leading-relaxed text-slate-700 hover:border-[#AE8C4D] hover:bg-[#FBF8F2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F3A]">{prompt}</button>)}
                 </div>
               </div>
             ) : history.map((item, index) => (
@@ -291,7 +291,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-lg text-[11px] text-slate-500">Clicking Send shares your request, selected record and attached document with the configured AI provider. Review outputs before business use.</p>
               <button type="submit" disabled={busy || question.trim().length < 2}
-                className="rounded-xl bg-[#8B0000] px-6 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+                className={actionButtonClass("review")}>
                 {busy ? "Analyzing..." : "Send to Epoch AI"}
               </button>
             </div>

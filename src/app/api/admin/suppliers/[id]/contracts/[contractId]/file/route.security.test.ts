@@ -31,6 +31,14 @@ const fixture = {
   fileSize: 25,
 };
 
+function privateResult(content: string | Uint8Array, size: number) {
+  return {
+    statusCode: 200,
+    stream: new Response(content as BodyInit).body,
+    blob: { url: fixture.documentUrl, pathname: "supplier-contracts/fictional-supplier/contract.pdf", size },
+  } as never;
+}
+
 function download() {
   return GET(
     new Request("https://www.epochjourneys.com"),
@@ -67,10 +75,7 @@ beforeEach(() => {
   vi.mocked(db.supplierContract.findFirst)
     .mockResolvedValue(fixture as never);
 
-  vi.mocked(get).mockResolvedValue({
-    statusCode: 200,
-    stream: new Response("%PDF-1.4\nFictional contract").body,
-  } as never);
+  vi.mocked(get).mockResolvedValue(privateResult("%PDF-1.4\nFictional contract", 27));
 });
 
 describe("Secure supplier contract downloads", () => {
@@ -141,6 +146,7 @@ describe("Secure supplier contract downloads", () => {
       fixture.documentUrl,
       expect.objectContaining({
         access: "private",
+        useCache: false,
         abortSignal: expect.any(AbortSignal),
       }),
     );
@@ -154,6 +160,8 @@ describe("Secure supplier contract downloads", () => {
     "https://example.private.blob.vercel-storage.com/supplier-contracts/another-supplier/contract.pdf",
     "https://example.private.blob.vercel-storage.com/finance/contract.pdf",
     fixture.documentUrl + "?token=fictional",
+    "https://example.public.blob.vercel-storage.com/supplier-contracts/fictional-supplier/contract.pdf",
+    "/uploads/supplier-contracts/fictional-supplier/contract.pdf",
   ])("rejects unsupported storage location %s", async (documentUrl) => {
     vi.mocked(db.supplierContract.findFirst).mockResolvedValue({
       ...fixture,
@@ -175,21 +183,13 @@ describe("Secure supplier contract downloads", () => {
   });
 
   it("enforces the actual streamed file size", async () => {
-    vi.mocked(get).mockResolvedValue({
-      statusCode: 200,
-      stream: new Response(
-        new Uint8Array(MAX_CONTRACT_DOWNLOAD_BYTES + 1),
-      ).body,
-    } as never);
+    vi.mocked(get).mockResolvedValue(privateResult(new Uint8Array(MAX_CONTRACT_DOWNLOAD_BYTES + 1), MAX_CONTRACT_DOWNLOAD_BYTES));
 
     expect((await download()).status).toBe(500);
   });
 
   it("does not render unverified file content inline", async () => {
-    vi.mocked(get).mockResolvedValue({
-      statusCode: 200,
-      stream: new Response("Fictional non-PDF content").body,
-    } as never);
+    vi.mocked(get).mockResolvedValue(privateResult("Fictional non-PDF content", Buffer.byteLength("Fictional non-PDF content")));
 
     const result = await download();
 

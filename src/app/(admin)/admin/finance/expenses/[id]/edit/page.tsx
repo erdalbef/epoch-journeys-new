@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -646,14 +647,14 @@ export default async function EditExpensePage({ params }: PageProps) {
         <div className="mt-8 flex flex-wrap gap-3">
           <button
             type="submit"
-            className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#6f0000]"
+            className={actionButtonClass("confirm")}
           >
             Update Expense
           </button>
 
           <Link
             href="/admin/finance/expenses"
-            className="rounded-xl border px-5 py-2.5 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </Link>

@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -78,7 +79,7 @@ export default async function TemplateDetailPage({ params }: PageProps) {
 
           <Link
             href={`/admin/quotes/templates/${template.id}/edit`}
-            className="inline-flex items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted"
+            className={actionButtonClass("review")}
           >
             Edit Template
           </Link>

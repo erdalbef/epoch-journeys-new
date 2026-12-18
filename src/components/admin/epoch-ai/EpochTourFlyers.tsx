@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { DestinationBanner, downloadFlyer, flyerEndpoint, RepeatFlyer, saveWordFlyer, type ReviewedBanner } from "./FlyerWorkflows";
 import { parseFlyerDetails } from "@/lib/epoch-ai/parseFlyerDetails";
@@ -264,8 +265,8 @@ export default function EpochTourFlyers({
           <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={150}
             className={inputStyle} placeholder="Enter a tour name or code" />
         </label>
-        <button type="submit" className={secondary} disabled={searching || exporting}>Find tour</button>
-        <button type="button" className={secondary}
+        <button type="submit" className={actionButtonClass("review")} disabled={searching || exporting}>Find tour</button>
+        <button type="button" className={actionButtonClass("review")}
           disabled={!workingSource.title.trim() || !workingSource.itinerary.trim() || searching || exporting}
           onClick={() => { setMatches([]); setError(""); startDraft(workingSource); }}>
           Use current AI itinerary
@@ -300,7 +301,7 @@ export default function EpochTourFlyers({
                 placeholder="Paste the contact, spiritual director, price, and payment terms as one block."
               />
             </label>
-            <button type="button" className={`mt-2 ${secondary}`}
+            <button type="button" className={actionButtonClass("review") + " mt-2"}
               disabled={!bookingDetails.trim() || searching || exporting}
               onClick={() => {
                 const parsed = parseFlyerDetails(bookingDetails);
@@ -380,10 +381,10 @@ export default function EpochTourFlyers({
             </span>
           </label>
           <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button type="submit" className={primary} disabled={exporting || searching}>
+            <button type="submit" className={actionButtonClass("review")} disabled={exporting || searching}>
               {exporting ? "Preparing flyer…" : "Download Word flyer"}
             </button>
-            <button type="submit" value="save" className={secondary} disabled={exporting || searching}>Save Word flyer</button>
+            <button type="submit" value="save" className={actionButtonClass("confirm")} disabled={exporting || searching}>Save Word flyer</button>
           </div>
         </form>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -265,7 +266,7 @@ export default function BookingsCalendarClient({
               <button
                 type="button"
                 onClick={() => setOpenDateKey(null)}
-                className="rounded-xl border px-4 py-2 text-sm font-medium transition hover:border-[#8B0000] hover:text-[#8B0000]"
+                className={actionButtonClass("secondary")}
               >
                 Close
               </button>

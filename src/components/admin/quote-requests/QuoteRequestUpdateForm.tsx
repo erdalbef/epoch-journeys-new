@@ -1,5 +1,6 @@
 "use client"
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
@@ -312,7 +313,7 @@ export default function QuoteRequestUpdateForm({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {isPending ? "Saving..." : "Save changes"}
         </button>

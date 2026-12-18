@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -107,7 +108,7 @@ export default async function QuotesPage({ searchParams }: PageProps) {
 
         <Link
           href="/admin/quotes/new"
-          className="rounded-md bg-black px-4 py-2 text-sm text-white hover:bg-slate-800"
+          className={actionButtonClass("review")}
         >
           Create Quote
         </Link>
@@ -170,14 +171,14 @@ export default async function QuotesPage({ searchParams }: PageProps) {
           <div className="flex items-end gap-2">
             <button
               type="submit"
-              className="w-full rounded-md bg-black px-4 py-2 text-sm text-white hover:bg-slate-800"
+              className={actionButtonClass("review") + " w-full"}
             >
               Apply
             </button>
 
             <Link
               href="/admin/quotes"
-              className="w-full rounded-md border px-4 py-2 text-center text-sm hover:bg-slate-50"
+              className={actionButtonClass("secondary") + " w-full"}
             >
               Reset
             </Link>
@@ -263,7 +264,7 @@ export default async function QuotesPage({ searchParams }: PageProps) {
                       {quote.status === "DRAFT" && (
                         <Link
                           href={`/admin/quotes/${quote.id}/edit`}
-                          className="rounded-md border px-3 py-2 text-sm hover:bg-slate-50"
+                          className={actionButtonClass("review")}
                         >
                           Edit Draft
                         </Link>

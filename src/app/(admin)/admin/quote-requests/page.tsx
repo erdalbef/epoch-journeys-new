@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import PrepareQuoteLink from "@/components/admin/quote-requests/PrepareQuoteLink";
 import { db } from "@/lib/db";
@@ -282,7 +283,7 @@ export default async function AdminQuoteRequestsPage() {
                         <div className="flex flex-wrap gap-2">
                           <Link
                             href={`/admin/custom-requests/${request.id}`}
-                            className="inline-flex rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                            className={actionButtonClass("review")}
                           >
                             View
                           </Link>
@@ -290,7 +291,7 @@ export default async function AdminQuoteRequestsPage() {
                           {activeQuote ? (
                             <Link
                               href={`/admin/quotes/${activeQuote.id}`}
-                              className="inline-flex rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                              className={actionButtonClass("review")}
                             >
                               Open Quote
                             </Link>

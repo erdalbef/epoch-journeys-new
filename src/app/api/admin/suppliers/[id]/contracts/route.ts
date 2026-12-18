@@ -1,12 +1,12 @@
 import {
-  Role,
   SupplierContractStatus,
 } from "@prisma/client";
-import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 
-import { authOptions } from "@/lib/authOptions";
 import { db } from "@/lib/db";
+import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
+import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
+import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 
 type Context = {
   params: Promise<{
@@ -152,25 +152,14 @@ export async function POST(
   context: Context,
 ) {
   try {
-    const session =
-      await getServerSession(
-        authOptions,
-      );
-
-    if (
-      !session?.user ||
-      session.user.role !==
-        Role.ADMIN
-    ) {
-      return NextResponse.json(
-        {
-          error:
-            "Unauthorized.",
-        },
-        {
-          status: 401,
-        },
-      );
+    const denied = await requireAdminApiAccess();
+    if (denied) return denied;
+    if (request.headers.get("sec-fetch-site") === "cross-site" ||
+        !isTrustedEpochAiOrigin(request.headers.get("origin"), process.env.NODE_ENV, process.env.EPOCH_ALLOWED_ORIGINS)) {
+      return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+    }
+    if (!(await isRequestWithinLimit(request, 64 * 1024))) {
+      return NextResponse.json({ error: "Contract request is too large." }, { status: 413 });
     }
 
     const {
@@ -208,11 +197,17 @@ export async function POST(
       );
     }
 
-    const body =
-      (await request.json()) as Record<
-        string,
-        unknown
-      >;
+    const raw: unknown = await request.json().catch(() => null);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return NextResponse.json({ error: "Invalid contract request." }, { status: 400 });
+    }
+    const body = raw as Record<string, unknown>;
+    // This endpoint supports metadata-only contracts. File evidence must come
+    // from the authenticated upload endpoint, not browser-supplied locations.
+    if (["documentUrl", "originalFileName", "storedFileName", "mimeType", "fileSize"]
+      .some(key => body[key] !== undefined && body[key] !== null)) {
+      return NextResponse.json({ error: "Use the supplier contract file upload to attach documents." }, { status: 400 });
+    }
 
     const title =
       text(
@@ -442,30 +437,11 @@ export async function POST(
                       body.balanceDueDaysBeforeArrival,
                     ),
 
-                  documentUrl:
-                    text(
-                      body.documentUrl,
-                    ),
-
-                  originalFileName:
-                    text(
-                      body.originalFileName,
-                    ),
-
-                  storedFileName:
-                    text(
-                      body.storedFileName,
-                    ),
-
-                  mimeType:
-                    text(
-                      body.mimeType,
-                    ),
-
-                  fileSize:
-                    optionalNonNegativeInteger(
-                      body.fileSize,
-                    ),
+                  documentUrl: null,
+                  originalFileName: null,
+                  storedFileName: null,
+                  mimeType: null,
+                  fileSize: null,
 
                   notes:
                     text(
@@ -532,15 +508,13 @@ export async function POST(
   } catch (error) {
     console.error(
       "SUPPLIER_CONTRACT_CREATE_ERROR",
-      error,
+      error instanceof Error ? error.name : "UnknownError",
     );
 
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "Could not save supplier contract.",
+          "Could not save supplier contract.",
       },
       {
         status: 500,

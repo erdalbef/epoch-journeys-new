@@ -1,5 +1,6 @@
 "use client"
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { useForm, useWatch } from "react-hook-form"
@@ -259,7 +260,7 @@ export default function QuoteRequestForm({
               <button
                 type="button"
                 onClick={addDestination}
-                className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+                className={actionButtonClass("review")}
               >
                 Add destination
               </button>
@@ -277,7 +278,7 @@ export default function QuoteRequestForm({
                   <button
                     type="button"
                     onClick={() => removeDestination(index)}
-                    className="rounded-md border px-3 py-2 text-sm hover:bg-muted"
+                    className={actionButtonClass("secondary")}
                     disabled={destinations.length === 1}
                   >
                     Remove
@@ -833,7 +834,7 @@ export default function QuoteRequestForm({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center rounded-md border px-5 py-2.5 text-sm font-medium hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {isPending ? "Submitting..." : "Submit Quote Request"}
         </button>

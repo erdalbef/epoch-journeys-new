@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -316,13 +317,13 @@ export default async function AdminBookingDetailPage({ params }: PageProps) {
           <ActionButton
             label="Operation Control"
             href={`/admin/bookings/${booking.id}/control`}
-            variant="secondary"
+            variant="review"
           />
 
           {booking.status === BookingStatus.CONFIRMED && (
             <Link
               href={`/admin/finance/sales-documents/create?bookingId=${encodeURIComponent(booking.id)}`}
-              className="rounded-md border border-[#001F3F] bg-[#001F3F] px-4 py-2 text-sm font-semibold text-white hover:bg-[#153754]"
+              className={actionButtonClass("review")}
             >
               Prepare Invoice from Booking
             </Link>
@@ -331,7 +332,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps) {
           {booking.quoteId ? (
             <Link
               href={`/admin/quotes/${booking.quoteId}`}
-              className="rounded-md bg-black px-4 py-2 text-sm font-medium text-white hover:bg-gray-800"
+              className={actionButtonClass("review")}
             >
               Open Quote
             </Link>
@@ -709,13 +710,13 @@ export default async function AdminBookingDetailPage({ params }: PageProps) {
               <ActionButton
                 label="Operation Control"
                 href={`/admin/bookings/${booking.id}/control`}
-                variant="secondary"
+                variant="review"
               />
 
               {booking.tourId ? (
                 <Link
                   href={`/admin/tours/${booking.tourId}/edit`}
-                  className="block rounded-lg border px-4 py-3 text-sm font-medium hover:bg-gray-50"
+                  className={actionButtonClass("review")}
                 >
                   Open Tour
                 </Link>
@@ -724,7 +725,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps) {
               {booking.departureDateId && booking.tourId ? (
                 <Link
                   href={`/admin/tours/${booking.tourId}/departures`}
-                  className="block rounded-lg border px-4 py-3 text-sm font-medium hover:bg-gray-50"
+                  className={actionButtonClass("review")}
                 >
                   Open Departures
                 </Link>
@@ -733,7 +734,7 @@ export default async function AdminBookingDetailPage({ params }: PageProps) {
               {booking.quoteId ? (
                 <Link
                   href={`/admin/quotes/${booking.quoteId}`}
-                  className="block rounded-lg border px-4 py-3 text-sm font-medium hover:bg-gray-50"
+                  className={actionButtonClass("review")}
                 >
                   Open Source Quote
                 </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -163,14 +164,14 @@ export default function BankAccountActions({ account }: Props) {
           <button
             type="button"
             onClick={() => setIsEditing(false)}
-            className="rounded-lg border px-3 py-2 text-sm"
+            className={actionButtonClass("secondary")}
           >
             Cancel
           </button>
 
           <button
             type="submit"
-            className="rounded-lg bg-[#8B0000] px-3 py-2 text-sm text-white"
+            className={actionButtonClass("confirm")}
           >
             Save
           </button>
@@ -184,7 +185,7 @@ export default function BankAccountActions({ account }: Props) {
       <button
         type="button"
         onClick={() => setIsEditing(true)}
-        className="text-blue-600 hover:underline"
+        className={actionButtonClass("review")}
       >
         Edit
       </button>
@@ -193,7 +194,7 @@ export default function BankAccountActions({ account }: Props) {
         <button
           type="button"
           onClick={setActiveAccount}
-          className="text-green-700 hover:underline"
+          className={actionButtonClass("confirm")}
         >
           Set Active
         </button>
@@ -202,7 +203,7 @@ export default function BankAccountActions({ account }: Props) {
       <button
         type="button"
         onClick={deleteAccount}
-        className="text-red-600 hover:underline"
+        className={actionButtonClass("danger")}
       >
         Delete
       </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 type Props = {
   tourId: string;
   tourTitle: string;
@@ -18,7 +19,7 @@ export default function DeleteTourButton({ tourId, tourTitle }: Props) {
     >
       <button
         type="submit"
-        className="text-sm text-red-600 hover:underline"
+        className={actionButtonClass("danger")}
       >
         Delete
       </button>

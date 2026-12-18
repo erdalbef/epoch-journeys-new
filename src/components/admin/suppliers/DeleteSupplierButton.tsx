@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -30,7 +31,7 @@ export default function DeleteSupplierButton({ id, name }: { id: string; name: s
 
   return <div className="flex flex-col items-end gap-2">
     <button type="button" disabled={working} onClick={() => { void deleteSupplier(); }}
-      className="rounded-xl border border-red-300 bg-white px-4 py-2.5 text-sm font-semibold text-red-800 disabled:opacity-50">
+      className={actionButtonClass("danger")}>
       {working ? "Deleting..." : "Delete Supplier"}
     </button>
     {error && <p role="alert" className="max-w-xs rounded-lg bg-red-50 p-2 text-right text-xs font-medium text-red-800">{error}</p>}

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -56,7 +57,7 @@ export default function GenerateQuotePdfButton({
         type="button"
         onClick={handleGenerate}
         disabled={loading}
-        className="rounded-md border px-4 py-2 text-sm disabled:opacity-50"
+        className={actionButtonClass("review")}
       >
         {loading ? "Generating..." : "Internal PDF"}
       </button>
@@ -66,7 +67,7 @@ export default function GenerateQuotePdfButton({
           href={pdfUrl}
           target="_blank"
           rel="noreferrer"
-          className="rounded-md border px-4 py-2 text-sm"
+          className={actionButtonClass("review")}
         >
           Open Internal PDF
         </a>

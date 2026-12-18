@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, useTransition } from "react";
 import { CustomRequestStatus } from "@prisma/client";
 
@@ -90,7 +91,7 @@ export default function UpdateRequestForm({
         type="button"
         onClick={handleSubmit}
         disabled={isPending}
-        className="rounded bg-[#8B0000] px-4 py-2 text-white hover:bg-[#6f0000] disabled:opacity-60"
+        className={actionButtonClass("confirm")}
       >
         {isPending ? "Saving..." : "Save Changes"}
       </button>

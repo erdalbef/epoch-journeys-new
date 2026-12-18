@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { Plus, Trash2 } from "lucide-react";
 
 export type QuoteItemType =
@@ -106,7 +107,7 @@ export default function QuoteItemsSection({ items, onChange }: Props) {
         <button
           type="button"
           onClick={addItem}
-          className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium hover:bg-slate-50"
+          className={actionButtonClass("review")}
         >
           <Plus className="h-4 w-4" />
           Add Item
@@ -136,7 +137,7 @@ export default function QuoteItemsSection({ items, onChange }: Props) {
                   type="button"
                   onClick={() => removeItem(item.id)}
                   disabled={items.length === 1}
-                  className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className={actionButtonClass("secondary")}
                 >
                   <Trash2 className="h-4 w-4" />
                   Remove

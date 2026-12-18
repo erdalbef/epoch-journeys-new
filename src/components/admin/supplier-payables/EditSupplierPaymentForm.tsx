@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -477,7 +478,7 @@ export default function EditSupplierPaymentForm({
               window.open(url, "_blank", "noopener,noreferrer");
               window.setTimeout(() => URL.revokeObjectURL(url), 60000);
             }}
-            className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"
+            className={actionButtonClass("review") + " mt-2"}
           >
             <ExternalLink className="h-4 w-4" />
             View Selected Proof
@@ -511,7 +512,7 @@ export default function EditSupplierPaymentForm({
           onClick={() =>
             router.push(`/admin/supplier-payables/${payable.id}`)
           }
-          className="rounded-xl border px-4 py-2.5 text-sm font-semibold"
+          className={actionButtonClass("secondary")}
         >
           Cancel
         </button>
@@ -519,7 +520,7 @@ export default function EditSupplierPaymentForm({
         <button
           type="submit"
           disabled={loading}
-          className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#6f0000] disabled:opacity-50"
+          className={actionButtonClass("confirm")}
         >
           {loading ? "Saving..." : "Save Changes"}
         </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef } from "react";
 
 type Props = {
@@ -215,7 +216,7 @@ export default function PolicySelector({
             STANDARD_CANCELLATION
           )
         }
-        className="rounded-md bg-[#001F3F] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0A2B50]"
+        className={actionButtonClass("review")}
       >
         Recalculate Epoch Standard
       </button>

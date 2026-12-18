@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -1461,7 +1462,7 @@ export default async function ProfitabilityPage({
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
-              className={primaryButton}
+              className={actionButtonClass("review")}
             >
               Apply Filters
             </button>

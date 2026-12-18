@@ -52,3 +52,17 @@ describe("review saved financial documents route", () => {
     expect(reviewSavedDocuments).toHaveBeenCalledWith(2026, 9, "accounting-admin");
   });
 });
+
+it("allows the local development review without changing the production auth URL",async()=>{
+  vi.stubEnv("NODE_ENV","development");vi.stubEnv("NEXTAUTH_URL",origin);
+  vi.mocked(requireAdminApiAccess).mockResolvedValue(null);
+  vi.mocked(getServerSession).mockResolvedValue({user:{id:"accounting-admin"}});
+  vi.mocked(reviewSavedDocuments).mockResolvedValueOnce({movementCount:3} as never);
+  const r=await POST(new Request("http://localhost:3000/api/admin/accounting/review-saved-documents?year=2026&month=9&scope=finance",{method:"POST",headers:{origin:"http://localhost:3000","sec-fetch-site":"same-origin"}}));
+  expect(r.status).toBe(200);expect(reviewSavedDocuments).toHaveBeenCalledWith(2026,9,"accounting-admin",true);
+});
+it("blocks a cross-site request even when its origin value is allowlisted",async()=>{
+  vi.stubEnv("NODE_ENV","development");vi.mocked(requireAdminApiAccess).mockResolvedValue(null);
+  expect((await POST(new Request("http://localhost:3000/api/admin/accounting/review-saved-documents?year=2026&month=9",{method:"POST",headers:{origin:"http://localhost:3000","sec-fetch-site":"cross-site"}}))).status).toBe(403);
+  expect(reviewSavedDocuments).not.toHaveBeenCalled();
+});

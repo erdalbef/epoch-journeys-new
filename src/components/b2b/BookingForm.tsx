@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PricingType, RoomType } from "@prisma/client";
@@ -858,7 +859,7 @@ export default function BookingForm({
           !roomingMatchesPassengers ||
           !pricingResult.ok
         }
-        className="rounded-lg bg-red-700 px-5 py-3 text-sm font-medium text-white transition hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className={actionButtonClass("confirm")}
       >
         {isSubmitting ? "Creating Booking..." : "Create Booking"}
       </button>

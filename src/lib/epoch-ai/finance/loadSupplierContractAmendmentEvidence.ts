@@ -10,6 +10,8 @@ import { readWordDocument } from "@/lib/documents/readOfficeDocument";
 import { extractSupplierInformation } from "./extractSupplierInformation";
 import { compareSupplierInformation } from "./compareSupplierInformation";
 import { buildSupplierEnrichmentProposals } from "./buildSupplierEnrichmentProposals";
+import { classifySupplierDocument } from "./classifySupplierDocument";
+import { buildSupplierLegalEntityReview } from "./supplierLegalEntityReview";
 
 const MAX_ANALYSIS_BYTES = 4 * 1024 * 1024;
 const recordId = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -229,6 +231,11 @@ export async function loadSupplierContractAmendmentEvidence(
       comparison.comparisons,
     );
 
+    const classification = classifySupplierDocument(text, "CONTRACT");
+    const legalEntityReview = buildSupplierLegalEntityReview(comparison.comparisons,
+      classification.classificationStatus === "CANDIDATE"
+        ? { suggestedKind: classification.suggestedKind, classificationStatus: "CANDIDATE" } : null);
+
     return {
       ok: true as const,
       supplierId,
@@ -245,6 +252,8 @@ export async function loadSupplierContractAmendmentEvidence(
       sourceFingerprint,
 
       enrichment,
+      legalEntityReview,
+      verificationDocumentKind: classification.classificationStatus === "CANDIDATE" ? classification.suggestedKind : null,
       extractionLimited:
         extracted.previewLimited ||
         extracted.candidateLimitReached,

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -44,7 +45,7 @@ export default function ConvertQuoteButton({ quoteId }: { quoteId: string }) {
     <button
       onClick={handleConvert}
       disabled={loading}
-      className="text-emerald-700 hover:underline disabled:opacity-50"
+      className={actionButtonClass("confirm")}
     >
       {loading ? "Converting..." : "Convert"}
     </button>

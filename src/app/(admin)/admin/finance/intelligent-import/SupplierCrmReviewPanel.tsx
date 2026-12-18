@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import SupplierDocumentReviewPanel from "./SupplierDocumentReviewPanel";
@@ -188,7 +189,7 @@ export default function SupplierCrmReviewPanel({
         type="button"
         disabled={busy || !validName}
         onClick={search}
-        className="rounded-md border bg-white px-4 py-2 font-medium disabled:opacity-50"
+        className={actionButtonClass("review")}
       >
         {busy ? "Searching..." : "Search Supplier CRM"}
       </button>
@@ -359,7 +360,7 @@ export default function SupplierCrmReviewPanel({
                   href={`/admin/suppliers/${encodeURIComponent(supplier.id)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-blue-700 underline"
+                  className={actionButtonClass("review")}
                 >
                   Review Supplier CRM Record
                 </a>

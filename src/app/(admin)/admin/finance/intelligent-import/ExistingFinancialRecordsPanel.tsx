@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useRef, useState } from "react";
 import type { ExistingFinancialRecordReview } from "@/lib/epoch-ai/finance/existingFinancialRecords";
 
@@ -268,7 +269,7 @@ export default function ExistingFinancialRecordsPanel({
         type="button"
         disabled={busy || !validReference}
         onClick={search}
-        className="rounded-lg bg-[#8B0000] px-4 py-2 font-medium text-white disabled:bg-slate-300 disabled:text-slate-600"
+        className={actionButtonClass("review")}
       >
         {busy ? "Searching..." : "Search Existing Financial Records"}
       </button>
@@ -476,7 +477,7 @@ export default function ExistingFinancialRecordsPanel({
                 onRetainNext();
               }
             }}
-            className="rounded-lg bg-[#8B0000] px-4 py-2 font-medium text-white disabled:bg-slate-300 disabled:text-slate-600"
+            className={actionButtonClass("review")}
           >
             Retain Draft and Select Next Invoice
           </button>

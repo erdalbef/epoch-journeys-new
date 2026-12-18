@@ -1,4 +1,5 @@
 "use client";
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 export function SupportAdminActions({id, initialStatus}: {id:string;initialStatus:string}) {
@@ -22,9 +23,9 @@ export function SupportAdminActions({id, initialStatus}: {id:string;initialStatu
     <p className="text-sm text-slate-600">AI-generated text is a draft only. Review it and paste the final wording into the Support conversation below. Nothing is sent automatically.</p>
     <div className="flex flex-wrap gap-3">
       {["OPEN","IN_PROGRESS","RESOLVED"].map(s=><button key={s} disabled={busy||status===s} onClick={()=>changeStatus(s)} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-40">{s.replaceAll("_"," ")}</button>)}
-      <button disabled={busy} onClick={generateDraft} className="rounded-lg bg-red-900 px-4 py-2 text-sm text-white disabled:opacity-40">Draft reply with Epoch AI</button>
+      <button disabled={busy} onClick={generateDraft} className={actionButtonClass("review")}>Draft reply with Epoch AI</button>
     </div>
-    {draft&&<div><label className="block font-semibold text-sm mb-2">Review AI suggestion — not sent</label><textarea className="w-full rounded-lg border p-3 text-sm" rows={9} value={draft} onChange={e=>setDraft(e.target.value)}/><button className="rounded-lg border px-3 py-2 text-sm" onClick={()=>navigator.clipboard.writeText(draft)}>Copy draft</button></div>}
+    {draft&&<div><label className="block font-semibold text-sm mb-2">Review AI suggestion — not sent</label><textarea className="w-full rounded-lg border p-3 text-sm" rows={9} value={draft} onChange={e=>setDraft(e.target.value)}/><button className={actionButtonClass("review")} onClick={()=>navigator.clipboard.writeText(draft)}>Copy draft</button></div>}
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -288,7 +289,7 @@ export default async function AccountingCashPage({
         <div className="flex flex-wrap gap-2">
           <Link
             href={cashDocumentHref}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#8B0000] hover:text-[#8B0000]"
+            className={actionButtonClass("review")}
           >
             <FileUp className="h-4 w-4" />
             Upload Supporting Document
@@ -675,7 +676,7 @@ export default async function AccountingCashPage({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#6f0000]"
+                className={actionButtonClass("confirm")}
               >
                 <ReceiptText className="h-4 w-4" />
                 Record Cash Transaction

@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
 import {
@@ -152,11 +153,11 @@ export default function StandardServicesManager() {
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={beginOtherExtra}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#8B0000] bg-white px-5 py-2.5 text-sm font-semibold text-[#8B0000]">
+          className={actionButtonClass("review")}>
           <Plus className="h-4 w-4"/> Add Other Extra
         </button>
         <button type="button" onClick={beginCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white">
+          className={actionButtonClass("review")}>
           <Plus className="h-4 w-4"/> New service
         </button>
       </div>
@@ -239,7 +240,7 @@ export default function StandardServicesManager() {
         <Field label="Currency"><select className={inputClass} value={form.currency} onChange={e => update("currency", e.target.value)}>{["EUR", "USD", "GBP", "TRY", "BGN"].map(x => <option key={x}>{x}</option>)}</select></Field>
         <Field label="Status"><select className={inputClass} value={form.isActive ? "active" : "inactive"} onChange={e => update("isActive", e.target.value === "active")}><option value="active">Active</option><option value="inactive">Inactive</option></select></Field>
         <div className="md:col-span-3"><Field label="Notes (optional)"><textarea rows={2} maxLength={2000} className={inputClass} value={form.notes} onChange={e => update("notes", e.target.value)} placeholder="Supplier-inclusive items, price assumptions, conditions..."/></Field></div>
-        <div className="flex gap-3 md:col-span-3"><button disabled={busy} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#001F3F] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"><Check className="h-4 w-4"/>Save service</button><button type="button" onClick={() => setFormOpen(false)} className="rounded-lg border px-5 py-2">Cancel</button></div>
+        <div className="flex gap-3 md:col-span-3"><button disabled={busy} type="submit" className={actionButtonClass("confirm")}><Check className="h-4 w-4"/>Save service</button><button type="button" onClick={() => setFormOpen(false)} className={actionButtonClass("secondary")}>Cancel</button></div>
       </form>
     </section>}
     <section className="overflow-hidden rounded-2xl border bg-white shadow-sm">
@@ -247,11 +248,11 @@ export default function StandardServicesManager() {
         <div className="relative min-w-48 flex-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"/>
           <input className={`${inputClass} pl-9`} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search service or category"/></div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showInactive} onChange={e => setShowInactive(e.target.checked)}/> Show inactive</label>
-        <button type="button" onClick={() => void refresh()} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm"><RefreshCw className="h-4 w-4"/> Refresh</button>
+        <button type="button" onClick={() => void refresh()} disabled={loading} className={actionButtonClass("review")}><RefreshCw className="h-4 w-4"/> Refresh</button>
       </div>
       <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-600"><tr><th className="px-4 py-3">Service</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Rate unit</th><th className="px-4 py-3">Standard price</th><th className="px-4 py-3">Status</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
-        <tbody>{visible.map(item => <tr key={item.id} className="border-t"><td className="px-4 py-3"><strong>{item.name}</strong>{item.notes && <p className="max-w-xs truncate text-xs text-slate-500">{item.notes}</p>}</td><td className="px-4 py-3">{SERVICE_CATEGORY_LABELS[item.category]}</td><td className="px-4 py-3">{SERVICE_UNIT_LABELS[item.unit]}</td><td className="px-4 py-3 font-semibold">{item.price === null ? "Unverified" : `${item.currency} ${item.price.toFixed(2)}`}</td><td className="px-4 py-3">{item.isActive ? "Active" : "Inactive"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => beginEdit(item)} className="inline-flex items-center gap-1 text-[#001F3F]"><Pencil className="h-4 w-4"/>Edit</button><button type="button" disabled={busy} onClick={() => void write({ ...fromItem(item), isActive: !item.isActive }, item.id)} className="ml-4 text-slate-600">{item.isActive ? "Deactivate" : "Activate"}</button></td></tr>)}
+        <tbody>{visible.map(item => <tr key={item.id} className="border-t"><td className="px-4 py-3"><strong>{item.name}</strong>{item.notes && <p className="max-w-xs truncate text-xs text-slate-500">{item.notes}</p>}</td><td className="px-4 py-3">{SERVICE_CATEGORY_LABELS[item.category]}</td><td className="px-4 py-3">{SERVICE_UNIT_LABELS[item.unit]}</td><td className="px-4 py-3 font-semibold">{item.price === null ? "Unverified" : `${item.currency} ${item.price.toFixed(2)}`}</td><td className="px-4 py-3">{item.isActive ? "Active" : "Inactive"}</td><td className="px-4 py-3 text-right"><button type="button" onClick={() => beginEdit(item)} className={actionButtonClass("review")}><Pencil className="h-4 w-4"/>Edit</button><button type="button" disabled={busy} onClick={() => void write({ ...fromItem(item), isActive: !item.isActive }, item.id)} className={actionButtonClass(item.isActive ? "attention" : "confirm") + " ml-4"}>{item.isActive ? "Deactivate" : "Activate"}</button></td></tr>)}
           {loading && <tr><td colSpan={6} className="p-8 text-center text-slate-500">Loading standard rates...</td></tr>}
           {!loading && !visible.length && <tr><td colSpan={6} className="p-8 text-center text-slate-500">No services to show. Choose New service to set your first standard rate.</td></tr>}
         </tbody></table></div>

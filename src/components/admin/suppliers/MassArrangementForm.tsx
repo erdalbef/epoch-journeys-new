@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -115,6 +116,6 @@ export default function MassArrangementForm({
       </div>
     </section>
 
-    <div className="flex justify-end"><button disabled={saving} className="rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving..." : "Create Mass Arrangement"}</button></div>
+    <div className="flex justify-end"><button disabled={saving} className={actionButtonClass("confirm")}>{saving ? "Saving..." : "Create Mass Arrangement"}</button></div>
   </form>;
 }

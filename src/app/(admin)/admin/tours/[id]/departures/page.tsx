@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DepartureStatus, Season } from "@prisma/client";
@@ -400,7 +401,7 @@ export default async function AdminTourDeparturesPage({
           <div className="md:col-span-2 xl:col-span-4">
             <button
               type="submit"
-              className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+              className={actionButtonClass("confirm")}
             >
               Add Departure
             </button>
@@ -660,7 +661,7 @@ export default async function AdminTourDeparturesPage({
                   <div className="md:col-span-2 xl:col-span-4 flex flex-wrap gap-3">
                     <button
                       type="submit"
-                      className="rounded bg-[#001F3F] px-4 py-2 text-white hover:bg-[#001733]"
+                      className={actionButtonClass("confirm")}
                     >
                       Update Departure
                     </button>
@@ -672,11 +673,7 @@ export default async function AdminTourDeparturesPage({
                     <button
                       type="submit"
                       disabled={hasBookings}
-                      className={`rounded px-4 py-2 text-white ${
-                        hasBookings
-                          ? "cursor-not-allowed bg-gray-400"
-                          : "bg-red-700 hover:bg-red-800"
-                      }`}
+                      className={actionButtonClass("danger")}
                     >
                       {hasBookings
                         ? "Cannot Delete — Has Bookings"

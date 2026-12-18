@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -93,7 +94,7 @@ export default function QuoteDetailActions({
           <button
             onClick={() => handleGenerate("internal")}
             disabled={!!loading}
-            className="rounded bg-black px-3 py-1 text-sm text-white disabled:opacity-50"
+            className={actionButtonClass("review")}
           >
             {loading === "internal" ? "Generating..." : "Generate"}
           </button>
@@ -118,7 +119,7 @@ export default function QuoteDetailActions({
             <button
               onClick={() => handleGenerate("agent")}
               disabled={!!loading}
-              className="rounded bg-red-800 px-3 py-1 text-sm text-white disabled:opacity-50"
+              className={actionButtonClass("review")}
             >
               {loading === "agent" ? "Generating..." : "Generate"}
             </button>
@@ -126,7 +127,7 @@ export default function QuoteDetailActions({
             <button
               onClick={handleSend}
               disabled={!!loading}
-              className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+              className={actionButtonClass("attention")}
             >
               {loading === "send-agent" ? "Sending..." : "Send Email"}
             </button>

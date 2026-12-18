@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState, type FormEvent } from "react";
 import { FileDown, Loader2 } from "lucide-react";
 
@@ -83,7 +84,7 @@ export default function DocumentConverter() {
               {targets.map((format) => <option key={format} value={format}>{formatLabels[format]}</option>)}
             </select>
             <button type="submit" disabled={busy}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#001F3F] px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">
+              className={actionButtonClass("review")}>
               {busy && <Loader2 className="h-3 w-3 animate-spin" />}
               {busy ? "Converting…" : "Convert and download"}
             </button>

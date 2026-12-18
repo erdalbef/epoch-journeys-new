@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 
@@ -75,7 +76,7 @@ export default function SavedDocumentReviewPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold text-[#0B1F3A]">Epoch AI saved document review</h4>
         <button type="button" disabled={busy} onClick={() => void runReview()}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 font-semibold text-[#8B0000] disabled:opacity-60">
+          className={actionButtonClass("review")}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           {busy ? "Reviewing…" : review ? "Run review again" : "Review saved documents"}
         </button>

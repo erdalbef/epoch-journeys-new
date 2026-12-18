@@ -1,5 +1,6 @@
 "use client";
 
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   useRef,
   useState,
@@ -1044,7 +1045,7 @@ export default function SupplierPayableActions({
                       const url = URL.createObjectURL(paymentProof);
                       window.open(url, "_blank", "noopener,noreferrer");
                       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-                    }} className="inline-flex h-9 items-center rounded-lg border border-slate-200 px-3 text-sm font-semibold text-[#001F3F] hover:bg-slate-50">
+                    }} className={actionButtonClass("review")}>
                       View Document
                     </button>
                     <button type="button" onClick={() => setPaymentProof(null)}
@@ -1061,7 +1062,7 @@ export default function SupplierPayableActions({
               disabled={
                 loading
               }
-              className="mt-5 rounded-xl bg-[#8B0000] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#760000] disabled:opacity-50"
+              className={actionButtonClass("confirm") + " mt-5"}
             >
               {loading
                 ? "Recording..."
@@ -1213,13 +1214,7 @@ function Button({
       onClick={
         onClick
       }
-      className={`rounded-xl px-4 py-2 text-sm font-semibold disabled:opacity-50 ${
-        primary
-          ? "bg-[#001F3F] text-white"
-          : danger
-            ? "bg-red-50 text-red-700"
-            : "border border-slate-200 bg-white text-slate-700"
-      }`}
+      className={actionButtonClass(danger ? "danger" : primary ? "confirm" : label === "Reject" || label === "Submit for Approval" ? "attention" : "secondary")}
     >
       {label}
     </button>

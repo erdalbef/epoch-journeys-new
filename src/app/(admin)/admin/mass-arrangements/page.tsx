@@ -1,3 +1,4 @@
+import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { Church, Plus } from "lucide-react";
 import { db } from "@/lib/db";
@@ -24,7 +25,7 @@ export default async function MassArrangementsPage() {
           <h1 className="mt-1 text-3xl font-bold text-slate-950">Mass Arrangements</h1>
           <p className="mt-2 text-sm text-slate-500">Track requested and confirmed Masses, sacristy contacts, celebrants, donations and access notes.</p>
         </div>
-        <Link href="/admin/mass-arrangements/new" className="inline-flex items-center gap-2 rounded-xl bg-[#8B0000] px-4 py-2.5 text-sm font-semibold text-white">
+        <Link href="/admin/mass-arrangements/new" className={actionButtonClass("review")}>
           <Plus className="h-4 w-4"/> New Arrangement
         </Link>
       </div>

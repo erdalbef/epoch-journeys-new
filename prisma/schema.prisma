@@ -91,6 +91,13 @@ model User {
   supplierProfileAmendmentsPrepared SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentPreparedBy")
   supplierProfileAmendmentsApproved SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentApprovedBy")
   supplierProfileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventActor")
+  supplierLegalEntitiesCreated SupplierLegalEntity[] @relation("SLECreator")
+  supplierLegalEntitiesVerified SupplierLegalEntity[] @relation("SLEVerifier")
+  supplierLegalTaxRegistrationsCreated SupplierLegalEntityTaxRegistration[] @relation("SLETaxCreator")
+  supplierLegalTaxRegistrationsVerified SupplierLegalEntityTaxRegistration[] @relation("SLETaxVerifier")
+  supplierLegalRoleAssignmentsCreated SupplierLegalEntityRoleAssignment[] @relation("SLERoleCreator")
+  supplierLegalRoleAssignmentsVerified SupplierLegalEntityRoleAssignment[] @relation("SLERoleVerifier")
+  supplierLegalEntityAuditEvents SupplierLegalEntityAuditEvent[] @relation("SLEAuditActor")
 }
 
 model Tour {
@@ -1583,6 +1590,7 @@ model FinanceDocument {
   commercialEvidenceAcceptances SupplierCommercialEvidence[] @relation("CommercialEvidenceAcceptanceDocument")
   supplierProfileAmendmentProposals SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentProposalSourceDocument")
   supplierProfileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventSourceDocument")
+  legalEntityAuditEvidence SupplierLegalEntityAuditEvent[]
 }
 
 model SalesDocument {
@@ -1819,6 +1827,7 @@ model Supplier {
   commercialEvidence SupplierCommercialEvidence[]
   profileAmendmentProposals SupplierProfileAmendmentProposal[]
   profileAmendmentEvents SupplierProfileAmendmentEvent[]
+  legalEntityRoleAssignments SupplierLegalEntityRoleAssignment[]
 }
 
 model SupplierContact {
@@ -1904,6 +1913,7 @@ model SupplierContract {
   commercialEvidence SupplierCommercialEvidence[]
   profileAmendmentProposals SupplierProfileAmendmentProposal[] @relation("SupplierProfileAmendmentProposalSourceContract")
   profileAmendmentEvents SupplierProfileAmendmentEvent[] @relation("SupplierProfileAmendmentEventSourceContract")
+  legalEntityAuditEvidence SupplierLegalEntityAuditEvent[]
 }
 
 model SupplierContractPaymentSchedule {
@@ -2997,6 +3007,7 @@ model SupplierCommercialEvidence {
   @@index([previousEvidenceId])
   @@index([recordedById])
   @@index([reviewedById])
+  legalEntityAuditEvidence SupplierLegalEntityAuditEvent[]
 }
 
 
@@ -3134,4 +3145,169 @@ model SupplierProfileAmendmentEvent {
   @@index([sourceContractId])
   @@index([sourceFinanceDocumentId])
   @@unique([proposalId, eventType], map: "SupplierAmendmentEvent_one_event_type")
+}
+
+// Supplier CRM Stage 1F: separate legal identity from operational supplier / commercial group.
+
+enum SupplierLegalEntityRecordStatus {
+  DRAFT
+  VERIFIED
+  RETIRED
+}
+
+enum SupplierLegalEntityRole {
+  CONTRACTING
+  INVOICING
+  PAYMENT_BENEFICIARY
+}
+
+enum SupplierLegalEntityTaxKind {
+  VAT
+  OTHER_TAX_ID
+}
+
+enum SupplierLegalEntityVerificationMethod {
+  OFFICIAL_REGISTRY
+  OFFICIAL_REGISTRATION_DOCUMENT
+  VERIFIED_COMMERCIAL_DOCUMENT
+  INDEPENDENT_SUPPLIER_CONFIRMATION
+  INDEPENDENT_PAYMENT_VERIFICATION
+}
+
+enum SupplierLegalEntityAuditTarget {
+  ENTITY
+  TAX_REGISTRATION
+  ROLE_ASSIGNMENT
+}
+
+enum SupplierLegalEntityAuditAction {
+  CREATED
+  VERIFIED
+  AMENDED
+  RETIRED
+}
+
+model SupplierLegalEntity {
+  id String @id @default(cuid())
+  legalName String @db.VarChar(250)
+  registrationCountryCode String? @db.VarChar(2)
+  companyRegistrationNumber String? @db.VarChar(100)
+  registeredAddress String? @db.VarChar(500)
+  registeredCity String? @db.VarChar(120)
+  registeredPostalCode String? @db.VarChar(40)
+  registeredCountryCode String? @db.VarChar(2)
+  invoiceAddress String? @db.VarChar(500)
+  invoiceCity String? @db.VarChar(120)
+  invoicePostalCode String? @db.VarChar(40)
+  invoiceCountryCode String? @db.VarChar(2)
+  status SupplierLegalEntityRecordStatus @default(DRAFT)
+  createdById String
+  verifiedById String?
+  verifiedAt DateTime? @db.Timestamptz(6)
+  verificationMethod SupplierLegalEntityVerificationMethod?
+  verificationReference String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  createdBy User @relation("SLECreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLE_created_by_fk")
+  verifiedBy User? @relation("SLEVerifier", fields: [verifiedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLE_verified_by_fk")
+  taxRegistrations SupplierLegalEntityTaxRegistration[]
+  roleAssignments SupplierLegalEntityRoleAssignment[]
+  auditEvents SupplierLegalEntityAuditEvent[]
+
+  @@index([legalName], map: "SLE_legal_name_idx")
+  @@index([registrationCountryCode, companyRegistrationNumber], map: "SLE_registration_idx")
+  @@index([status], map: "SLE_status_idx")
+  @@index([createdById], map: "SLE_created_by_idx")
+  @@index([verifiedById], map: "SLE_verified_by_idx")
+}
+
+model SupplierLegalEntityTaxRegistration {
+  id String @id @default(cuid())
+  legalEntityId String
+  jurisdictionCode String @db.VarChar(2)
+  taxKind SupplierLegalEntityTaxKind
+  taxNumber String @db.VarChar(120)
+  normalizedNumber String @db.VarChar(120)
+  status SupplierLegalEntityRecordStatus @default(DRAFT)
+  createdById String
+  verifiedById String?
+  verifiedAt DateTime? @db.Timestamptz(6)
+  verificationMethod SupplierLegalEntityVerificationMethod?
+  verificationReference String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  legalEntity SupplierLegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLETax_entity_fk")
+  createdBy User @relation("SLETaxCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLETax_created_by_fk")
+  verifiedBy User? @relation("SLETaxVerifier", fields: [verifiedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLETax_verified_by_fk")
+  auditEvents SupplierLegalEntityAuditEvent[]
+
+  @@unique([jurisdictionCode, taxKind, normalizedNumber], map: "SLETax_identity_key")
+  @@index([legalEntityId, status], map: "SLETax_entity_status_idx")
+  @@index([createdById], map: "SLETax_created_by_idx")
+  @@index([verifiedById], map: "SLETax_verified_by_idx")
+}
+
+model SupplierLegalEntityRoleAssignment {
+  id String @id @default(cuid())
+  supplierId String
+  legalEntityId String
+  role SupplierLegalEntityRole
+  status SupplierLegalEntityRecordStatus @default(DRAFT)
+  createdById String
+  verifiedById String?
+  verifiedAt DateTime? @db.Timestamptz(6)
+  verificationMethod SupplierLegalEntityVerificationMethod?
+  verificationReference String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLERole_supplier_fk")
+  legalEntity SupplierLegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLERole_entity_fk")
+  createdBy User @relation("SLERoleCreator", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLERole_created_by_fk")
+  verifiedBy User? @relation("SLERoleVerifier", fields: [verifiedById], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLERole_verified_by_fk")
+  auditEvents SupplierLegalEntityAuditEvent[]
+
+  @@unique([supplierId, legalEntityId, role], map: "SLERole_entity_role_key")
+  @@index([supplierId, role, status], map: "SLERole_supplier_role_idx")
+  @@index([legalEntityId, status], map: "SLERole_entity_status_idx")
+  @@index([createdById], map: "SLERole_created_by_idx")
+  @@index([verifiedById], map: "SLERole_verified_by_idx")
+}
+
+model SupplierLegalEntityAuditEvent {
+  id String @id @default(cuid())
+  legalEntityId String
+  taxRegistrationId String?
+  roleAssignmentId String?
+  actorId String
+  target SupplierLegalEntityAuditTarget
+  action SupplierLegalEntityAuditAction
+  previousValues Json?
+  newValues Json?
+  sourceCommercialEvidenceId String?
+  sourceContractId String?
+  sourceFinanceDocumentId String?
+  sourceReference String? @db.VarChar(500)
+  sourceFingerprint String? @db.VarChar(64)
+  verificationMethod SupplierLegalEntityVerificationMethod?
+  verificationReference String? @db.VarChar(500)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  legalEntity SupplierLegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_entity_fk")
+  taxRegistration SupplierLegalEntityTaxRegistration? @relation(fields: [taxRegistrationId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_tax_fk")
+  roleAssignment SupplierLegalEntityRoleAssignment? @relation(fields: [roleAssignmentId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_role_fk")
+  actor User @relation("SLEAuditActor", fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_actor_fk")
+  sourceCommercialEvidence SupplierCommercialEvidence? @relation(fields: [sourceCommercialEvidenceId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_commercial_fk")
+  sourceContract SupplierContract? @relation(fields: [sourceContractId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_contract_fk")
+  sourceFinanceDocument FinanceDocument? @relation(fields: [sourceFinanceDocumentId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "SLEAudit_document_fk")
+
+  @@index([legalEntityId, createdAt], map: "SLEAudit_entity_time_idx")
+  @@index([taxRegistrationId, createdAt], map: "SLEAudit_tax_time_idx")
+  @@index([roleAssignmentId, createdAt], map: "SLEAudit_role_time_idx")
+  @@index([actorId, createdAt], map: "SLEAudit_actor_time_idx")
+  @@index([sourceCommercialEvidenceId], map: "SLEAudit_commercial_idx")
+  @@index([sourceContractId], map: "SLEAudit_contract_idx")
+  @@index([sourceFinanceDocumentId], map: "SLEAudit_document_idx")
 }
