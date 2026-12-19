@@ -17,6 +17,7 @@ export type Hint = {
   kind: Kind;
   source: string;
   reference?: string;
+  invoiceRef?: string;
   pick?: boolean;
 };
 type Signal = Exclude<Kind, "duplicate" | "blocked">;
@@ -92,6 +93,13 @@ export function pageHint(text: string): Hint {
   return {
     kind,
     source: "PDF page 1",
+    // Very short invoice numbers recur across suppliers. Do not use them for local pairing.
+    ...(kind === "invoice" &&
+    ref &&
+    ref.replace(/[^a-z0-9]/gi, "").length >= 4 &&
+    /\d/.test(ref)
+      ? { invoiceRef: ref }
+      : {}),
     ...(kind === "proof" && ref && /\d/.test(ref) ? { reference: ref } : {}),
   };
 }

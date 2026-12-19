@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { actionButtonClass as button } from "@/components/shared/button/actionButtonStyles";
+import {supplierSummary} from "@/lib/epoch-ai/finance/importRecommendations";
 import { openSample, type ReviewItem } from "@/lib/epoch-ai/finance/batchReview";
 import {
   company,
@@ -29,6 +30,8 @@ const fields = [
   "serviceDescription",
 ] as const;
 type Props = {
+  batchClue?: { reference:string; peer?:string; warning?:string };
+  batchWarning?: string;
   suggestedRef?: string;
   checks?: Checks;
   edit: () => void;
@@ -48,7 +51,7 @@ const common = {
   cache: "no-store",
 } as const;
 const uncertain = "Save not confirmed. Check Supplier Payables and Finance Documents before trying again.";
-export default function PayableFiling({ item, suggestedRef, sample, back, done, checks, onChecks, edit }: Props) {
+export default function PayableFiling({ batchClue,batchWarning,item, suggestedRef, sample, back, done, checks, onChecks, edit }: Props) {
   const { row } = item;
   const d = sample?.draft;
   const [number, setNumber] = useState(d?.invoiceNumber || (!sample && suggestedRef) || "");
@@ -293,6 +296,12 @@ export default function PayableFiling({ item, suggestedRef, sample, back, done, 
           )}
         </div>
       </div>
+      {!saved && (batchClue||batchWarning||sample) && <div className="space-y-1 rounded-lg bg-slate-50 p-3 text-sm">
+        {sample&&<p className="break-words">{supplierSummary(sample,evidence)}</p>}
+        {batchWarning&&<p className="font-semibold text-amber-900">Batch check · {batchWarning}</p>}
+        {batchClue?.warning&&<p className="font-semibold text-amber-900">{batchClue.warning}</p>}
+        {batchClue?.peer&&number.trim()===batchClue.reference&&<p className="break-all text-blue-950">Same reference in {batchClue.peer} · {batchClue.reference}. Compare the originals. Payment and reconciliation require separate checks.</p>}
+      </div>}
       {saved ? (
         <div role="status" className="space-y-2 rounded-lg bg-emerald-50 p-4 text-emerald-950">
           <p>

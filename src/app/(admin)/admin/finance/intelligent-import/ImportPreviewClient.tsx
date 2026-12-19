@@ -1,6 +1,7 @@
 "use client";
 
 import MixedBatch from "./MixedBatch";
+import {evidenceClues} from "@/lib/epoch-ai/finance/importRecommendations";
 import { canChoose,classify,draftKind,pageScanner,pickInvoices,type Hint,type Kind } from "@/lib/epoch-ai/finance/mixedBatch";
 import { readFirstPage } from "@/lib/epoch-ai/finance/localImportPage";
 import { singleInvoice } from "@/lib/epoch-ai/finance/filingAdvice";
@@ -159,8 +160,15 @@ export default function ImportPreviewClient() {
     const {row,key,reason}=item;
     const saved=!reason?drafts.get(key):undefined;
     const repeat=!!saved&&jobs.some(j=>j.item.key!==key&&j.saved&&keyRef(j.saved.draft.invoiceNumber||"")===keyRef(saved.draft.invoiceNumber||""));
-    return {item,hint:reason?classify(item):hints.get(key)!,saved,repeat,decision:saved?decisions.get(key):null,filed:filed.get(row.sha256)};
+    const hint=reason?classify(item):hints.get(key)!;
+    const local=saved?classify(item,pages.get(row.sha256)):undefined;
+    return {item,hint:local?.invoiceRef?{...hint,invoiceRef:local.invoiceRef}:hint,saved,repeat,checks:saved?checks.get(key):undefined,
+      decision:saved?decisions.get(key):null,filed:filed.get(row.sha256)};
   }):[];
+
+  const batchClues=mixed?evidenceClues(mixedRows):new Map<string,never>();
+  const filingRow=filing?mixedRows.find(r=>r.item.key===filing.key&&!r.item.reason):undefined;
+  const filingClue=filingRow?batchClues.get(filingRow.item.key):undefined;
 
   function clearFilters() {
     setQuery(""); setKind(""); setStatus("");
@@ -267,6 +275,8 @@ export default function ImportPreviewClient() {
 
   if(filing)return <PayableFiling key={filing.key} item={filing} sample={drafts.get(filing.key)}
     suggestedRef={mixed&&hints.get(filing.key)?.kind==="proof"?hints.get(filing.key)?.reference:undefined}
+    batchClue={filingClue}
+    batchWarning={filingRow?.decision?.state==="held"?filingRow.decision.next:undefined}
     checks={checks.get(filing.key)}
     edit={()=>{setFiling(null);void select(filing)}}
     onChecks={value=>setChecks(old=>new Map(old).set(filing.key,value))}
@@ -424,7 +434,7 @@ export default function ImportPreviewClient() {
          <strong>Inspection incomplete. Remove the affected source before review.</strong>
          <ul>{preview.errors.map((message,i)=><li className="break-all" key={i}>{message}</li>)}</ul>
         </div>}
-        <MixedBatch rows={mixedRows} invalid={!!preview.errors.length} busy={busy} chosen={chosen} change={changeChoice}
+        <MixedBatch rows={mixedRows} clues={batchClues} invalid={!!preview.errors.length} busy={busy} chosen={chosen} change={changeChoice}
          suggested={items.filter(item=>!item.reason&&unprepared(item.key)&&hints.get(item.key)?.pick).map(i=>i.key)}
          override={(key,value)=>{resetChoice();setTypes(old=>{const map=new Map(old);if(value)map.set(key,value);else map.delete(key);return map;})}}
          review={openFiling} edit={item=>void select(item)} tools={()=>{resetChoice();clearFilters();setAdvanced(true)}}>
