@@ -23,3 +23,32 @@ describe("monthly accountant download authorization",()=>{
  });
  it("does not reveal exception text or storage URLs",async()=>{mock.build.mockRejectedValue(new Error("secret/private/url"));const r=await GET(req(),ctx());expect(r.status).toBe(500);expect(await r.text()).not.toContain("secret/private/url");});
 });
+
+describe("monthly output selection",()=>{
+ const pick=(query:string)=>new Request(req().url+"?"+query);
+ it("rejects unknown or ambiguous selections before loading the month",async()=>{
+  for(const q of ["copy=external","copy=admin&copy=office","copy="])expect((await GET(pick(q),ctx())).status).toBe(400);
+  expect(mock.load).not.toHaveBeenCalled();
+ });
+ it("keeps office and proof exports behind active admin checks",async()=>{
+  for(const c of ["office","proofs"]){
+   mock.user.mockResolvedValueOnce({role:"ADMIN",status:"SUSPENDED"});
+   expect((await GET(pick("copy="+c),ctx())).status).toBe(401);
+  }
+  expect(mock.load).not.toHaveBeenCalled();
+ });
+ it("rejects a different period and never downloads an empty proof pack",async()=>{
+  mock.load.mockResolvedValueOnce({year:2026,month:8});
+  expect((await GET(pick("copy=office"),ctx())).status).toBe(500);
+  expect(mock.build).not.toHaveBeenCalled();
+  expect((await GET(pick("copy=proofs"),ctx())).status).toBe(409);
+ });
+ it("routes each copy explicitly and preserves the no-store response",async()=>{
+  for(const c of ["office","proofs","admin"]){
+    mock.build.mockResolvedValueOnce({buffer:Buffer.from("zip"),filename:"test.zip",missingCount:0,proofCount:1});
+    const r=await GET(pick("copy="+c),ctx());
+    expect(r.status).toBe(200);expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(mock.build.mock.calls.at(-1)?.[2]).toBe(c);
+  }
+ });
+});

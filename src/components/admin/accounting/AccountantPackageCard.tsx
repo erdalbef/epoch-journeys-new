@@ -1,3 +1,4 @@
+import MonthlyDownloads from "./MonthlyDownloads";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import {
   Archive,
@@ -29,38 +30,22 @@ export default function AccountantPackageCard({
 
           <div>
             <h2 className="text-lg font-semibold">
-              Accountant Package
+              Monthly reports
             </h2>
-
             <p className="mt-1 text-sm text-slate-300">
-              Review the package contents before downloading
-              or sending them to the accountant.
+              Epoch Journeys OOD · {year}-{String(month).padStart(2,"0")} · EUR bank imports · Documents in recorded currencies
             </p>
           </div>
         </div>
       </div>
-
-      <div className="border-b bg-white px-6 py-5">
-        <a
-          href={`/api/admin/accounting/export/${year}/${month}/accountant-package`}
-          className={actionButtonClass("review")}
-        >
-          <Download className="h-4 w-4" />
-          Download accountant review package (ZIP)
-        </a>
-        <p className="mt-3 text-sm text-slate-600">
-          Bank movements, original bank statements, expense sheet, income sheet and actual proof documents.
-          Review copy only; missing originals and incomplete accounting records are identified in the package.
-          Downloading does not submit or change the accounting period.
-        </p>
-      </div>
+      <MonthlyDownloads year={year} month={month} />
       <details>
         <summary className="cursor-pointer px-6 py-4 text-sm font-semibold text-slate-700">
-          Detailed exports and existing submission workflow
+          Other exports and separate email workflow
         </summary>
       <div className="border-b bg-slate-50 px-6 py-5">
         <p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-500">
-          Package Preview
+          Separate two-part export · Includes internal summaries
         </p>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -217,9 +202,8 @@ export default function AccountantPackageCard({
 
         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
           <p className="text-sm leading-6 text-amber-900">
-            Before sending, you can download both ZIP files
-            and confirm that the correct monthly documents
-            are included.
+            This email tool attaches the older two-part export, which can contain internal summaries.
+            For Eurofast, use the accounting office ZIP above and review it before sharing.
           </p>
         </div>
       </div>

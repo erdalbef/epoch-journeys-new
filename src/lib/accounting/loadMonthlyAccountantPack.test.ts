@@ -46,3 +46,107 @@ describe("monthly accountant data",()=>{
    expect(result!.originals.some(o=>o.reference==="INV1"&&o.filename==="sales.pdf")).toBe(true);
  });
 });
+
+import JSZip from "jszip";
+import ExcelJS from "exceljs";
+import {buildMonthlyAccountantPack} from "./monthlyAccountantPack";
+import {adminViews,officeViews} from "./monthlyReportViews";
+
+const original=Buffer.from("%PDF-1.4\nSYNTHETIC");
+const img=Buffer.from([137,80,78,71,13,10,26,10,1]);
+const fileReader=async(o:{filename:string})=>o.filename.endsWith(".png")?img:original;
+async function sheet(z:JSZip,n:string){
+  const w=new ExcelJS.Workbook();
+  const bytes=await z.file(n)!.async("arraybuffer");
+  await w.xlsx.load(bytes);
+  return w;
+}
+async function samplePack(){
+  const document={id:"d",fileSize:original.length,originalFileName:"PRIVATE-LABEL.pdf",title:"PRIVATE-TITLE",documentDate:dt,referenceNumber:"INV-1",storagePath:"PRIVATE-PATH",type:"SUPPLIER_INVOICE",supplierPayableId:"p1"};
+  mock.finance.mockResolvedValue([document,{...document,id:"d2",supplierPayableId:"p2",originalFileName:"duplicate.pdf"},{...document,id:"image",supplierPayableId:null,originalFileName:"photo.png",fileSize:img.length}]);
+  const payable={supplierNameSnapshot:"Sample",title:"PRIVATE-MEMO",invoiceDate:dt,supplierInvoiceNumber:"INV-1",documentType:"INVOICE",approvalStatus:"APPROVED",paymentStatus:"UNPAID",currency:"USD",approvedAmount:80.13};
+  mock.payables.mockResolvedValue([{...payable,id:"p1",supplierId:"PRIVATE-CRM-A"},{...payable,id:"p2",supplierId:"PRIVATE-CRM-B",supplierInvoiceNumber:"INV-2"},{...payable,id:"p3",supplierId:"PRIVATE-CRM-A",currency:"EUR"}]);
+  const d=await loadMonthlyAccountantPack(2026,3);
+  if(!d)throw Error("Fixture missing");
+  return d;
+}
+describe("Monthly report audiences",()=>{
+  it("keeps internal details and separate CRM and currency groups in Admin",async()=>{
+    const d=await samplePack();
+    const result=await buildMonthlyAccountantPack(d,fileReader,"admin");
+    const z=await JSZip.loadAsync(result.buffer);
+    expect(result.filename).toContain("Admin-2026-03-Internal");
+    expect(z.file("Read Me.txt")).toBeTruthy();
+    const w=await sheet(z,"00 Admin.xlsx");
+    expect(w.getWorksheet("By counterparty")!.rowCount).toBe(6);
+    expect(w.getWorksheet("Item detail")!.getCell("J5").value).toBe("P001");
+    expect(w.getWorksheet("Item detail")!.getCell("J6").value).toBe("");
+  });
+  it("builds exactly five sections and no internal workbooks, labels, filenames, notes or CRM keys",async()=>{
+    const d=await samplePack();
+    const z=await JSZip.loadAsync((await buildMonthlyAccountantPack(d,fileReader,"office")).buffer);
+    expect([...new Set(Object.keys(z.files).map(n=>n.split("/")[0]))].sort()).toEqual(["01 Bank Movements","02 Bank Statements","03 Expense Sheet","04 Income Sheet","05 Proof Documents"]);
+    for(const n of Object.keys(z.files)){
+      expect(n).not.toContain("PRIVATE");
+      if(n.endsWith(".xlsx")){
+        const book=await JSZip.loadAsync(await z.file(n)!.async("uint8array"));
+        for(const f of Object.keys(book.files).filter(f=>f.endsWith(".xml"))){
+          expect(await book.file(f)!.async("text")).not.toMatch(/PRIVATE|for review|unmatched|match status|review required|accountant note|repeated account|private\.blob|<f>/i);
+        }
+      }
+    }
+    const w=await sheet(z,"03 Expense Sheet/Expenses.xlsx");
+    const rows=w.getWorksheet("Supplier documents")!;
+    expect(rows.getRow(3).getCell(rows.columnCount).value).toBe("P001");
+    expect(rows.getRow(4).getCell(rows.columnCount).value).toBe("P001");
+  });
+  it("ships original photos, deduplicates only identical evidence and uses the same proof codes in both ZIPs",async()=>{
+    const d=await samplePack();
+    const full=await buildMonthlyAccountantPack(d,fileReader,"office");
+    const proof=await buildMonthlyAccountantPack(d,fileReader,"proofs");
+    expect(proof.filename.replace("Proofs","Accounting")).toBe(full.filename);
+    const z=await JSZip.loadAsync(proof.buffer);
+    expect(Object.keys(z.files).every(n=>n.startsWith("05 Proof Documents/"))).toBe(true);
+    expect(await z.file("05 Proof Documents/P001.pdf")!.async("nodebuffer")).toEqual(original);
+    expect(z.file("05 Proof Documents/P002.pdf")).toBeNull();
+    expect(await z.file("05 Proof Documents/P003.png")!.async("nodebuffer")).toEqual(img);
+    expect(z.file("05 Proof Documents/Proof Index.xlsx")).toBeTruthy();
+    const changed=await buildMonthlyAccountantPack(d,async o=>o.filename.endsWith(".png")?Buffer.alloc(img.length,8):original,"proofs");
+    expect(changed.filename).not.toBe(proof.filename);
+  });
+  it("keeps unavailable documents out of the office index and alerts Admin",async()=>{
+    const d=await samplePack();d.originals[1].locator=null;
+    const pack=await buildMonthlyAccountantPack(d,fileReader,"office");
+    expect(pack.missingCount).toBe(1);expect(pack.filename).toContain("Partial");
+    const z=await JSZip.loadAsync(pack.buffer);
+    const index=await sheet(z,"05 Proof Documents/Proof Index.xlsx");
+    expect(index.worksheets[0].rowCount).toBe(4);
+    expect(z.file("05 Proof Documents/P001.pdf")).toBeNull();
+  });
+  it("preserves repeated credits and withdrawals without creating revenue or expense",async()=>{
+    mock.lines.mockResolvedValue([inLine,inLine,outLine]);mock.statements.mockResolvedValue([{...statement,_count:{lines:3}}]);
+    const d=(await loadMonthlyAccountantPack(2026,3))!;
+    const v=officeViews(d);expect(v.income[0].rows).toHaveLength(2);
+    expect(v.expenses[0].rows).toHaveLength(1);expect(adminViews(d)[1].rows).toHaveLength(0);
+    d.income[2].rows.pop();expect(()=>officeViews(d)).toThrow("coverage");
+  });
+  it("rejects missing fields, bad direction and inconsistent proof mappings",async()=>{
+    const d=await samplePack();
+    d.movements[1].rows[0][6]=1;expect(()=>officeViews(d)).toThrow("direction");
+    d.movements[1].rows[0][6]=null;
+    d.movements[1].headers[0]="Internal column";expect(()=>officeViews(d)).toThrow("column");
+    d.movements[1].evidenceKeys=[];
+    await expect(buildMonthlyAccountantPack(d,fileReader,"office")).rejects.toThrow("Proof references");
+  });
+});
+
+it("groups by booking partner when linked, keeps names and signed credit notes distinct in detail",async()=>{
+  const sale={issueDate:dt,status:"ISSUED",type:"INVOICE",currency:"EUR",totalAmount:10,booking:{partnerCompany:{id:"partner-1"}}};
+  mock.sales.mockResolvedValue([{...sale,id:"a",recipientName:"Agency A"},{...sale,id:"b",recipientName:"Agency B"},
+    {...sale,id:"c",type:"CREDIT_NOTE",totalAmount:-10,recipientName:"Agency B"}]);
+  const d=(await loadMonthlyAccountantPack(2026,3))!;
+  const [summary,items]=adminViews(d);
+  expect(summary.rows.map(r=>r[7])).toEqual([20,-10]);
+  expect(items.rows.map(r=>r[2])).toEqual(["Agency A","Agency B","Agency B"]);
+  expect(JSON.stringify(officeViews(d))).not.toContain("partner-1");
+});
