@@ -196,6 +196,12 @@ export function invoiceAdvice(row: BatchRow, clue?: Clue) {
     return hold("Verify invoice and due dates.");
   if (!decision || decision.state === "held")
     return hold(decision?.next || "Refresh checks before continuing.");
+  // A missing original on an existing payable is handled above. For new
+  // drafts, mirror the purpose limits in the server's filing review.
+  if (d.purpose === "TOUR_SUPPLIER_SERVICE")
+    return hold("Review the tour service and any required contract in Supplier Payables.");
+  if (d.purpose !== "OFFICE_SOFTWARE" && d.purpose !== "OTHER_OVERHEAD")
+    return hold("Open Edit details and check Expense purpose against the invoice.");
   if (!c.bank?.available || c.bank.limited || c.bank.hints.length > 1)
     return hold("Check the payment evidence separately before proceeding.");
   return {

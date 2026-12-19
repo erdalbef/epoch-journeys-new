@@ -36,6 +36,7 @@ function prepared() {
   const r = row();
   const d = {
     supplierName: "Example",
+    purpose: "OFFICE_SOFTWARE",
     invoiceNumber: "INV-801",
     invoiceDate: "2026-12-18",
     dueDate: "",
@@ -176,6 +177,35 @@ describe("Local evidence suggestions", () => {
   });
 });
 describe("Review advice", () => {
+  it("directs tour services to Supplier Payables even when a contract exists", () => {
+    const r = prepared();
+    r.saved!.draft.purpose = "TOUR_SUPPLIER_SERVICE";
+    const advice = invoiceAdvice(r);
+    expect(advice?.attention).toBe(true);
+    expect(advice?.action).toMatch(/contract in Supplier Payables/);
+  });
+  it.each(["", "UNKNOWN"])("requests a purpose check for %s", (value) => {
+    const r = prepared();
+    r.saved!.draft.purpose = value;
+    expect(invoiceAdvice(r)?.attention).toBe(true);
+    expect(invoiceAdvice(r)?.action).toContain("Expense purpose");
+  });
+  it("also flags a missing purpose field", () => {
+    const r = prepared();
+    delete r.saved!.draft.purpose;
+    expect(invoiceAdvice(r)?.action).toContain("Expense purpose");
+  });
+  it("keeps overheads eligible for review", () => {
+    const r = prepared();
+    r.saved!.draft.purpose = "OTHER_OVERHEAD";
+    expect(invoiceAdvice(r)?.attention).toBe(false);
+  });
+  it("checks for an existing payable before suggesting tour service review", () => {
+    const r = prepared();
+    r.saved!.draft.purpose = "TOUR_SUPPLIER_SERVICE";
+    r.checks!.finance!.payables = [{ id: "prior" }];
+    expect(invoiceAdvice(r)?.action).toContain("existing record");
+  });
   it("suggests an unpaid draft without marking a shared receipt paid", () => {
     const r = prepared();
     const before = JSON.stringify(r);
