@@ -12,6 +12,8 @@ import type { TourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 import type { PilgrimageStoryDraft } from "@/lib/epoch-ai/pilgrimageStoryDraft";
 import { correctTourDraftWeekdays } from "@/lib/epoch-ai/tourDraftWeekdays";
 
+import { validSource, type JourneySource } from "@/lib/epoch-ai/journeyDesigner";
+
 type Tab = "chat" | "finance" | "import" | "itinerary" | "story" | "flyers";
 
 const tabs: { id: Tab; label: string }[] = [
@@ -27,6 +29,7 @@ const DRAFT_STORAGE_KEY = "epoch-ai-working-draft-v1";
 
 type StoredDraft = {
   revise?: boolean;
+  journeySource?: JourneySource | null;
   version: 1;
   title: string;
   duration: number;
@@ -43,6 +46,7 @@ function isStoredDraft(value: unknown): value is StoredDraft {
 
   return (
     draft.version === 1 &&
+    (draft.journeySource == null || validSource(draft.journeySource)) &&
     (draft.revise === undefined || typeof draft.revise === "boolean") &&
     typeof draft.title === "string" &&
     draft.title.length <= 180 &&
@@ -73,7 +77,18 @@ export default function EpochAiSuite() {
   const [itinerary, setItinerary] = useState("");
   const [overview, setOverview] = useState("");
   const [revise, setRevise] = useState(false);
-  const [importedTour, setImportedTour] = useState<TourImportDraft | null>(null);
+  const [importedTour, setImportedTour] = useState<JourneySource | null>(null);
+  const [journeyVersion, setJourneyVersion] = useState(0);
+
+  function openJourney(action: "create" | "import" | "suggest") {
+    if (action !== "import") setRevise(action === "suggest");
+    setTab(action === "import" ? "import" : "itinerary");
+    requestAnimationFrame(() => {
+      const panel = document.getElementById("journey-" + action);
+      panel?.focus({preventScroll:true});
+      panel?.scrollIntoView({block:"start"});
+    });
+  }
   const [story, setStory] = useState<PilgrimageStoryDraft | null>(null);
 
   const [draftLoaded, setDraftLoaded] = useState(false);
@@ -95,7 +110,9 @@ export default function EpochAiSuite() {
           setDepartureCity(parsed.departureCity);
           setItinerary(parsed.itinerary);
           setOverview(parsed.overview);
-          setRevise(parsed.revise === true);
+          setRevise(Boolean(parsed.journeySource) || parsed.revise === true);
+          setImportedTour(parsed.journeySource ?? null);
+          setJourneyVersion(v => v+1);
           setStorageStatus("Working draft restored from this browser.");
         } else {
           setStorageStatus("Saved draft format was not recognized.");
@@ -126,6 +143,7 @@ export default function EpochAiSuite() {
 
       const draft: StoredDraft = {
         version: 1,
+        journeySource: importedTour,
         revise,
         title,
         duration,
@@ -146,6 +164,7 @@ export default function EpochAiSuite() {
     }
   }, [
     draftLoaded,
+    importedTour,
     revise,
     title,
     duration,
@@ -169,6 +188,7 @@ export default function EpochAiSuite() {
     setItinerary("");
     setOverview("");
     setImportedTour(null);
+    setJourneyVersion(v => v+1);
     setRevise(false);
     setStory(null);
     setTourSaveResult(null);
@@ -188,7 +208,9 @@ export default function EpochAiSuite() {
     setDepartureCity(draft.departureCity);
     setItinerary(draft.itinerary);
     setOverview(draft.overviewItinerary);
-    setImportedTour(draft);
+    setImportedTour({dayOnePattern:draft.dayOnePattern,hotelNights:draft.hotelNights});
+    setJourneyVersion(v => v+1);
+    setRevise(true);
     setStory(null);
     setTourSaveResult(null);
     setTab("itinerary");
@@ -197,6 +219,7 @@ export default function EpochAiSuite() {
   function applyItinerary(nextItinerary: string, nextOverview: string) {
     setItinerary(nextItinerary);
     setOverview(nextOverview);
+    setTourSaveResult(null);
     setStory(null);
   }
 
@@ -248,6 +271,25 @@ export default function EpochAiSuite() {
           Clear Draft
         </button>
       </div>
+      {(tab === "chat" || tab === "import" || tab === "itinerary") && (
+        <section aria-label="Journey Designer" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="text-lg font-bold text-[#001F3F]">Journey Designer</h2>
+          <p className="mt-1 text-sm text-slate-600">{importedTour
+            ? "Your import is protected. Review local suggestions or edit the working copy."
+            : itinerary.trim() ? "Review the working itinerary or prepare a separate proposal."
+            : "Start with a pilgrimage idea, a Word or PDF itinerary, or paste a program in Itinerary Builder."}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" disabled={!draftLoaded || Boolean(importedTour)}
+              className={actionButtonClass(itinerary.trim() ? "secondary" : "review")}
+              onClick={() => openJourney("create")}>Create itinerary</button>
+            <button type="button" disabled={!draftLoaded}
+              className={actionButtonClass("review")} onClick={() => openJourney("import")}>Import itinerary</button>
+            <button type="button" disabled={!draftLoaded || !itinerary.trim()}
+              className={actionButtonClass("review")} onClick={() => openJourney("suggest")}>Suggest improvements</button>
+          </div>
+          <p className="mt-2 text-xs text-slate-600">These shortcuts open the tools. AI runs only when you request analysis or a proposal.</p>
+        </section>
+      )}
       <nav
         aria-label="Epoch AI tools"
         className="flex flex-wrap gap-2 rounded-2xl border border-slate-300 bg-slate-50 p-3 shadow-sm"
@@ -286,7 +328,7 @@ export default function EpochAiSuite() {
         <EpochFinanceReview />
       </div>
 
-      <div className={tab === "import" ? "" : "hidden"}>
+      <div id="journey-import" tabIndex={-1} className={tab === "import" ? "scroll-mt-24" : "hidden"}>
         <EpochTourDocumentImport onApply={applyImport} workingDraftMode />
       </div>
 
@@ -296,8 +338,8 @@ export default function EpochAiSuite() {
           onSubmit={(event) => event.preventDefault()}
         >
           <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <h2 className="mb-3 font-bold text-[#001F3F]">
-              Temporary Tour Identity
+            <h2 id="journey-create" tabIndex={-1} className="mb-3 scroll-mt-24 font-bold text-[#001F3F]">
+              01 · Tour identity
             </h2>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -356,13 +398,27 @@ export default function EpochAiSuite() {
             </label>
           </div>
 
+          <EpochItineraryAssistant
+            key={journeyVersion}
+            journeyIdentity={JSON.stringify([title,arrivalCity,departureCity,destinations,duration])}
+            workingDraftMode
+            revisionMode={revise}
+            onRevisionModeChange={setRevise}
+            importedTour={importedTour}
+            currentItinerary={itinerary}
+            currentOverview={overview}
+            isPublished={false}
+            tourDuration={duration}
+            onApply={applyItinerary}
+          />
+
           <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
             <h2 className="font-bold text-[#001F3F]">
               Editable Working Draft
             </h2>
             <p className="text-sm text-slate-600">
-              Review and edit the itinerary here. Changes remain in this
-              browser session and are not saved or published.
+              Review and edit the working copy here. Browser recovery may retain it on this device.
+              Saving in Admin Tours requires separate approval.
             </p>
             <label className="block text-sm font-medium">
               Day-by-day itinerary
@@ -391,17 +447,6 @@ export default function EpochAiSuite() {
               />
             </label>
           </div>
-          <EpochItineraryAssistant
-            workingDraftMode
-            revisionMode={revise}
-            onRevisionModeChange={setRevise}
-            importedTour={importedTour}
-            currentItinerary={itinerary}
-            currentOverview={overview}
-            isPublished={false}
-            tourDuration={duration}
-            onApply={applyItinerary}
-          />
         </form>
       </div>
 
