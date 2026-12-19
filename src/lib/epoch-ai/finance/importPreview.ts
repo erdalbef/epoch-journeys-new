@@ -64,7 +64,7 @@ function hint(name:string) {
   const kind=/\.(xlsx|xls|csv)$/i.test(base)?"Spreadsheet / register":/\.(jpg|jpeg|png|webp)$/i.test(base)?"Photograph / scan":ext==="pdf"?"PDF document":ext==="txt"?"Text / instructions":"Other document";
   return {ext,proofCode,kind};
 }
-export async function buildImportPreview(files:InputFile[], onProgress:(message:string)=>void=()=>{}, options:{includePackageMetadata?:boolean}={}):Promise<Preview> {
+export async function buildImportPreview(files:InputFile[], onProgress:(message:string)=>void=()=>{}, options:{includePackageMetadata?:boolean;onLocalPdf?:(hash:string,data:Uint8Array<ArrayBuffer>)=>Promise<void>}={}):Promise<Preview> {
   ensure(files.length>0 && files.length<=LIMITS.files,"Select 1 to 500 input files.");
   ensure(files.reduce((s,f)=>s+f.size,0)<=LIMITS.selectedBytes,"Selected files exceed 128 MiB.");
   ensure(globalThis.crypto?.subtle,"A secure browser context is required for SHA-256.");
@@ -78,6 +78,7 @@ export async function buildImportPreview(files:InputFile[], onProgress:(message:
     else {
       const data=await load();const digest=await crypto.subtle.digest("SHA-256",data);
       row.sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+      if (ext==="pdf" && size<=4*MiB && options.onLocalPdf) await options.onLocalPdf(row.sha256,data.slice());
       const group=hashes.get(row.sha256);
       if(group){group.push(row);} else hashes.set(row.sha256,[row]);
     }

@@ -29,6 +29,7 @@ const fields = [
   "serviceDescription",
 ] as const;
 type Props = {
+  suggestedRef?: string;
   checks?: Checks;
   edit: () => void;
   onChecks: (checks: Checks) => void;
@@ -47,10 +48,10 @@ const common = {
   cache: "no-store",
 } as const;
 const uncertain = "Save not confirmed. Check Supplier Payables and Finance Documents before trying again.";
-export default function PayableFiling({ item, sample, back, done, checks, onChecks, edit }: Props) {
+export default function PayableFiling({ item, suggestedRef, sample, back, done, checks, onChecks, edit }: Props) {
   const { row } = item;
   const d = sample?.draft;
-  const [number, setNumber] = useState(d?.invoiceNumber || "");
+  const [number, setNumber] = useState(d?.invoiceNumber || (!sample && suggestedRef) || "");
   const [date, setDate] = useState("");
   const [review, setReview] = useState<Review | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -328,6 +329,7 @@ export default function PayableFiling({ item, sample, back, done, checks, onChec
               </p>
               <label className="block">
                 Supplier invoice number
+                {suggestedRef&&<span className="block text-sm text-amber-900">Suggested from the first page of the proof. Verify the invoice number before searching.</span>}
                 <input
                   className={inputStyle}
                   value={number}

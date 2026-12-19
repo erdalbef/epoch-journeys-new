@@ -1,5 +1,8 @@
 "use client";
 
+import MixedBatch from "./MixedBatch";
+import { canChoose,classify,draftKind,pageScanner,pickInvoices,type Hint,type Kind } from "@/lib/epoch-ai/finance/mixedBatch";
+import { readFirstPage } from "@/lib/epoch-ai/finance/localImportPage";
 import { singleInvoice } from "@/lib/epoch-ai/finance/filingAdvice";
 import PayableFiling from "./PayableFiling";
 import {company, keyRef} from "@/lib/epoch-ai/finance/importFiling";
@@ -30,6 +33,8 @@ export default function ImportPreviewClient() {
   const [files, setFiles] = useState<File[]>([]);
   const [entity, setEntity] = useState<string>(company);
   const [advanced,setAdvanced] = useState(false);
+  const [pages,setPages]=useState(new Map<string,Hint>());
+  const [types,setTypes]=useState(new Map<string,Kind>());
   const [preview, setPreview] = useState<Preview | null>(null);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState("");
@@ -63,6 +68,18 @@ export default function ImportPreviewClient() {
   const jobs=useMemo(()=>items.filter(i=>!i.reason).map(item=>({item,saved:drafts.get(item.key)})),[items,drafts]);
   const standalone=singleInvoice(items,entity);
   const quick=standalone && !advanced && !reference ? standalone : null;
+  const mixedAvailable=!!preview&&!standalone&&!reference&&entity.trim()===company;
+  const mixed=mixedAvailable&&!advanced;
+  const hints=useMemo(()=>{
+    const out=new Map<string,Hint>();
+    for(const item of items){
+      if(item.reason)continue;
+      const saved=drafts.get(item.key),manual=types.get(item.key);
+      out.set(item.key,saved?{kind:draftKind(saved),source:"Invoice draft"}:
+        manual?{kind:manual,source:"Your choice",pick:manual==="invoice"}:classify(item,pages.get(item.row.sha256)));
+    }
+    return out;
+  },[items,drafts,types,pages]);
   const selected=jobs.filter(j=>quick ? j.item.key===quick.key : chosen.includes(j.item.key));
   const quickSaved=quick?filed.get(quick.row.sha256):undefined;
   const quickDraft=quick?drafts.get(quick.key):undefined;
@@ -75,6 +92,10 @@ export default function ImportPreviewClient() {
   const decisions=useMemo(()=>new Map(jobs.map(j=>[j.item.key,proposal(j,jobs,checks,entity.trim())])),[jobs,checks,entity]);
   const available=(key:string)=>key!==reference?.key&&!filed.has(items.find(i=>i.key===key)?.row.sha256??"");
   async function startQueue(){
+    if(preview?.errors.length || (mixed && selected.some(({item,saved})=>{
+      const h=hints.get(item.key);
+      return saved||!h||!canChoose(item,h);
+    })))return;
     if(queue.current||lock.current||busy||!entity.trim()||!selected.length||(!quick&&selected.length!==chosen.length)||
       selected.some(j=>!available(j.item.key))||(!authorized&&uploads))return;
     if(Date.now()<retryAt){setNotice("Please wait until "+new Date(retryAt).toLocaleTimeString()+" before continuing.");return}
@@ -132,7 +153,14 @@ export default function ImportPreviewClient() {
     return !status || row.status === status;
   });
 
-  const visibleNew=visible.filter(i=>!i.reason&&!drafts.has(i.key)&&available(i.key)).map(i=>i.key);
+  const unprepared=(key:string)=>!drafts.has(key)&&available(key);
+  const visibleNew=pickInvoices(visible,hints,unprepared);
+  const mixedRows=mixed?items.map(item=>{
+    const {row,key,reason}=item;
+    const saved=!reason?drafts.get(key):undefined;
+    const repeat=!!saved&&jobs.some(j=>j.item.key!==key&&j.saved&&keyRef(j.saved.draft.invoiceNumber||"")===keyRef(saved.draft.invoiceNumber||""));
+    return {item,hint:reason?classify(item):hints.get(key)!,saved,repeat,decision:saved?decisions.get(key):null,filed:filed.get(row.sha256)};
+  }):[];
 
   function clearFilters() {
     setQuery(""); setKind(""); setStatus("");
@@ -148,7 +176,9 @@ export default function ImportPreviewClient() {
     resetChoice();
     setError(""); setProgress("Inspecting files locally…");
     try {
-      const result = next.length ? await buildImportPreview(next, setProgress) : null;
+      const scanner=pageScanner(readFirstPage);
+      const scan=next.length>1||next.some(f=>/\.zip$/i.test(f.name));
+      const result = next.length ? await buildImportPreview(next, setProgress,scan?{onLocalPdf:scanner.visit}:{}) : null;
       const available = result ? reviewRows(result, next) : [];
       const present = new Set(available.map(i => i.key));
       const primaries = new Set(available.filter(i => i.row.status === "ready").map(i => i.key));
@@ -167,6 +197,7 @@ export default function ImportPreviewClient() {
       }
       setChecks(old=>new Map([...old].filter(([key])=>primaries.has(key))));
       if(!next.length){setReceipts([]);setFiled(new Map())}
+      setPages(scanner.hints);setTypes(new Map());
       setAdvanced(false); setFiles(next); setPreview(result); clearFilters();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not inspect the selection.");
@@ -235,6 +266,7 @@ export default function ImportPreviewClient() {
   }
 
   if(filing)return <PayableFiling key={filing.key} item={filing} sample={drafts.get(filing.key)}
+    suggestedRef={mixed&&hints.get(filing.key)?.kind==="proof"?hints.get(filing.key)?.reference:undefined}
     checks={checks.get(filing.key)}
     edit={()=>{setFiling(null);void select(filing)}}
     onChecks={value=>setChecks(old=>new Map(old).set(filing.key,value))}
@@ -274,6 +306,25 @@ export default function ImportPreviewClient() {
     );
   }
 
+  const queueControls=<>
+          {!!selected.length && !running && <div className="mt-3 space-y-2">
+            <p className="font-semibold">{entity.trim()||"Enter a company label"} · {uploads} for OpenAI · {selected.length-uploads} internal only</p>
+            <ul className="space-y-1">
+              {selected.map(({item,saved})=><li key={item.key} className="break-all">
+                <strong>{saved?"Internal only":"OpenAI"}</strong> · {item.archive?item.row.source+" / ":""}{item.row.path} · {fmt(item.row.bytes)} · {item.row.sha256.slice(0,12)}
+              </li>)}
+            </ul>
+            <p>Epoch will search supplier names, financial records and eligible bank movements using draft fields. Company ownership and payment remain unverified.</p>
+            {uploads>0&&<label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={authorized} disabled={busy||!entity.trim()} onChange={e=>setAuthorized(e.target.checked)}/>
+              I authorize sending only the samples marked OpenAI above to Epoch and OpenAI for invoice extraction. Each sample may incur an API charge.
+            </label>}
+            <button type="button" className={actionButtonClass("review")} disabled={busy||!entity.trim()||(uploads>0&&!authorized)}
+              onClick={()=>void startQueue()}>{uploads?(mixed?"Analyze selected invoices":"Prepare selected invoices"):"Refresh internal checks"}</button>
+          </div>}
+          {notice&&<p role="status" className="mt-2 break-all font-medium">{notice}</p>}
+          {running&&<button type="button" className={actionButtonClass("attention")} onClick={()=>queue.current?.abort()}>Stop preparation</button>}
+  </>;
   return (
     <section className="space-y-4 text-slate-900">
       <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -293,7 +344,7 @@ export default function ImportPreviewClient() {
                   if (!allowDiscard()) return;
                   setReceipts([]);setDrafts(new Map()); setReference(null);setChecks(new Map());
                 }
-                resetChoice();setAdvanced(false);setEntity(e.target.value);
+                resetChoice();setTypes(new Map());setAdvanced(false);setEntity(e.target.value);
               }} />
           </label>
           <div className="flex flex-wrap gap-2">
@@ -306,7 +357,7 @@ export default function ImportPreviewClient() {
               onClick={() => {if (allowDiscard()) void inspect([]);}}>Clear batch</button>}
           </div>
         </div>
-        {!files.length && <p className="mt-2 text-sm text-slate-600">Check the company on the original. The default company is editable.</p>}
+        {!files.length && <p className="mt-2 text-sm text-slate-600">Check the company on the original. The default company is editable. In a batch, Epoch checks PDF first pages locally to suggest document types.</p>}
         <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm"
           onDragOver={e => e.preventDefault()}
           onDrop={e => {e.preventDefault(); if (!busy) add(Array.from(e.dataTransfer.files));}}>
@@ -367,7 +418,20 @@ export default function ImportPreviewClient() {
         {notice && <p role="status" className="break-words text-sm font-semibold">{notice}</p>}
         <p className="text-xs text-slate-600">All tools includes manual review, comparisons, internal plans and export. Keep this tab open until filing is complete.</p>
       </div>}
-      {preview && !quick && <div id="batch-list" tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
+      {mixedAvailable&&advanced&&<button type="button" disabled={busy} className={actionButtonClass("secondary")} onClick={()=>{resetChoice();clearFilters();setAdvanced(false)}}>Back to batch review</button>}
+      {preview&&mixed&&<div id="batch-list" tabIndex={-1} className="rounded-xl border border-slate-200 bg-white p-4">
+        {!!preview.errors.length&&<div role="alert" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+         <strong>Inspection incomplete. Remove the affected source before review.</strong>
+         <ul>{preview.errors.map((message,i)=><li className="break-all" key={i}>{message}</li>)}</ul>
+        </div>}
+        <MixedBatch rows={mixedRows} invalid={!!preview.errors.length} busy={busy} chosen={chosen} change={changeChoice}
+         suggested={items.filter(item=>!item.reason&&unprepared(item.key)&&hints.get(item.key)?.pick).map(i=>i.key)}
+         override={(key,value)=>{resetChoice();setTypes(old=>{const map=new Map(old);if(value)map.set(key,value);else map.delete(key);return map;})}}
+         review={openFiling} edit={item=>void select(item)} tools={()=>{resetChoice();clearFilters();setAdvanced(true)}}>
+         {queueControls}
+        </MixedBatch>
+      </div>}
+      {preview && !quick && !mixed && <div id="batch-list" tabIndex={-1} className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold text-[#001F3F]">Documents ({items.length})</h2>
           <button type="button" className={actionButtonClass("secondary")} disabled={busy || !entity.trim()} onClick={download}>
@@ -401,29 +465,13 @@ export default function ImportPreviewClient() {
             <h3 className="text-base font-semibold">Prepare supplier invoices</h3>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={actionButtonClass("secondary")} disabled={busy||!visibleNew.length}
-                onClick={()=>changeChoice(visibleNew.slice(0,5))}>{visibleNew.length?"Select first "+Math.min(5,visibleNew.length)+" unprepared":"No new samples in view"}</button>
+                onClick={()=>changeChoice(visibleNew.slice(0,5))}>{visibleNew.length?"Select suggested invoices ("+visibleNew.length+")":"Choose invoices individually"}</button>
               {!!chosen.length&&<button type="button" className={actionButtonClass("secondary")} disabled={busy}
                 onClick={resetChoice}>Clear selection</button>}
             </div>
           </div>
           <p className="mt-1">Choose only non-confidential invoices for AI extraction. For payment evidence, use Payment proof next to the file below. Keep this tab open.</p>
-          {!!selected.length && !running && <div className="mt-3 space-y-2">
-            <p className="font-semibold">{entity.trim()||"Enter a company label"} · {uploads} for OpenAI · {selected.length-uploads} internal only</p>
-            <ul className="space-y-1">
-              {selected.map(({item,saved})=><li key={item.key} className="break-all">
-                <strong>{saved?"Internal only":"OpenAI"}</strong> · {item.archive?item.row.source+" / ":""}{item.row.path} · {fmt(item.row.bytes)} · {item.row.sha256.slice(0,12)}
-              </li>)}
-            </ul>
-            <p>Epoch will search supplier names, financial records and eligible bank movements using draft fields. Company ownership and payment remain unverified.</p>
-            {uploads>0&&<label className="flex items-start gap-2">
-              <input type="checkbox" className="mt-1" checked={authorized} disabled={busy||!entity.trim()} onChange={e=>setAuthorized(e.target.checked)}/>
-              I authorize sending only the samples marked OpenAI above to Epoch and OpenAI for invoice extraction. Each sample may incur an API charge.
-            </label>}
-            <button type="button" className={actionButtonClass("review")} disabled={busy||!entity.trim()||(uploads>0&&!authorized)}
-              onClick={()=>void startQueue()}>{uploads?"Prepare selected invoices":"Refresh internal checks"}</button>
-          </div>}
-          {notice&&<p role="status" className="mt-2 break-all font-medium">{notice}</p>}
-          {running&&<button type="button" className={actionButtonClass("attention")} onClick={()=>queue.current?.abort()}>Stop preparation</button>}
+          {queueControls}
         </div>}
         {!!drafts.size && <div className="space-y-2 text-sm">
           <div className="flex flex-wrap gap-2">
