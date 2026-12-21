@@ -58,6 +58,14 @@ export default function EpochAiPage() {
         </div>
       </section>
 
+      <section aria-labelledby="passenger-list-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 id="passenger-list-title" className="font-semibold text-[#0B1F3A]">Passenger list to Excel</h3>
+        <p className="my-3 text-sm text-slate-600">Read a roster image on this device and review passenger details before saving an Excel file.</p>
+        <a href="/admin/epoch-ai/passenger-list" target="_blank" rel="noopener noreferrer" className={actionButtonClass("review")}>
+          Open passenger converter <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </a>
+      </section>
+
       <EpochAiSuite />
     </div>
   );
