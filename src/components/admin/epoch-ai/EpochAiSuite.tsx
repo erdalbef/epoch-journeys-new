@@ -1,7 +1,9 @@
 "use client";
 
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
-import { useEffect, useState } from "react";
+import ImportChecks from "./ImportChecks";
+import { importSummary, prepareReview, type ReviewState } from "@/lib/epoch-ai/importReview";
+import { useEffect, useMemo, useState } from "react";
 import EpochAiWorkspace from "./EpochAiWorkspace";
 import EpochFinanceReview from "./EpochFinanceReview";
 import PilgrimageDevelopment from "./PilgrimageDevelopment";
@@ -81,6 +83,15 @@ export default function EpochAiSuite() {
   const [overview, setOverview] = useState("");
   const [revise, setRevise] = useState(false);
   const [importedTour, setImportedTour] = useState<JourneySource | null>(null);
+  const [searchState,setSearchState]=useState<ReviewState|null>(null);
+  const [reviewVersion,setReviewVersion]=useState(0);
+  function invalidateReview(){
+    setSearchState(null);
+    setReviewVersion(x=>x+1);
+  }
+  const activeReview=useMemo(()=>importedTour&&Number.isInteger(duration)&&duration>=1&&duration<=40?
+    searchState??prepareReview({itinerary,duration,arrivalCity,departureCity,destinations:destinations.split(", "),dayOnePattern:importedTour.dayOnePattern}):null,
+    [importedTour,searchState,itinerary,duration,arrivalCity,departureCity,destinations]);
   const [journeyVersion, setJourneyVersion] = useState(0);
 
   function openJourney(action: "create" | "import" | "suggest") {
@@ -190,6 +201,7 @@ export default function EpochAiSuite() {
     setDepartureCity("");
     setItinerary("");
     setOverview("");
+    invalidateReview();
     setImportedTour(null);
     setJourneyVersion(v => v+1);
     setRevise(false);
@@ -203,7 +215,9 @@ export default function EpochAiSuite() {
       setStorageStatus("Unable to clear stored draft.");
     }
   }
-  function applyImport(draft: TourImportDraft) {
+  function applyImport(draft: TourImportDraft,review?:ReviewState) {
+    setReviewVersion(x=>x+1);
+    setSearchState(review??null);
     setTitle(draft.title);
     setDuration(draft.duration);
     setDestinations(draft.destinations.join(", "));
@@ -220,6 +234,7 @@ export default function EpochAiSuite() {
   }
 
   function applyItinerary(nextItinerary: string, nextOverview: string) {
+    invalidateReview();
     setItinerary(nextItinerary);
     setOverview(nextOverview);
     setTourSaveResult(null);
@@ -235,6 +250,7 @@ export default function EpochAiSuite() {
 
     setSavingTour(true);
     setTourSaveResult(null);
+    if(itinerary!==corrected.text)invalidateReview();
     setItinerary(corrected.text);
     try {
       const response = await fetch("/api/admin/epoch-ai/tour-draft", {
@@ -355,7 +371,7 @@ export default function EpochAiSuite() {
                 <input
                   name="title"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => {invalidateReview();setTitle(e.target.value);}}
                   className="mt-1 w-full rounded border p-2"
                 />
               </label>
@@ -368,7 +384,7 @@ export default function EpochAiSuite() {
                   min={2}
                   max={30}
                   value={duration}
-                  onChange={(e) => setDuration(Number(e.target.value))}
+                  onChange={(e) => {invalidateReview();setDuration(Number(e.target.value));}}
                   className="mt-1 w-full rounded border p-2"
                 />
               </label>
@@ -378,7 +394,7 @@ export default function EpochAiSuite() {
                 <input
                   name="arrivalCity"
                   value={arrivalCity}
-                  onChange={(e) => setArrivalCity(e.target.value)}
+                  onChange={(e) => {invalidateReview();setArrivalCity(e.target.value);}}
                   className="mt-1 w-full rounded border p-2"
                 />
               </label>
@@ -388,7 +404,7 @@ export default function EpochAiSuite() {
                 <input
                   name="departureCity"
                   value={departureCity}
-                  onChange={(e) => setDepartureCity(e.target.value)}
+                  onChange={(e) => {invalidateReview();setDepartureCity(e.target.value);}}
                   className="mt-1 w-full rounded border p-2"
                 />
               </label>
@@ -399,13 +415,15 @@ export default function EpochAiSuite() {
               <input
                 name="destinations"
                 value={destinations}
-                onChange={(e) => setDestinations(e.target.value)}
+                onChange={(e) => {invalidateReview();setDestinations(e.target.value);}}
                 className="mt-1 w-full rounded border p-2"
               />
             </label>
           </div>
 
+          {activeReview&&<ImportChecks key={reviewVersion} review={activeReview} duration={duration} change={setSearchState}/>}
           <EpochItineraryAssistant
+            importContext={activeReview?importSummary(activeReview,duration):undefined}
             key={journeyVersion}
             journeyIdentity={JSON.stringify([title,arrivalCity,departureCity,destinations,duration])}
             workingDraftMode
@@ -432,6 +450,7 @@ export default function EpochAiSuite() {
               <textarea
                 value={itinerary}
                 onChange={(event) => {
+                  invalidateReview();
                   setItinerary(event.target.value);
                   setStory(null);
                 }}

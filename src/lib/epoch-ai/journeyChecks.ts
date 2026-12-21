@@ -1,4 +1,4 @@
-import { usAdvice, type Advisory } from "./usTravelAdvisory";
+import { loadDirectory, usAdvice, type Advisory } from "./usTravelAdvisory";
 import { boundedBody, clean, contains, link, publicPlace, rows } from "./destinationResearch";
 
 type Lead = { title:string; excerpt:string; url:string };
@@ -35,6 +35,10 @@ export function travelWindow(start:string|undefined,days:number,overnight=false)
   if(!validStart(start))throw Error("DATE");
   const dates=Array.from({length:days},(_,i)=>iso(Date.parse(start)+i*dayMs));
   const local=dates.slice(overnight?1:0);
+  return visitWindow(local,dates);
+}
+export function visitWindow(local:string[],dates=local):Window{
+  if(local.some(d=>!validStart(d)))throw Error("DATE");
   const observances=local.flatMap(date=>{
     const d=new Date(date), delta=(+d-easter(d.getUTCFullYear()))/dayMs;
     const items=[fixed[date.slice(5)],movable[delta]||(delta>-7&&delta<0?"Holy Week":d.getUTCDay()===0?"Sunday":"")].filter(Boolean);
@@ -79,8 +83,9 @@ export function assess(place:string,w:Window,advisory:Advisory|null,pages:unknow
   if(advisory?.regional)reasons.push("Area-specific restrictions may apply. Compare the full advisory with every stop and transfer.");
   if(advisory?.unrest)reasons.push("U.S. advisory includes unrest.");
   if(hold)reasons.push("Possible warning or recent disruption. Review the affected area and dates before proceeding.");
-  const missing=!advisory||!recent.length||names.length!==2||!!(w.local.length&&!events.length);
+  const missing=!advisory||advisory.directoryOnly||!recent.length||names.length!==2||!!(w.local.length&&!events.length);
   if(names.length!==2)reasons.push("Specify the city and country to check local conditions.");
+  if(advisory?.directoryOnly)reasons.push("U.S. advisory list only. Regional details could not be verified. Review the full country page.");
   if(!advisory)reasons.push("U.S. advisory unavailable or unclear. Use City, Country and check the State Department directly.");
   if(!recent.length)reasons.push("Recent local coverage could not be established.");
   if(!w.local.length)reasons.push("Dates open. Local celebrations, holidays and closures still need a date check.");
@@ -118,9 +123,14 @@ export async function screen(items:{place:string;window:Window}[],key:string,sig
   }
   const checks:JourneyCheck[]=[];
   const advice=new Map<string,ReturnType<typeof usAdvice>>();
-  for(const {place} of items)advice.set(place,usAdvice(place,signal,send));
+  let index:Promise<string>|undefined;
+  const directory=()=>index??=loadDirectory(signal,send);
+  for(const {place} of items){
+    const country=place.split(", ").pop()!;
+    if(!advice.has(country))advice.set(country,usAdvice(place,signal,send,directory));
+  }
   for(const {place,window:w} of items){
-    const official=await advice.get(place)??null;
+    const official=await advice.get(place.split(", ").pop()!)??null;
     const recent=await query(place+" local security news protests strikes transport disruption",true);
     const months=[...new Set(w.local.map(monthName))].join(" OR ");
     const events=months?await query(place+" ("+months+") official public holidays celebrations diocesan feast festivals processions closures major events"):null;
@@ -128,10 +138,11 @@ export async function screen(items:{place:string;window:Window}[],key:string,sig
   }
   return checks;
 }
+// Ranking and permission to prepare an internal proposal are separate decisions.
 export function eligible(c:JourneyCheck){
   return !!c.advisory&&c.advisory.level<=2&&c.status==="review"&&(!c.local.length||c.events.length>0);
 }
 export function planningNotes(c:JourneyCheck){
-  return JSON.stringify({advisoryLevel:c.advisory?.level,dayDates:c.dates,localDates:c.local,calendarReminders:c.observances,
+  return JSON.stringify({advisoryLevel:c.advisory?.level??"unverified",status:c.status,disruptions:c.disruptions.length,dayDates:c.dates,localDates:c.local,calendarReminders:c.observances,
     calendarLeads:c.events.map(x=>asText(x)),gaps:c.reasons});
 }

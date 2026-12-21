@@ -12,6 +12,7 @@ import type { FlightConvention, ItineraryDay, ItineraryDraft, ItineraryReview } 
 import { generationIssue, journeyIdeas, journeyInstructions, type JourneySource } from "@/lib/epoch-ai/journeyDesigner";
 
 type Props = {
+  importContext?: string;
   workingDraftMode?: boolean;
   revisionMode?: boolean;
   onRevisionModeChange?: (checked: boolean) => void;
@@ -39,7 +40,7 @@ function formatDay(day: ItineraryDay): string {
 }
 
 /** Nothing is priced, saved or published by this client draft assistant. */
-export default function EpochItineraryAssistant({ journeyIdentity, importedTour, currentItinerary, currentOverview, isPublished, tourDuration, onApply, revisionMode, onRevisionModeChange, workingDraftMode = false }: Props) {
+export default function EpochItineraryAssistant({ importContext, journeyIdentity, importedTour, currentItinerary, currentOverview, isPublished, tourDuration, onApply, revisionMode, onRevisionModeChange, workingDraftMode = false }: Props) {
   const [creation, setCreation] = useState("");
   const [revision, setRevision] = useState("");
   const [excluded, setExcluded] = useState<{source:string;ids:string[]}>({source:"",ids:[]});
@@ -59,7 +60,7 @@ export default function EpochItineraryAssistant({ journeyIdentity, importedTour,
   const omitted = excluded.source === sourceKey ? excluded.ids : [];
   const chosen = ideas.filter(i => !omitted.includes(i.id));
   const instructions = designer ? journeyInstructions(brief,revise,chosen) : brief.trim();
-  const requestKey = JSON.stringify([sourceKey,currentOverview,revise,instructions,enableRedesign,importedTour,tourDuration,dayChecked]);
+  const requestKey = JSON.stringify([sourceKey,currentOverview,revise,instructions,importContext,enableRedesign,importedTour,tourDuration,dayChecked]);
   const issue = !designer ? "" : importedTour?.dayOnePattern === "unclear" && !dayChecked
     ? "Check the source and confirm how Day 1 is counted."
     : revise && !importedTour && currentItinerary.trim() && !dayChecked ? "Check Day 1 against the working itinerary before generating."
@@ -152,6 +153,7 @@ export default function EpochItineraryAssistant({ journeyIdentity, importedTour,
           departureCity: asText(data, "departureCity"),
           destinations: asText(data, "destinations"),
           instructions,
+          importContext: revise&&importedTour?importContext:undefined,
           existingItinerary: revise ? currentItinerary : "",
         }),
       });
@@ -255,6 +257,7 @@ export default function EpochItineraryAssistant({ journeyIdentity, importedTour,
           <pre className="mt-2 whitespace-pre-wrap break-words">{instructions}</pre>
         </details>
       </>}
+      {importedTour&&importContext&&<p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Generation includes a summary of the listed stops, dates and checks. Security warnings do not prevent an internal proposal. Assess the warnings above before use.</p>}
       <button type="button" onClick={generate} disabled={working || Boolean(issue) || durationConflict || Boolean(importedTour && (!revise || importedTour.dayOnePattern === "same_day_flight_and_arrival"))}
         className={actionButtonClass("review") + " mt-4"}>
         {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -271,6 +274,7 @@ export default function EpochItineraryAssistant({ journeyIdentity, importedTour,
           <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">
             <strong>{draft.days.length} / {tourDuration} days</strong> · <strong>{review.hotelNights} / {review.expectedHotelNights} hotel nights</strong> · {review.blocking.length ? "Structural checks failed" : "Structural checks passed"}
           </div>
+          {importedTour&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Admin assessment required. Review original travel warnings and recheck any changed dates or stops. This proposal does not authorize travel.</p>}
           {review.blocking.length > 0 && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">
             <strong>Must correct before insertion:</strong>
             <ul className="mt-2 list-disc pl-5">{review.blocking.map((item, index) => <li key={index}>{item}</li>)}</ul>

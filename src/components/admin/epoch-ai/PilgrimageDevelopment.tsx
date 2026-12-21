@@ -46,7 +46,7 @@ export default function PilgrimageDevelopment(){
       <label className="block font-semibold">Optional local arrival date
         <input type="date" disabled={busy} value={start} onChange={e=>setStart(e.target.value)}
           className="mt-1 block rounded-lg border border-slate-400 p-2" /></label>
-      <p>One OpenAI request with audience and optional arrival date. U.S. State Department country advisories are required. Brave receives up to {start?6:3} searches about public destinations and applicable months. Charges may apply. No private drafts.</p>
+      <p>One OpenAI request with audience and optional arrival date. U.S. State Department checks are required. Missing results are flagged for review. Brave receives up to {start?6:3} searches about public destinations and applicable months. Charges may apply. No private drafts.</p>
       <button className={actionButtonClass("review")} type="button" disabled={busy} onClick={propose}>
         {busy?"Developing ideas…":"Suggest and check three pilgrimages"}</button>
     </div>}
@@ -55,20 +55,19 @@ export default function PilgrimageDevelopment(){
     {ideas&&<>
       {ideas.recommendation&&eligible(ideas.checks[ideas.recommendation.index-1])?
         <p className="rounded-lg bg-blue-50 p-3"><strong>First to research · {ideas.ideas[ideas.recommendation.index-1].title}</strong> · Provisional only. Review sources before planning.</p>:
-        <p className="rounded-lg bg-amber-50 p-3">No recommendation. The preferred concept needs further checks.</p>}
+        <p className="rounded-lg bg-amber-50 p-3">No automatic recommendation. You can still develop each idea for admin assessment.</p>}
       <p className="text-amber-900">Unverified concepts. Compare with past programs and check sources. All previews disappear on reload.</p>
       <div className="grid gap-3 xl:grid-cols-3">{ideas.ideas.map((c,i)=><article key={c.title} className="flex flex-col gap-3 rounded-xl border border-slate-300 p-4">
         <p className="font-semibold text-blue-800">{angles[i]}</p>
-        <h3 className="text-lg font-bold">{ideas.checks[i].status==="review"?c.title:"Destination held for review"}</h3>
+        <h3 className="text-lg font-bold">{c.title}</h3>
         <p>{c.destination} · {c.days} land days</p>
         <JourneyCheckPanel check={ideas.checks[i]}/>
-        {ideas.checks[i].status==="review"&&<>
         <p className="italic">{c.question}</p><p>{c.connection}</p>
         <p><strong>On the journey</strong> — {c.encounter}</p>
         <p><strong>Back home</strong> — {c.home}</p>
         <p><strong>Check first</strong> — {c.verify}</p>
         <button className={actionButtonClass("review")+" mt-auto"} type="button" disabled={!!choice} onClick={()=>pick(c)}>
-          {choice===c?"Selected":"Open research brief"}</button></>}
+          {choice===c?"Selected":"Open research brief for admin review"}</button>
       </article>)}</div>
       {!choice&&<button className={actionButtonClass("secondary")} type="button" onClick={()=>setIdeas(null)}>Discard these ideas</button>}
       {choice&&<div id="develop-choice" tabIndex={-1} className="scroll-mt-24 rounded-xl border border-blue-300 p-3">

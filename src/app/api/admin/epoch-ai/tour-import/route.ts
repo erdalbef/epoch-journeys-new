@@ -6,6 +6,8 @@ import { isTrustedEpochAiOrigin } from "@/lib/security/epochAiTrustedOrigin";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { readAiAttachment } from "@/lib/epoch-ai/documentText";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
+import { parseBatch, readHints } from "@/lib/epoch-ai/importReview";
+import { screen, visitWindow } from "@/lib/epoch-ai/journeyChecks";
 import { TourImportValidationError, validateTourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 
 export const runtime = "nodejs";
@@ -28,9 +30,10 @@ function collectText(reply: ProviderReply): string {
 export async function POST(request: Request) {
   const denied = await requireAdminApiAccess();
   if (denied) return denied;
-  if (!(await isRequestWithinLimit(request, 8 * 1024 * 1024))) {
+  const checking=request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()==="application/json";
+  if (!(await isRequestWithinLimit(request, checking?8192:8 * 1024 * 1024))) {
     return NextResponse.json(
-      { error: "Import request exceeds the 8 MB limit." },
+      { error: checking?"Check request exceeds the size limit.":"Import request exceeds the 8 MB limit." },
       { status: 413 }
     );
   }
@@ -48,6 +51,17 @@ export async function POST(request: Request) {
   }
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  if(checking){
+    const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"no-store"}});
+    const stops=parseBatch(await request.json().catch(()=>null));
+    if(!stops)return reply({error:"Check the public city, country and visit dates."},400);
+    const key=process.env.BRAVE_SEARCH_API_KEY?.trim();
+    if(!key)return reply({error:"Destination search is not configured. Check official sources directly."},503);
+    if(!checkRateLimit("epoch-ai-import-review:"+session.user.id,16,10*60_000).allowed)
+      return reply({error:"Import review limit reached. Wait before checking remaining places."},429);
+    const checks=await screen(stops.map(s=>({place:s.place,window:visitWindow(s.dates)})),key,request.signal);
+    return reply({checks});
+  }
   const limit = checkRateLimit(`epoch-ai-tour-import:${session.user.id}`, 6, 10 * 60_000);
   if (!limit.allowed) return NextResponse.json({ error: "Import request limit reached. Try again later." }, { status: 429 });
 
@@ -91,6 +105,7 @@ export async function POST(request: Request) {
           "hotelNights is the number of actual hotel overnights explicitly scheduled in the document (not duration minus a convention). Return null when the document does not establish the complete count. Do not count aircraft overnight as a hotel night.",
           "arrivalCity is the first operating arrival city of the pilgrimage, not a connecting airport. departureCity is the FINAL city from which the touring program departs, before the international homeward flights. Do NOT use home airport (for example Newark) as departureCity when the group departs Belgrade for home.",
           "Destination list should contain countries or major places from the source. Determine duration only from explicit day numbering or stated duration.",
+          "In visitHints list public cities actually visited on each numbered day, including day excursions, named transfer stops, ferry ports and transit cities. Repeat cities on each visit day. Use the city spelling in the source. Limit to 120 entries. Never include names of people, hotels, flight codes, addresses or private information. Omit flight-only origins. Use an English country name when clear or an empty string. Use an ISO date YYYY-MM-DD only for unambiguous stated dates with a year, otherwise an empty string. When uncertain leave hints empty. Never modify the itinerary to fit these hints.",
           "sourceDayCount is the number of explicitly numbered Day sections found (0 if none).",
           "If the source duration differs from numbered days, return sourceDayCount and duration faithfully so validation rejects it.",
           "Do not add prices, inclusions, hotel confirmations, Mass reservations, supplier data, or fictitious dates.",
@@ -102,8 +117,11 @@ export async function POST(request: Request) {
         max_output_tokens: 8500,
         text: { format: { type: "json_schema", name: "epoch_tour_import", strict: true, schema: {
           type: "object", additionalProperties: false,
-          required: ["title", "duration", "destinations", "arrivalCity", "departureCity", "itinerary", "overviewItinerary", "reviewNotes", "sourceDayCount", "hotelNights", "dayOnePattern"],
+          required: ["visitHints", "title", "duration", "destinations", "arrivalCity", "departureCity", "itinerary", "overviewItinerary", "reviewNotes", "sourceDayCount", "hotelNights", "dayOnePattern"],
           properties: {
+            visitHints:{type:"array",items:{type:"object",additionalProperties:false,
+              required:["day","city","country","date"],properties:{
+                day:{type:"integer"},city:{type:"string"},country:{type:"string"},date:{type:"string"}}}},
             title: { type: "string" }, duration: { type: "integer" },
             destinations: { type: "array", items: { type: "string" } },
             arrivalCity: { type: "string" }, departureCity: { type: "string" },
@@ -128,7 +146,8 @@ export async function POST(request: Request) {
     catch { return NextResponse.json({ error: "AI returned an incomplete document extraction." }, { status: 502 }); }
     try {
       const draft = validateTourImportDraft(raw);
-      return NextResponse.json({ draft, fileName: attachment.fileName }, { headers: { "Cache-Control": "no-store" } });
+      const hints=readHints((raw as {visitHints?:unknown}).visitHints,draft.duration);
+      return NextResponse.json({ draft, hints, fileName: attachment.fileName }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       if (!(error instanceof TourImportValidationError)) throw error;
       return NextResponse.json({ error: error.message }, { status: 422 });

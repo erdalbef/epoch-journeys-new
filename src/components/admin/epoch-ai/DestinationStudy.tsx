@@ -97,7 +97,7 @@ export default function DestinationStudy({idea,onClose,arrival=""}:{arrival?:str
     <section id={panelId} hidden={!open} className="mt-3 space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-4">
       <h3 className="text-base font-bold text-[#001F3F]">Research a pilgrimage and check local conditions</h3>
       <p>Only the named city and country are screened here. Check additional destinations, transit countries and borders separately.</p>
-      <p>Internal preview only. Your working itinerary stays separate. Changing the brief, leaving this tool or reloading can clear the preview.</p>
+      <p>An advisory or incomplete safety check still allows an internal proposal for admin review. Your working itinerary stays separate. Changing the brief, leaving this tool or reloading can clear the preview.</p>
       {idea&&<p>Land days start on arrival. Add one day to the total if you choose the overnight US flight.</p>}
       <form onChange={reset} onSubmit={event=>{event.preventDefault();void research(event.currentTarget);}}>
         <fieldset disabled={busy} className="grid gap-3 font-semibold sm:grid-cols-2 lg:grid-cols-3">
@@ -120,7 +120,7 @@ export default function DestinationStudy({idea,onClose,arrival=""}:{arrival?:str
             <input type="date" className={control} disabled={!flight} value={start} onChange={e=>setStart(e.target.value)}/></label>
           <label>Month if dates are open<select disabled={!!start} className={control} name="month">{months.map((m,i)=><option key={m} value={i}>{m}</option>)}</select></label>
         </fieldset>
-        <p className="my-3">Use public place names only. No private details. U.S. State Department country advisories are required. Brave receives up to {start?6:5} searches about the destination and applicable months. OpenAI receives the planning fields and filtered research for up to one proposal. Charges may apply.</p>
+        <p className="my-3">Use public place names only. No private details. Epoch checks U.S. State Department advice and flags missing information. Brave receives up to {start?6:5} searches about the destination and applicable months. OpenAI receives the planning fields and filtered research for up to one proposal. Charges may apply.</p>
         <button type="submit" disabled={busy} className={actionButtonClass("review")}>{busy?"Preparing proposal…":"Research & propose"}</button>
       </form>
       <p role="status">{busy?"Researching public sources. Please keep this page open.":proposal?"Preview ready. No bookings, requests or saved changes.":""}</p>
