@@ -13,16 +13,16 @@ export function publicPlace(value:unknown):value is string {
     !/\.[\p{L}]{2}|\.\.|\b(?:password|secret|token|ignore|instructions|email|contact|request|address|passport|site|api|prompt|system)\b/iu.test(value)
     && value.trim()===value && value.split(/\s+/).length<=9;
 }
-const clean=(v:unknown,n:number)=>typeof v!=="string"?"":v.slice(0,3000).replace(/<[^>]*>/g," ").replace(/&(?:#\w+|\w+);/g," ").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,n);
-const norm=(v:string)=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
-const contains=(a:string,b:string)=>(" "+norm(a)+" ").includes(" "+norm(b)+" ");
+export const clean=(v:unknown,n:number)=>typeof v!=="string"?"":v.slice(0,3000).replace(/<[^>]*>/g," ").replace(/&(?:#\w+|\w+);/g," ").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/\s+/g," ").trim().slice(0,n);
+export const norm=(v:string)=>v.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+export const contains=(a:string,b:string)=>(" "+norm(a)+" ").includes(" "+norm(b)+" ");
 export function researchQueries(place:string){
   if(!publicPlace(place))throw Error("PLACE");
   return [place+" Catholic pilgrimage shrines official diocese sanctuary saints",
     place+" official tourism Christian heritage accessibility transport pilgrimage",
     ...operators.map(host=>"site:"+host+" "+place+" Catholic pilgrimage itinerary days")];
 }
-function link(value:unknown) {
+export function link(value:unknown) {
   if(typeof value!=="string" || value.length>600 || !/^https:\/\//i.test(value) || /[\s\\@]/.test(value))return;
   try{
     const u=new URL(value);
@@ -34,7 +34,7 @@ function link(value:unknown) {
     return u;
   }catch{return}
 }
-function rows(obj:unknown):unknown[]{
+export function rows(obj:unknown):unknown[]{
   const o=obj as {web?:{results?:unknown}}|null;
   return Array.isArray(o?.web?.results)?o.web.results.slice(0,10):[];
 }
@@ -123,7 +123,7 @@ export function validateStudy(f:Findings,plan:Rationale,days:{day:number;title:s
 }
 
 // Only the fixed search endpoint is contacted. Never fetch URLs returned by the search.
-async function boundedBody(r:Response):Promise<unknown>{
+export async function boundedBody(r:Response):Promise<unknown>{
   if(!r.body||!r.ok||!r.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     await r.body?.cancel();
     return null;
