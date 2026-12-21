@@ -4,6 +4,8 @@ import { actionButtonClass } from "@/components/shared/button/actionButtonStyles
 import { useEffect, useState } from "react";
 import EpochAiWorkspace from "./EpochAiWorkspace";
 import EpochFinanceReview from "./EpochFinanceReview";
+import PilgrimageDevelopment from "./PilgrimageDevelopment";
+import DestinationStudy from "./DestinationStudy";
 import EpochItineraryAssistant from "./EpochItineraryAssistant";
 import EpochPilgrimageStoryAssistant from "./EpochPilgrimageStoryAssistant";
 import EpochTourDocumentImport from "./EpochTourDocumentImport";
@@ -14,10 +16,11 @@ import { correctTourDraftWeekdays } from "@/lib/epoch-ai/tourDraftWeekdays";
 
 import { validSource, type JourneySource } from "@/lib/epoch-ai/journeyDesigner";
 
-type Tab = "chat" | "finance" | "import" | "itinerary" | "story" | "flyers";
+type Tab = "ideas" | "chat" | "finance" | "import" | "itinerary" | "story" | "flyers";
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "chat", label: "Chat & Analysis" },
+  { id: "ideas", label: "Pilgrimage Development" },
   { id: "finance", label: "Finance Review" },
   { id: "import", label: "Tour Import" },
   { id: "itinerary", label: "Itinerary Builder" },
@@ -287,6 +290,7 @@ export default function EpochAiSuite() {
             <button type="button" disabled={!draftLoaded || !itinerary.trim()}
               className={actionButtonClass("review")} onClick={() => openJourney("suggest")}>Suggest improvements</button>
           </div>
+          <DestinationStudy />
           <p className="mt-2 text-xs text-slate-600">These shortcuts open the tools. AI runs only when you request analysis or a proposal.</p>
         </section>
       )}
@@ -312,7 +316,10 @@ export default function EpochAiSuite() {
         ))}
       </nav>
 
-      {tab !== "finance" && tab !== "flyers" && <p className="text-sm text-slate-600">
+      <div className={tab==="ideas"?"":"hidden"}>
+        <PilgrimageDevelopment />
+      </div>
+      {tab !== "ideas" && tab !== "finance" && tab !== "flyers" && <p className="text-sm text-slate-600">
         Applying a proposal updates the browser working draft. Save as Tour Draft
         creates an unpublished record in Admin Tours after your confirmation.
       </p>}
@@ -475,7 +482,7 @@ export default function EpochAiSuite() {
         <EpochTourFlyers request={flyerSearch} workingSource={{ title, destinations, itinerary, inclusions: "", photos: [] }} />
       </div>
 
-      {tab !== "chat" && tab !== "flyers" && (
+      {tab !== "ideas" && tab !== "chat" && tab !== "flyers" && (
         <section className="rounded-xl border border-slate-200 bg-white p-4">
           <h2 className="font-bold text-[#001F3F]">
             Current working draft
