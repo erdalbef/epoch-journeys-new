@@ -45,11 +45,15 @@ export default async function EpochTourHotelProcurementPage({
       city: true,
       country: true,
       email: true,
+      phone: true,
+      website: true,
+      address: true,
+      postalCode: true,
       preferred: true,
       status: true,
       notes: true,
       contacts: {
-        select: { email: true, isPrimary: true, notes: true },
+        select: { email: true, phone: true, isPrimary: true, notes: true },
         orderBy: { isPrimary: "desc" },
       },
     },
@@ -75,6 +79,9 @@ export default async function EpochTourHotelProcurementPage({
         >
           View tour record
         </Link>
+        <Link href={`/admin/tours/${encodeURIComponent(tour.id)}/hotel-inquiry-history`} className="underline">
+          Hotel Inquiry History
+        </Link>
         <Link
           href={`/admin/quotes/new?tourId=${encodeURIComponent(tour.id)}`}
           className="underline"
@@ -93,10 +100,6 @@ export default async function EpochTourHotelProcurementPage({
         <p className="mt-2 text-sm text-slate-600">
           {tour.title}
         </p>
-        <p className="mt-1 text-sm text-slate-600">
-          Research hotels, prepare inquiries and review supplier communications.
-          External emails require explicit Admin authorization.
-        </p>
       </div>
 
       <HotelProcurementPilot
@@ -107,6 +110,7 @@ export default async function EpochTourHotelProcurementPage({
         savedSchedule={readHotelProcurementSchedule(tour.hotelProcurementSchedule)}
         hotels={hotels.map(({status, notes, ...hotel}) => ({
           ...hotel,
+          researchFacts: notes?.split(/\r?\n/).filter(line => line.startsWith("Public research note: ")) ?? [],
           contactPending: status === "INACTIVE" && Boolean(notes?.split(/\r?\n/).includes(PENDING_HOTEL_CONTACT_NOTE)),
         }))}
       />

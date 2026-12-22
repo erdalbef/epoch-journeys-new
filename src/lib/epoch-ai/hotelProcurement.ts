@@ -1,7 +1,9 @@
 import { itineraryProcurementStays } from "./hotelStayCities";
 
 export type Stay = { city: string; checkIn: string; checkOut: string; rooms: number; massRoom: boolean; massDate?: string; hotelName?: string; originCountry?: string };
-export type HotelContact = { id: string; name: string; city: string | null; country: string | null; email: string | null; preferred: boolean; contactPending?: boolean; contacts: { email: string | null; isPrimary: boolean; notes?: string | null }[] };
+export type HotelContact = { id: string; name: string; city: string | null; country: string | null; email: string | null;
+  phone?: string | null; website?: string | null; address?: string | null; postalCode?: string | null;
+  researchFacts?: string[]; preferred: boolean; contactPending?: boolean; contacts: { phone?: string | null; email: string | null; isPrimary: boolean; notes?: string | null }[] };
 export const balkanStays: Stay[] = [
   {city:"Sarajevo",checkIn:"2027-05-07",checkOut:"2027-05-08",rooms:20,massRoom:false,originCountry:"USA"},
   {city:"Kotor Bay",checkIn:"2027-05-08",checkOut:"2027-05-10",rooms:20,massRoom:true,originCountry:"USA"},
