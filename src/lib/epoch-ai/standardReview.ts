@@ -1,5 +1,5 @@
 import { massConcern } from "./churchReview";
-import { itineraryDays, itineraryProcurementStays } from "./hotelStayCities";
+import { hotelMassPlan, itineraryDays, itineraryProcurementStays } from "./hotelStayCities";
 import { validStart, visitWindow, specialDates } from "./journeyChecks";
 import type { ItineraryDay } from "./itineraryReview";
 import type { SupplierHotelResult } from "../quotes/supplierHotelSelection";
@@ -102,12 +102,13 @@ export function reviewStandard(input:Scope) {
     }else if(full && (absent || !/\bmass\b/i.test(mass))){
       flag("Spiritual director","No clear daily Mass plan. Propose a church or approved alternative, or document the exception.",detail&&!mass.trim()?issue:check);
     }
+    const atHotel = !friday && !absent && hotelMassPlan(mass);
     if(massConcern(mass)||massConcern(block))
       flag("Spiritual director","Possible non-Catholic Mass venue. Retain the heritage visit separately and choose a verified Catholic church, chapel or shrine.");
-    else if(!friday&&!absent&&/\bmass\b/i.test(mass)&&!/\bhotel\b/i.test(mass))
+    else if(!friday&&!absent&&/\bmass\b/i.test(mass)&&!atHotel)
       flag("Spiritual director","Check Catholic affiliation with the parish or diocese, then confirm group permission, time, language and celebrant separately.");
     if(/\b(?:two masses|second mass)\b/i.test(mass))flag("Spiritual director","Review duplicate celebrations. One Mass is sufficient.");
-    if(/\bmass\b[^.\n]{0,75}\bhotel\b|\bhotel\b[^.\n]{0,75}\bmass\b/i.test(mass))
+    if(atHotel)
       flag("Operations","Request a suitable private room and confirm permissions, timing, capacity and charges with the priest and hotel.");
     if(/\b(?:confirmed|booked|guaranteed)\b/i.test(text+" "+mass))
       flag("Operations","Verify the dated confirmation before promising services to agents. Otherwise state the actual request status.");

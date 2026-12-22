@@ -115,6 +115,31 @@ export function itineraryTravelDates(itinerary: string | null | undefined) {
   return {startDate: first.date, endDate: last.date};
 }
 
+// Read the venue attached to Mass. A hotel transfer or check-in is a separate activity.
+export function hotelMassPlan(text: string) {
+  return text.split(/[.!?;\n]/).some(clause => {
+    if (!/\bMass\b/i.test(clause) ||
+        /\b(?:no (?:private |holy )?Mass|without Mass|optional|backup|if|alternative|or|cancelled|canceled|instead of)\b/i.test(clause)) return false;
+    return /\bMass\s*(?::|[-–—])?\s*(?:(?:to be )?(?:celebrated|held)\s+)?(?:at|in|inside)\s+(?:(?:the|our|your|a)\s+)?hotel\b(?!\s+(?:check[- ]?in|arrival|departure))/i.test(clause) ||
+      /\bMass\s*[:–—-]\s*(?:(?:the|our|your)\s+)?hotel\b|\bhotel\s+(?:meeting room\s+)?Mass\b/i.test(clause) ||
+      /\bMass\s+(?:in|at)\s+(?:(?:the|our|a)\s+)?private (?:hotel )?(?:meeting |function )?room\b|\bprivate (?:hotel )?(?:meeting |function )?room for (?:a |the )?(?:private |holy )?Mass\b/i.test(clause) ||
+      /\b(?:at|in) (?:the|our) hotel,?\s+(?:we\s+)?celebrate (?:a |the )?(?:private |holy )?Mass\b(?!\s+(?:at|in)\b)/i.test(clause);
+  });
+}
+
+// Infer a base only from a direct overnight instruction or an explicit return to
+// the preceding hotel. Never extend a stay across a skipped day or a ferry.
+function narrativeBase(block: string, prior?: string) {
+  if (/\b(?:flight|ferry|cruise|aircraft|train|optional|instead|possibly|may|might|if|tbc|tbd|at sea|no overnight)\b[^.!?\n]*\bovernight\b/i.test(block)) return;
+  const arrive = block.match(/(?:^|[.!?\n])\s*(?:we\s+)?(?:continue|travel|proceed|drive|transfer|return)\s+to\s+([\p{L}][\p{L}\p{M} ’'\-]{0,79}?)\s+for\s+(?:dinner\s+and\s+)?overnight(?:\s+stay)?\s*[.!]?\s*$/iu);
+  if (arrive && !/\b(?:the|our|your|hotel|a|another|or|and|via|through|near|before|after|from|to)\b/i.test(arrive[1])) {
+    return arrive[1].trim();
+  }
+  if (prior && /(?:^|[.!?\n])\s*(?:we\s+)?return to (?:the|our|your|the same) hotel for (?:dinner and )?overnight(?: stay)?\s*[.!]?\s*$/i.test(block)) {
+    return prior;
+  }
+}
+
 export function itineraryProcurementStays(itinerary: string | null | undefined, destinations: string[], requestedStart?: string): ItineraryStay[] {
   const stays: ItineraryStay[] = [];
   let previousDay = 0;
@@ -136,19 +161,19 @@ export function itineraryProcurementStays(itinerary: string | null | undefined, 
       stays.push({ city: "", ferry: { day, label }, checkIn, checkOut });
       continue;
     }
-    const location = locations.at(-1)?.[1] ?? labeled;
+    const previous = stays.at(-1);
+    const prior = previous && !previous.ferry && day === previousDay + 1 &&
+      (!previous.checkOut || !checkIn || previous.checkOut === checkIn) ? previous.city : undefined;
+    const location = locations.at(-1)?.[1] ?? labeled ?? narrativeBase(block, prior);
     if (!location || /\b(?:ferry|cruise|onboard|on board|flight|aircraft|train|departure|no hotel|at sea|to be confirmed)\b/i.test(location)) continue;
 
-    const place = cityCountry(location);
+    const area = location.trim().match(/^the (.+) area$/i)?.[1];
+    const place = cityCountry(area && placeKey(heading).includes(placeKey(area)) ? area : location);
     if (!place) continue;
     const hotelName = block.match(/^[\t ]*(?:Accommodation|Hotel):[\t ]*([^\r\n]+)$/im)?.[1]?.trim();
     const property = hotelName && /\b(?:hotel|inn|resort|hilton|scandic|marriott|thon|radisson)\b/i.test(hotelName) &&
       !/\bor similar\b|\bto be confirmed\b|\bTBC\b/i.test(hotelName) ? hotelName : undefined;
-    const massLine = block.match(/^[\t ]*Mass:[\t ]*([^\r\n]+)/im)?.[1] ??
-      block.match(/(?:^|[.!?\n])\s*((?:celebrate|we celebrate|celebration of) Mass\b[^.!?\n]*)/i)?.[1] ?? "";
-    const massRoom = /\b(?:at|in|inside)\s+(?:the\s+|our\s+)?hotel\b|\bprivate (?:meeting |function )?room\b/i.test(massLine) &&
-      !/\b(?:no mass|optional|backup|if|alternative|or)\b/i.test(massLine);
-    const previous = stays.at(-1);
+    const massRoom = hotelMassPlan(block);
     if (day === previousDay + 1 && previous && placeKey(previous.city) === placeKey(place.city) && (!property || !previous.hotelName || previous.hotelName === property)) {
       if (property && !previous.hotelName) previous.hotelName = property;
       if (massRoom && !previous.massRoom) {
