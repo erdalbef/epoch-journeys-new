@@ -26,8 +26,7 @@ const draft={
 };
 const page=(url:string,title:string,description:string)=>({web:{results:[{url,title,description}]}});
 const pages=[
-  page("https://news.org/city","Jerusalem news","Jerusalem traffic"),
-  page("https://city.org/dates","Jerusalem March 2027","Easter processions"),
+  page("https://city.org/dates","Jerusalem March 28, 2027","Easter processions"),
   page("https://church.org/visit",site,"Jerusalem Catholic shrine"),
   page("https://city.org/bus","Jerusalem transport","Tourism and access"),
 ];
@@ -48,9 +47,7 @@ beforeEach(()=>{
     const host=new URL(url).hostname;
     if(host==="travel.state.gov"){
       official++;
-      if(official===1)return new Response(null,{status:404});
-      // Synthetic advisory for this test only.
-      return new Response("<table><tr><td>Israel</td><td>Level 3 - Reconsider travel</td><td>Test</td><td>1/1/2025</td></tr></table>",{headers:{"content-type":"text/html"}});
+      throw Error("Unexpected external request");
     }
     if(host==="api.search.brave.com"){
       const row=pages[searches++];
@@ -82,7 +79,7 @@ it("shows Jerusalem checks and redacted sources while AI is still pending, then 
   ai.mockImplementationOnce(()=>new Promise<Response>(resolve=>{finish=resolve;}));
   const seen:string[]=[];
   const pending=post().then(r=>readResearch(r,e=>seen.push(e.kind)));
-  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(500);
   expect(seen).toEqual(["check"]);
   expect(ai).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(38_000);
@@ -93,12 +90,12 @@ it("shows Jerusalem checks and redacted sources while AI is still pending, then 
   finish(Response.json({output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(draft)}]}]}));
   const {ok,result}=await pending;
   expect(ok).toBe(true);
-  expect([official,searches]).toEqual([2,6]);
-  expect(result.check?.status).toBe("hold");
+  expect([official,searches]).toEqual([0,5]);
+  expect(result.check?.events[0].matches).toEqual(["2027-03-28"]);
   expect(result.check?.observances.join()).toContain("Good Friday");
   expect(result.review?.hotelNights).toBe(3);
   expect(result.review?.blocking).toEqual([]);
-  expect(result.review?.cautions.join()).toContain("Admin assessment required");
+  expect(result.review?.cautions.join()).not.toMatch(/security|advisory|assessment required/i);
   expect(result.draft?.days).toHaveLength(4);
   expect(result.study?.sources[0]).not.toHaveProperty("excerpt");
 });
@@ -145,16 +142,16 @@ it("rejects unauthorized, untrusted, invalid and rate-limited requests before re
   expect((await readResearch(blocked,vi.fn())).ok).toBe(false);
   expect(fetch).not.toHaveBeenCalled();
 });
-it("stops before any additional searches if the client leaves after screening",async()=>{
+it("stops before any additional searches if the client leaves after the date check",async()=>{
   const pending=post();
-  await vi.advanceTimersByTimeAsync(1500);
+  await vi.advanceTimersByTimeAsync(500);
   await (await pending).body?.cancel();
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(searches).toBe(2);
+  expect(searches).toBe(1);
   expect(ai).not.toHaveBeenCalled();
 });
 it.each(["", "broken\n", '{"kind":"result"',"<html>500</html>\n"])("retains the check on a cut or unreadable stream %j",async tail=>{
-  const check=assess(city,travelWindow(brief.start,4),null,[]);
+  const check=assess(city,travelWindow(brief.start,4),null);
   const bytes=new TextEncoder().encode(JSON.stringify({kind:"check",check})+"\n"+tail);
   const cut=bytes.indexOf(0xe2)+1;
   expect(cut).toBeGreaterThan(0);
@@ -162,4 +159,45 @@ it.each(["", "broken\n", '{"kind":"result"',"<html>500</html>\n"])("retains the 
   const seen=vi.fn();
   await expect(readResearch(new Response(body,{headers:{"content-type":researchMedia}}),seen)).rejects.toThrow();
   expect(seen).toHaveBeenCalledWith({kind:"check",check});
+});
+
+it.each([true,false])("returns Rome's four days at Easter with calendar available=%s",async available=>{
+  const toRome=(obj:unknown)=>JSON.stringify(obj).replaceAll("Jerusalem","Rome").replaceAll("Israel","Italy").replaceAll(site,"Santa Maria Maggiore");
+  ai.mockResolvedValueOnce(Response.json({status:"completed",output_text:toRome(draft)}));
+  vi.stubGlobal("fetch",vi.fn(async(url:string,init:RequestInit)=>{
+    const host=new URL(url).hostname;
+    if(host==="api.openai.com")return ai(init);
+    if(host!=="api.search.brave.com")throw Error("Unexpected network target");
+    const index=searches++;
+    if(!available&&index===0)return new Response(null,{status:503});
+    return Response.json(JSON.parse(toRome(pages[index]??{})));
+  }));
+  const pending=post(researchMedia,undefined,{...brief,destination:"Rome, Italy"}).then(r=>readResearch(r,vi.fn()));
+  await vi.advanceTimersByTimeAsync(60_000);
+  const {result,ok}=await pending;
+  expect(result.error).toBeUndefined();
+  expect(ok).toBe(true);
+  expect(fetch).toHaveBeenCalledTimes(6);
+  expect(result.check?.calendar).toBe(available?"searched":"unavailable");
+  expect(result.check?.observances.join()).toContain("Easter Sunday");
+  expect(result.check?.dates).toEqual(["2027-03-25","2027-03-26","2027-03-27","2027-03-28"]);
+  expect(result.draft?.days).toHaveLength(4);
+  expect(result.review?.hotelNights).toBe(3);
+  expect(result.review?.blocking).toEqual([]);
+});
+it("keeps the recommended pilgrimage idea during Holy Week without an event search key",async()=>{
+  vi.stubEnv("BRAVE_SEARCH_API_KEY","");
+  const ideas=["Paris, France","Rome, Italy","Madrid, Spain"].map(destination=>({
+    destination,days:4,title:"Pray in "+destination,question:"Why visit "+destination+"?",
+    connection:"History of "+destination,encounter:"Reflection in "+destination,
+    home:"Share stories of "+destination,verify:"Church access"
+  }));
+  ai.mockResolvedValueOnce(Response.json({output_text:JSON.stringify({ideas,recommended:2,why:"Best fit for the parish"})}));
+  const response=await post("application/json",undefined,{mode:"ideas",screening:true,start:brief.start,audience:"Surprise me"});
+  expect(response.status).toBe(200);
+  const result=await response.json();
+  expect(result.recommendation.index).toBe(2);
+  expect(result.ideas).toEqual(ideas);
+  expect(result.checks[1].observances.join()).toContain("Easter Sunday");
+  expect(fetch).toHaveBeenCalledOnce();
 });

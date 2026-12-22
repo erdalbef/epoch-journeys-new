@@ -222,7 +222,7 @@ export default function EpochItineraryAssistant({ importContext, journeyIdentity
       {importedTour && <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
         <strong>Imported itinerary — source controls the day numbering</strong>
         <p className="mt-1">Day 1: {({ overnight_flight: "Flight only; arrival on Day 2", same_day_flight_and_arrival: "Depart and arrive on Day 1", arrival_only: "Arrival on Day 1", unclear: "Not established; verify the document" } as const)[importedTour.dayOnePattern]}.</p>
-        <p className="mt-1">Hotel nights documented: <strong>{importedTour.hotelNights ?? "Unconfirmed"}</strong>. This count comes from the uploaded itinerary, not the generator's default.</p>
+        <p className="mt-1">Hotel nights documented: <strong>{importedTour.hotelNights ?? "Unconfirmed"}</strong>. This count comes from the uploaded itinerary, not the generator&apos;s default.</p>
         <p className="mt-1">Compare the editable working copy with your source document. The generator settings are for a <strong>new draft only</strong>. If the flight convention does not match the source, do not generate a replacement.</p>
         {importedTour.dayOnePattern === "same_day_flight_and_arrival" && <p className="mt-2 font-semibold text-amber-900">Same-day flight + arrival is not supported by the current generator. The imported itinerary remains editable below; AI redesign is blocked to prevent changing Day 1.</p>}
         <label className="mt-3 flex items-center gap-2 font-semibold"><input type="checkbox" disabled={working} checked={enableRedesign} onChange={(event) => { setEnableRedesign(event.target.checked); setDraft(null); setReview(null); setInserted(false); }} /> I explicitly want to revise / redesign this imported itinerary</label>
@@ -257,7 +257,7 @@ export default function EpochItineraryAssistant({ importContext, journeyIdentity
           <pre className="mt-2 whitespace-pre-wrap break-words">{instructions}</pre>
         </details>
       </>}
-      {importedTour&&importContext&&<p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Generation includes a summary of the listed stops, dates and checks. Security warnings do not prevent an internal proposal. Assess the warnings above before use.</p>}
+      {importedTour&&importContext&&<p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-800">Calendar notes flag possible crowds and higher hotel rates. Your dates stay as requested.</p>}
       <button type="button" onClick={generate} disabled={working || Boolean(issue) || durationConflict || Boolean(importedTour && (!revise || importedTour.dayOnePattern === "same_day_flight_and_arrival"))}
         className={actionButtonClass("review") + " mt-4"}>
         {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -274,7 +274,7 @@ export default function EpochItineraryAssistant({ importContext, journeyIdentity
           <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">
             <strong>{draft.days.length} / {tourDuration} days</strong> · <strong>{review.hotelNights} / {review.expectedHotelNights} hotel nights</strong> · {review.blocking.length ? "Structural checks failed" : "Structural checks passed"}
           </div>
-          {importedTour&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Admin assessment required. Review original travel warnings and recheck any changed dates or stops. This proposal does not authorize travel.</p>}
+          {importedTour&&<p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-800">If you change dates or stops, check the new dates for local events before quoting.</p>}
           {review.blocking.length > 0 && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-900">
             <strong>Must correct before insertion:</strong>
             <ul className="mt-2 list-disc pl-5">{review.blocking.map((item, index) => <li key={index}>{item}</li>)}</ul>

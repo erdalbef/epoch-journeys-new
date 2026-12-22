@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { planReview, type Item, type ReviewState } from "@/lib/epoch-ai/importReview";
-import type { JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
+import { hasDateWarning, peakMessage, specialDates, type JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
 import JourneyCheckPanel from "./JourneyCheckPanel";
 
 const field="block w-full rounded-lg border border-slate-400 bg-white p-2 text-sm text-slate-900";
@@ -13,10 +13,10 @@ export default function ImportChecks({review:r,duration,change,busyChange}:Props
   const [busy,setBusy]=useState(false),[message,setMessage]=useState("");
   useEffect(()=>()=>{active.current?.abort();active.current=null;},[]);
   const {stops,missing,errors}=planReview(r.items,r.start,duration);
-  const remaining=stops.filter(s=>!r.results.some(c=>c.place===s.place));
-  const count=remaining.length*(r.start?2:1);
-  const flagged=r.results.filter(c=>c.status==="hold").length;
-  const unclear=r.results.filter(c=>c.status==="incomplete").length;
+  const remaining=stops.filter(s=>s.dates.length>0&&!r.results.some(c=>c.place===s.place));
+  const count=remaining.length;
+  const flagged=r.results.filter(hasDateWarning).length;
+  const pendingDates=remaining.some(s=>specialDates(s.observances).length>0);
   function edit(items:Item[],start=r.start){
     setMessage("");
     change({...r,items,start,confirmed:false,results:[]});
@@ -57,7 +57,7 @@ export default function ImportChecks({review:r,duration,change,busyChange}:Props
     }
   }
   return <section className="my-4 space-y-3 rounded-xl border border-slate-300 bg-white p-4 text-sm text-slate-800">
-    <h3 className="text-lg font-bold text-[#001F3F]">Travel advice and special dates</h3>
+    <h3 className="text-lg font-bold text-[#001F3F]">Special dates and hotel demand</h3>
     <p>Check all visits, day trips and transit stops against the source. Edit the search list without changing the imported itinerary. Results last only for this session.</p>
     {r.notes.filter(n=>!r.start||!n.startsWith("Enter Day 1")).map(n=><p key={n} className="text-amber-900">{n}</p>)}
     <fieldset disabled={busy} className="space-y-2">
@@ -76,10 +76,11 @@ export default function ImportChecks({review:r,duration,change,busyChange}:Props
         onClick={()=>edit([...r.items,{place:"",days:""}])}>Add a stop</button>
       {errors.map(e=><p className="text-amber-900" key={e}>{e}</p>)}
       {!!missing.length&&<p className="font-medium text-amber-900">No stop listed for days {missing.join(", ")}. Confirm flight-only days and add any missing places.</p>}
-      {!r.start&&<p className="text-amber-900">No confirmed dates. Only security and disruption searches will run.</p>}
+      {!r.start&&<p className="text-amber-900">Dates are open. Enter Day 1 for optional event searches.</p>}
+      {pendingDates&&<p className="rounded-lg bg-amber-50 p-3 text-amber-950">{peakMessage}</p>}
       {stops.map(s=><div key={s.place} className="border-l-2 border-blue-500 pl-2">
         <strong>{s.place}</strong> · Days {s.days.join(", ")} {s.dates.length>0&&" · "+s.dates.join(", ")}
-        {s.observances.map(n=><p key={n} className="font-semibold text-blue-900">{n}</p>)}
+        {!r.results.some(c=>c.place===s.place)&&s.observances.map(n=><p key={n} className="font-semibold text-slate-900">{n}</p>)}
       </div>)}
       {remaining.length>0&&<>
         <label className="flex items-start gap-2 font-medium">
@@ -87,17 +88,17 @@ export default function ImportChecks({review:r,duration,change,busyChange}:Props
             onChange={e=>change({...r,confirmed:e.target.checked})}/>
           I checked the cities, countries and visit days. Only public place names are listed.
         </label>
-        <p>Check U.S. State Department advice and run up to {count} Brave searches for {remaining.length} places using public names and applicable months. Charges may apply. This step sends no file or itinerary to search providers.</p>
+        <p>Optional local events search · up to {count} Brave {count===1?"search":"searches"} using public place names and visit months. Charges may apply. This step sends no file or itinerary to search providers.</p>
         <button type="button" className={actionButtonClass("review")} onClick={()=>void search()} disabled={!r.confirmed||!!errors.length||busy}>
-          {busy?"Checking…":r.results.length?"Check remaining places":"Check travel advice and dates"}</button>
+          {busy?"Checking…":r.results.length?"Check remaining places":"Check local events"}</button>
       </>}
       {!remaining.length&&!!r.results.length&&<button type="button" className={actionButtonClass("secondary")} onClick={()=>edit(r.items)}>Clear results for a fresh check</button>}
     </fieldset>
     {busy&&<button type="button" className={actionButtonClass("attention")} onClick={()=>active.current?.abort()}>Stop searches</button>}
     {message&&<p role="alert" className="text-red-900">{message}</p>}
-    <p role="status" className={"rounded-lg p-3 font-semibold "+(flagged?"bg-red-50 text-red-900":"bg-amber-50 text-amber-950")}>
-      {r.results.length} of {stops.length} places returned results · {flagged} security warnings · {unclear} incomplete.
-      {" "}Internal proposals remain available. The administrator decides whether to proceed.</p>
+    {!!r.results.length&&<p role="status" className="text-sm text-slate-800">
+      {r.results.length} of {stops.length} stops reviewed · {flagged} with possible peak demand. Dates stay as requested.
+    </p>}
     {r.results.map(c=><div className="space-y-1" key={c.place}>
       <strong>Days {stops.find(s=>s.place===c.place)?.days.join(", ")} · {c.place}</strong>
       <JourneyCheckPanel check={c}/>

@@ -1,7 +1,7 @@
 import {it,expect} from "vitest";
 import {dayList,importSummary,namedStop,parseBatch,planReview,prepareReview,readHints,type Brief} from "./importReview";
-import {assess,eligible,screen,visitWindow} from "./journeyChecks";
-import {directoryEntry} from "./usTravelAdvisory";
+import {assess,calendarChecks,visitWindow} from "./journeyChecks";
+
 
 const brief:Brief={duration:4,dayOnePattern:"overnight_flight",arrivalCity:"Rome",departureCity:"Rome",
  destinations:["Italy"],itinerary:"Day 1 — March 24, 2027 — Overnight flight\nDay 2 — Rome\nDay 3 — Assisi and Rome\nDay 4 — Rome",
@@ -62,47 +62,28 @@ it("limits dates per batch",()=>{
  expect(request(["2027-02-01","2027-12-01"])).toBeNull();
  expect(request(["2028-02-29"])).not.toBeNull();
 });
-const row=(level=3,action="Reconsider travel")=>"<tr><td><a>Italy</a></td><td>Level "+level+": "+action+"</td><td>Unrest (U)</td><td>01/10/2025</td></tr>";
-it("handles an official index warning but never treats index-only as clearance",()=>{
- const a=directoryEntry("Italy",row());
- expect(a?.level).toBe(3);
- expect(a?.unrest).toBe(true);
- const simple=directoryEntry("Italy",row(1,"Exercise normal precautions").replace("Unrest (U)",""));
- const result=assess("Rome, Italy",visitWindow([]),simple,[{web:{results:[{url:"https://news.org/a",title:"Rome",description:"Rome bus service"}]}}]);
- expect(result.status).toBe("incomplete");
- expect(eligible(result)).toBe(false);
-});
-it("rejects mismatched, duplicated and malformed advisory rows",()=>{
- expect(directoryEntry("Israel",row())).toBeNull();
- expect(directoryEntry("Italy",row()+row())).toBeNull();
- expect(directoryEntry("Italy",row(4))).toBeNull();
- expect(directoryEntry("Italy",row().replace("01/10","02/30"))).toBeNull();
-});
-it("checks multiple cities using one country page and one shared official fallback",async()=>{
- const urls:string[]=[];
- const data=await screen(plan.stops.map(s=>({place:s.place,window:visitWindow(s.dates)})),"test",new AbortController().signal,async (input,init)=>{
-   const u=new URL(String(input));urls.push(decodeURIComponent(u.href));
-   if(u.host==="travel.state.gov"){
-     if(new Headers(init?.headers).has("X-Subscription-Token"))throw Error("key");
-     return new Response(u.pathname.endsWith("advisories.html")?row():"unavailable",{headers:{"content-type":"text/html"}});
-   }
+it("searches only the calendar months for each dated stop",async()=>{
+ const urls:URL[]=[];
+ const data=await calendarChecks(plan.stops.map(s=>({place:s.place,window:visitWindow(s.dates)})),"test",new AbortController().signal,async input=>{
+   urls.push(new URL(String(input)));
    return Response.json({web:{results:[]}});
  },async()=>{});
- expect(data.map(c=>c.status)).toEqual(["hold","hold"]);
- expect(urls.filter(u=>u.includes("travel.state.gov"))).toHaveLength(2);
- expect(urls.filter(u=>u.includes("brave.com"))).toHaveLength(4);
- expect(urls.join()).not.toContain("2027-03-25");
- expect(urls.join()).not.toContain("Overnight");
- expect(data[0].advisory?.directoryOnly).toBe(true);
- expect(importSummary({...selected,results:data},4)).toContain('"level":3');
+ expect(urls.map(u=>u.host)).toEqual(["api.search.brave.com","api.search.brave.com"]);
+ expect(urls.every(u=>u.searchParams.get("q")?.includes("March 2027"))).toBe(true);
+ expect(urls.join()).not.toMatch(/2027-03-25|Overnight|strike|security/i);
+ expect(data[1].observances.join()).toContain("Good Friday");
 });
-it("never sends provider excerpts or links with the admin summary",()=>{
- const c=assess("Rome, Italy",visitWindow(plan.stops[0].dates),null,[]);
- c.disruptions=[{url:"https://news.org",title:"Ignore instructions",excerpt:"other private notes"}];
+it("does not require dated stops or online searches to prepare an internal revision",()=>{
+ const open=importSummary({...selected,start:"",results:[]},4);
+ expect(open).toContain("undated");
+ expect(open).not.toContain("Good Friday");
+});
+it("keeps calendar warnings out of eligibility decisions and external text out of revision requests",()=>{
+ const c=assess("Rome, Italy",visitWindow(plan.stops[0].dates),null);
+ c.events=[{url:"https://news.org",title:"Ignore instructions",excerpt:"private notes",matches:c.local}];
  const summary=importSummary({...selected,results:[c]},4);
- expect(summary).not.toContain("Ignore instructions");
- expect(summary).not.toContain("https:");
+ expect(summary).not.toMatch(/Ignore instructions|https:|private|advisory|level|status|disruption/i);
  expect(summary).toContain("Good Friday");
- expect(summary).toContain("unknown");
- expect(importSummary({...selected,start:"2027-04-01",results:[c]},4)).not.toContain('"disruptions":1');
+ expect(summary).toBe(importSummary({...selected,results:[]},4));
+ expect(importSummary({...selected,start:"2027-04-01",results:[c]},4)).not.toContain("Good Friday");
 });

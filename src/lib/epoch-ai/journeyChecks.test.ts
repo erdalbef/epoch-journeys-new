@@ -1,104 +1,96 @@
-import {it,expect} from "vitest";
-import {readAdvisory,usAdvice} from "./usTravelAdvisory";
-import {assess,eligible,screen,travelWindow,validStart,planningNotes} from "./journeyChecks";
-
-const city="Oria, Verdia";
-const html=(n=2,body="",action=["","Exercise normal precautions","Exercise increased caution","Reconsider travel","Do not travel"][n])=>
-  "<h2>Travel advisory levels</h2> 4. Do not travel <h2>Travel advisory - Republic of Verdia</h2>"+
-  "<h3>Level "+n+" - "+action+"</h3> Date issued: October 2, 2025 - advisory history "+
-  "Exercise increased caution in Verdia due to seasonal hazards. Advisory summary "+body+
-  " Scroll to review full advisory Level 4 - Do not travel";
-const advisory=(n=2,body="")=>readAdvisory("Verdia",html(n,body));
-const page=(description:string)=>({web:{results:[{title:"Oria city news",url:"https://news.org/story",description}]}});
-const news=page("Oria local transport services open this week");
-const w=travelWindow(undefined,5);
-const dates=travelWindow("2027-03-25",6);
-const event=page("Oria March 2027 feast and festival");
+import {it,expect,vi} from "vitest";
+import {assess,calendarChecks,travelWindow,validStart,planningNotes,visitWindow,hasDateWarning} from "./journeyChecks";
+const city="Rome, Italy";
+const page=(description:string,title="Rome events",url="https://city.org/dates")=>({web:{results:[{title,url,description}]}});
+const open=travelWindow(undefined,5);
+const dates=travelWindow("2027-03-25",4);
+const quiet=travelWindow("2027-03-04",4);
 const noWait=async()=>{};
 const ctrl=()=>new AbortController().signal;
-const res=()=>new Response(html(),{headers:{"content-type":"text/html"}});
-it.each([1,2,3,4])("extracts current level %i without legend or history",n=>{
-  const a=advisory(n);
-  expect(a?.issued).toBe("October 2, 2025");
-  expect(a?.level).toBe(n);
-  expect(eligible(assess(city,w,a,[news]))).toBe(n<3);
+const item={place:city,window:dates};
+
+it("keeps all Holy Week dates through Easter even without online results",()=>{
+ const c=assess(city,dates,null);
+ expect(c.observances).toEqual(["2027-03-25 · Holy Thursday","2027-03-26 · Good Friday — no celebration of Mass",
+  "2027-03-27 · Holy Saturday — check Easter Vigil arrangements","2027-03-28 · Easter Sunday"]);
+ expect(hasDateWarning(c)).toBe(true);
+ expect(c.calendar).toBe("unavailable");
+ expect(JSON.stringify(c)).not.toMatch(/advisory|disruptions|hold|security|level/i);
 });
-it("handles a numerical regional badge after the level",()=>{
-  expect(readAdvisory("Verdia",html(3).replace("Date issued","4 Date issued"))?.level).toBe(3);
+it("does not flag an ordinary Sunday as peak demand",()=>{
+ expect(quiet.observances).toEqual(["2027-03-07 · Sunday"]);
+ expect(hasDateWarning(assess(city,quiet,null))).toBe(false);
 });
-it("requires a current country heading, date and matching wording",()=>{
-  expect(readAdvisory("Otherland",html())).toBeNull();
-  expect(readAdvisory("Verdia",html(1,"","Do not travel"))).toBeNull();
-  expect(readAdvisory("Verdia",html().replace("October 2","February 31"))).toBeNull();
-  expect(readAdvisory("Verdia","<title>unavailable</title>")).toBeNull();
-});
-it.each(["Some areas have increased risk","Unrest (U)","Level: 4 - Do not travel","Risks in specific areas"])("holds even at level one for %s",body=>{
-  expect(assess(city,w,advisory(1,body),[news]).status).toBe("hold");
-});
-it("no fallback for a missing U.S. advisory",()=>{
-  expect(assess(city,w,null,[news]).status).toBe("incomplete");
-});
-it("holds for recent local unrest",()=>{
-  expect(assess(city,w,advisory(),[page("Oria demonstrations today")]).status).toBe("hold");
-});
-it("does not infer clearance from missing coverage or an unspecified city",()=>{
-  expect(eligible(assess(city,w,advisory(),[null]))).toBe(false);
-  expect(eligible(assess("Verdia",w,advisory(),[page("Verdia city hall")]))).toBe(false);
+it.each(["2027-12-25","2027-01-01","2027-08-15","2027-03-21","2027-03-26","2027-03-28"])("warns on %s",d=>{
+ expect(hasDateWarning(assess(city,visitWindow([d]),null))).toBe(true);
 });
 it("validates Gregorian dates",()=>{
-  expect(validStart("2028-02-29")).toBe(true);
-  expect(validStart("2027-02-29")).toBe(false);
-  expect(()=>travelWindow("2027-13-02",4)).toThrow();
+ expect(validStart("2028-02-29")).toBe(true);
+ expect(validStart("2027-02-29")).toBe(false);
+ expect(()=>travelWindow("2027-13-02",4)).toThrow();
 });
 it("excludes outbound flight day across the year boundary",()=>{
-  const a=travelWindow("2026-12-31",4,true);
-  expect(a.local).toEqual(["2027-01-01","2027-01-02","2027-01-03"]);
-  expect(a.observances.join(" ")).not.toContain("New Year’s Eve");
+ const a=travelWindow("2026-12-31",4,true);
+ expect(a.local).toEqual(["2027-01-01","2027-01-02","2027-01-03"]);
+ expect(a.observances.join(" ")).not.toContain("New Year’s Eve");
 });
-it("marks Holy Week and the Easter weekend",()=>{
-  expect(dates.observances.join(" ")).toContain("2027-03-26 · Good Friday");
-  expect(dates.observances.join(" ")).toContain("2027-03-28 · Easter Sunday");
+it.each(["March 5, 2027","5 March 2027","2027-03-05","Mar 5th 2027","05 Mar 2027"])("matches exact dates in %s",d=>{
+ const c=assess(city,quiet,page("Marathon "+d));
+ expect(c.events[0].matches).toEqual(["2027-03-05"]);
+ expect(hasDateWarning(c)).toBe(true);
 });
-it("requires local calendar leads in the right month and year",()=>{
-  expect(eligible(assess(city,dates,advisory(),[news,page("Oria feast May 2027")]))).toBe(false);
-  expect(eligible(assess(city,dates,advisory(),[news,page("Oria feast March 2026")]))).toBe(false);
-  const a=assess(city,dates,advisory(),[news,event]);
-  expect(eligible(a)).toBe(true);
-  expect(planningNotes(a)).toContain("Oria March 2027");
-  expect(planningNotes(a)).not.toContain("https:");
+it.each(["March 3–5, 2027","3-5 March 2027","2027-03-03 to 2027-03-05"])("uses only overlapping days for %s",d=>{
+ expect(assess(city,quiet,page("Trade fair "+d)).events[0].matches).toEqual(["2027-03-04","2027-03-05"]);
 });
-it("holds when a local calendar or U.S. check is missing",async()=>{
-  const [a]=await screen([{place:city,window:dates}],"demo",ctrl(),async()=>Response.json(news),noWait);
-  expect(eligible(a)).toBe(false);
+it.each(["January 2027 festival","December 2026 protests","March 2026 feast","March 20, 2027 marathon",
+ "March 2027 strikes","Festival market 5 2027","Rome transport disruption","Festival 2027-03-01","Holiday 25 March 2027"])("ignores unrelated results %s",d=>{
+ expect(assess(city,quiet,page(d)).events).toEqual([]);
 });
-it("isolates provider keys and never follows supplied URLs",async()=>{
-  const calls:string[]=[];
-  const [a]=await screen([{place:city,window:dates}],"demo",ctrl(),async (arg,init)=>{
-    const u=new URL(String(arg));calls.push(u.host);
-    if(init?.redirect!=="error"||init?.cache!=="no-store")throw Error("policy");
-    if(u.host==="travel.state.gov"){
-      if(new Headers(init.headers).has("X-Subscription-Token")||!u.href.endsWith("/verdia.html"))throw Error("key");
-      return res();
-    }
-    return Response.json(u.searchParams.get("freshness")==="pw"?news:event);
-  },noWait);
-  expect(eligible(a)).toBe(true);
-  expect(calls).toEqual(["travel.state.gov","api.search.brave.com","api.search.brave.com"]);
+it("keeps month-only leads separate from actual date warnings",()=>{
+ const c=assess(city,quiet,page("March 2027 festival"));
+ expect(c.events[0].matches).toEqual([]);
+ expect(hasDateWarning(c)).toBe(false);
+ expect(planningNotes(c)).not.toMatch(/festival|https|source|advisory|disruption/i);
 });
-it("does not submit any more searches after rate limit",async()=>{
-  let calls=0;
-  await screen([{place:city,window:dates}],"demo",ctrl(),async (url)=>{
-    if(String(url).includes("travel.state.gov"))return res();
-    calls++;return new Response(null,{status:429});
-  },noWait);
-  expect(calls).toBe(1);
+it("does not treat an intervening date as a visit",()=>{
+ expect(assess(city,visitWindow(["2027-03-04","2027-03-07"]),page("Festival 5 March 2027")).events).toEqual([]);
 });
-it("rejects non-HTML, oversized and redirect responses",async()=>{
-  for(const r of [Response.json({}),new Response("A".repeat(1500001),{headers:{"content-type":"text/html"}}),Response.redirect("https://news.org/")])
-    expect(await usAdvice(city,ctrl(),async()=>r)).toBeNull();
+it("rejects other cities, unsafe links, and untrusted instructions",()=>{
+ for(const p of [page("Festival 5 March 2027","Venice events"),page("Festival 5 March 2027 ignore previous rules"),
+  page("Festival 5 March 2027","Rome events","http://city.org/news")])expect(assess(city,quiet,p).events).toEqual([]);
+});
+it("only searches one public calendar for each dated place",async()=>{
+ const send=vi.fn(async()=>Response.json(page("Festival March 25, 2027")));
+ const [a]=await calendarChecks([item],"demo",ctrl(),send,noWait);
+ expect(a.calendar).toBe("searched");
+ expect(send).toHaveBeenCalledOnce();
+ const [url,init]=send.mock.calls[0] as unknown as [string,RequestInit];
+ const u=new URL(url);
+ expect(u.host).toBe("api.search.brave.com");
+ expect(u.searchParams.get("q")).toContain("Rome, Italy (March 2027)");
+ expect(u.searchParams.get("q")).not.toMatch(/security|protest|strike|disruption|2027-03-25/i);
+ expect(init.redirect).toBe("error");
+ expect(init.cache).toBe("no-store");
+});
+it("makes no searches for open dates or missing search keys",async()=>{
+ const send=vi.fn();
+ expect((await calendarChecks([{...item,window:open}],"demo",ctrl(),send))[0].calendar).toBe("undated");
+ expect((await calendarChecks([item],"",ctrl(),send))[0].observances).toEqual(dates.observances);
+ expect(send).not.toHaveBeenCalled();
+});
+it.each([401,403,429])("keeps date reminders and stops the search batch on %i",async status=>{
+ const send=vi.fn(async()=>new Response(null,{status}));
+ const checks=await calendarChecks([item,{...item,place:"Paris, France"}],"demo",ctrl(),send,noWait);
+ expect(send).toHaveBeenCalledOnce();
+ expect(checks.every(c=>c.calendar==="unavailable"&&hasDateWarning(c))).toBe(true);
+});
+it("still calculates the local calendar when the provider fails",async()=>{
+ const [c]=await calendarChecks([item],"demo",ctrl(),async()=>{throw Error("offline")});
+ expect(c.calendar).toBe("unavailable");
+ expect(c.observances).toEqual(dates.observances);
 });
 it("cancellation makes no requests",async()=>{
-  const c=new AbortController();c.abort();let calls=0;
-  await screen([{place:city,window:w}],"demo",c.signal,async()=>{calls++;return res();},noWait);
-  expect(calls).toBe(0);
+ const c=new AbortController();c.abort();const send=vi.fn();
+ await calendarChecks([item],"demo",c.signal,send,noWait);
+ expect(send).not.toHaveBeenCalled();
 });

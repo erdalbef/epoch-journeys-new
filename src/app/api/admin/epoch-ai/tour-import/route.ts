@@ -7,7 +7,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { readAiAttachment } from "@/lib/epoch-ai/documentText";
 import { isRequestWithinLimit } from "@/lib/security/requestBodyLimit";
 import { parseBatch, readHints } from "@/lib/epoch-ai/importReview";
-import { screen, visitWindow } from "@/lib/epoch-ai/journeyChecks";
+import { calendarChecks, visitWindow } from "@/lib/epoch-ai/journeyChecks";
 import { TourImportValidationError, validateTourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
 
 export const runtime = "nodejs";
@@ -56,10 +56,10 @@ export async function POST(request: Request) {
     const stops=parseBatch(await request.json().catch(()=>null));
     if(!stops)return reply({error:"Check the public city, country and visit dates."},400);
     const key=process.env.BRAVE_SEARCH_API_KEY?.trim();
-    if(!key)return reply({error:"Destination search is not configured. Check official sources directly."},503);
+
     if(!checkRateLimit("epoch-ai-import-review:"+session.user.id,16,10*60_000).allowed)
       return reply({error:"Import review limit reached. Wait before checking remaining places."},429);
-    const checks=await screen(stops.map(s=>({place:s.place,window:visitWindow(s.dates)})),key,request.signal);
+    const checks=await calendarChecks(stops.map(s=>({place:s.place,window:visitWindow(s.dates)})),key||"",request.signal);
     return reply({checks});
   }
   const limit = checkRateLimit(`epoch-ai-tour-import:${session.user.id}`, 6, 10 * 60_000);

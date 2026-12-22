@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
-import { eligible, type JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
+import type { JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
 import JourneyCheckPanel from "./JourneyCheckPanel";
 import { angles, conceptOK, perspectives, type Concept } from "@/lib/epoch-ai/creativeConcepts";
 import DestinationStudy from "./DestinationStudy";
@@ -46,14 +46,14 @@ export default function PilgrimageDevelopment(){
       <label className="block font-semibold">Optional local arrival date
         <input type="date" disabled={busy} value={start} onChange={e=>setStart(e.target.value)}
           className="mt-1 block rounded-lg border border-slate-400 p-2" /></label>
-      <p>One OpenAI request with audience and optional arrival date. U.S. State Department checks are required. Missing results are flagged for review. Brave receives up to {start?6:3} searches about public destinations and applicable months. Charges may apply. No private drafts.</p>
+      <p>One OpenAI request with audience and optional arrival date. {start?"Up to three local event searches use public destination names and visit months. Special dates do not affect the recommendation.":"Local event searches run only when an arrival date is entered."} Charges may apply. No private drafts.</p>
       <button className={actionButtonClass("review")} type="button" disabled={busy} onClick={propose}>
-        {busy?"Developing ideas…":"Suggest and check three pilgrimages"}</button>
+        {busy?"Developing ideas…":"Suggest three pilgrimages"}</button>
     </div>}
     <p role="status">{busy?"Preparing concepts. Keep this page open.":""}</p>
     {error&&<p role="alert" className="text-red-800">{error}</p>}
     {ideas&&<>
-      {ideas.recommendation&&eligible(ideas.checks[ideas.recommendation.index-1])?
+      {ideas.recommendation&&ideas.ideas[ideas.recommendation.index-1]?
         <p className="rounded-lg bg-blue-50 p-3"><strong>First to research · {ideas.ideas[ideas.recommendation.index-1].title}</strong> · Provisional only. Review sources before planning.</p>:
         <p className="rounded-lg bg-amber-50 p-3">No automatic recommendation. You can still develop each idea for admin assessment.</p>}
       <p className="text-amber-900">Unverified concepts. Compare with past programs and check sources. All previews disappear on reload.</p>

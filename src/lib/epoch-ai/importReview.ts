@@ -64,7 +64,7 @@ export function prepareReview(b:Brief):ReviewState{
     (!dates&&/\b20\d\d\b/.test(x.heading)));
   const start=sequence&&!suspect&&anchors.size===1?[...anchors][0]:"";
   if(!sequence)notes.push("Day headings are missing or inconsistent. Compare each stop with the document.");
-  if(!start)notes.push(anchors.size>1||suspect?"Conflicting or ambiguous dates. Confirm Day 1 manually before checking events.":"Enter Day 1 for calendar checks. Leave it blank for security searches only.");
+  if(!start)notes.push(anchors.size>1||suspect?"Conflicting or ambiguous dates. Confirm Day 1 manually before checking events.":"Enter Day 1 to see special dates and local events.");
   if(b.dayOnePattern==="overnight_flight")notes.push("Day 1 is the outbound flight. Destination arrival normally falls on Day 2. Check connections separately.");
   if(b.dayOnePattern==="unclear")notes.push("Verify whether Day 1 includes arrival.");
   const items=new Map<string,{place:string;days:Set<number>}>();
@@ -146,16 +146,12 @@ export function parseBatch(value:unknown):Stop[]|null{
 export function importSummary(r:ReviewState,duration:number){
   const plan=planReview(r.items,r.start,duration);
   const result=plan.stops.map(s=>{
-    const c=r.results.find(x=>x.place===s.place&&x.local.join()===s.dates.join());
-    const snippets=c?.events.map(x=>x.title+" "+x.excerpt).join(" ")??"";
-    const topics=["procession","feast","holiday","festival","pilgrimage","marathon","jubilee","closure","strike","concert","Easter","Christmas","Ramadan","Passover"].filter(t=>snippets.toLowerCase().includes(t.toLowerCase()));
-    return {place:s.place,days:s.days,possibleEvents:topics,level:c?.advisory?.level??"unknown",status:c?.status??"unchecked",
-      disruptions:c?.disruptions.length??0,calendarLeads:c?.events.length??0};
+    return {place:s.place,days:s.days};
   });
   const reminders=[...new Set(plan.stops.flatMap(s=>s.observances))];
   const data={dayOne:r.start||"undated",missingDays:plan.missing,invalidRows:!!plan.errors.length,reminders,stops:result};
   const summary=JSON.stringify(data);
   if(summary.length<=5400)return summary;
   return JSON.stringify({dayOne:data.dayOne,warning:"Long route. Review dates and details in admin.",
-    flags:result.map(s=>[s.place,s.level,s.status])});
+    reminders,places:result.map(s=>s.place)});
 }

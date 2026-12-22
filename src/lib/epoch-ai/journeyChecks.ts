@@ -1,11 +1,10 @@
-import { loadDirectory, usAdvice, type Advisory } from "./usTravelAdvisory";
 import { boundedBody, clean, contains, link, publicPlace, rows } from "./destinationResearch";
 
-type Lead = { title:string; excerpt:string; url:string };
+type Lead = { title:string; excerpt:string; url:string; matches:string[] };
 type Window = { dates:string[]; local:string[]; observances:string[] };
 export type JourneyCheck = Window & {
-  place:string; checked:string; status:"hold"|"incomplete"|"review";
-  advisory:Advisory|null; disruptions:Lead[]; events:Lead[]; reasons:string[];
+  place:string; checked:string; events:Lead[];
+  calendar:"undated"|"unavailable"|"searched";
 };
 const iso=(n:number)=>new Date(n).toISOString().slice(0,10);
 const dayMs=86400000;
@@ -47,61 +46,69 @@ export function visitWindow(local:string[],dates=local):Window{
   return {dates,local,observances};
 }
 
-const warning=/\b(?:do not travel|do not go|reconsider travel|avoid (?:all |any )?(?:non[- ]?essential )?travel|advises? against|level [34]|armed conflict|civil unrest|violent (?:protests?|clashes)|warfare|missiles?|airstrikes?|rocket attacks?|state of emergency|curfews?|evacuat\w*|border closures?|closed borders?)\b/i;
-const disruption=/\b(?:protests?|demonstrations?|riots?|unrest|strikes?|lockdowns?|blockades?|violence|clashes|closures?|attacks?|bombings?|fighting|disruptions?|conflict|terrorism)\b/i;
-const event=/\b(?:celebrations?|processions?|feasts?|pilgrimages?|festivals?|holidays?|jubilee|marathons?|crowds?|closures?|closed|concerts?|conventions?|exhibitions?|Easter|Christmas|Holy Week|Ramadan|Passover|Eid|Masses)\b/i;
-function extract(page:unknown,where:string[]){
-  const found:Lead[]=[];
-  for(const raw of rows(page)){
-    if(!raw||typeof raw!=="object")continue;
-    const r=raw as Record<string,unknown>,u=link(r.url);
-    if(!u||found.some(s=>s.url===u.href))continue;
-    const title=clean(r.title,160),excerpt=clean(r.description,420),s=title+" "+excerpt;
-    if(!title||!excerpt||!where.some(p=>contains(s,p))||
-      /(?:ignore|disregard|override|assistant|system prompt|password|secret|api key|https?:|@|www\.|book now)/i.test(s))continue;
-    found.push({title,excerpt,url:u.href});
-  }
-  return found;
-}
-const asText=(l:Lead)=>l.title+" "+l.excerpt;
+// Regular Sundays remain liturgical reminders, not automatic peak-demand dates.
+export const specialDates=(items:string[])=>items.filter(x=>!x.endsWith(" · Sunday"));
+export const peakMessage="Crowds and hotel rates may be higher. Compare nearby dates and check group availability before quoting.";
+export const hasDateWarning=(c:JourneyCheck)=>specialDates(c.observances).length>0||c.events.some(e=>e.matches.length>0);
+
+const event=/\b(?:celebrations?|processions?|feasts?|pilgrimages?|festivals?|holidays?|jubilee|marathons?|concerts?|conventions?|exhibitions?|fairs?|congress(?:es)?|conferences?|Easter|Christmas|Holy Week|Ramadan|Passover|Eid)\b/i;
 const monthName=(d:string)=>new Date(d).toLocaleString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
-export function assess(place:string,w:Window,advisory:Advisory|null,pages:unknown[]):JourneyCheck{
-  const names=place.split(", ");
-
-  const recent=extract(pages[0],[names[0]]);
-  const disruptions=recent.filter(x=>warning.test(asText(x))||disruption.test(asText(x)));
-  const events=w.local.length?extract(pages[1],[names[0]]).filter(x=>
-    event.test(asText(x))&&w.local.some(d=>{
-      const month=monthName(d).split(" ")[0];
-      return asText(x).includes(d)||(asText(x).includes(d.slice(0,4))&&
-        (contains(asText(x),month)||contains(asText(x),month.slice(0,3))));
-    })):[];
-  const reasons:string[]=[];
-  const hold=(!!advisory&&(advisory.level>=3||advisory.regional||advisory.unrest))||disruptions.length>0;
-  if(advisory?.level===4)reasons.push("Do not travel. Excluded from recommendations.");
-  if(advisory?.level===3)reasons.push("Reconsider travel. Excluded from recommendations.");
-  if(advisory?.regional)reasons.push("Area-specific restrictions may apply. Compare the full advisory with every stop and transfer.");
-  if(advisory?.unrest)reasons.push("U.S. advisory includes unrest.");
-  if(hold)reasons.push("Possible warning or recent disruption. Review the affected area and dates before proceeding.");
-  const missing=!advisory||advisory.directoryOnly||!recent.length||names.length!==2||!!(w.local.length&&!events.length);
-  if(names.length!==2)reasons.push("Specify the city and country to check local conditions.");
-  if(advisory?.directoryOnly)reasons.push("U.S. advisory list only. Regional details could not be verified. Review the full country page.");
-  if(!advisory)reasons.push("U.S. advisory unavailable or unclear. Use City, Country and check the State Department directly.");
-  if(!recent.length)reasons.push("Recent local coverage could not be established.");
-  if(!w.local.length)reasons.push("Dates open. Local celebrations, holidays and closures still need a date check.");
-  else if(!events.length)reasons.push("No matching calendar leads. Check local and church schedules directly.");
-
-  return {...w,place,checked:new Date().toISOString(),status:hold?"hold":missing?"incomplete":"review",
-    advisory,disruptions,events:events.slice(0,5),reasons};
+const months="january february march april may june july august september october november december".split(" ");
+// Date evidence in an excerpt is provisional. Do not turn a month-only hit
+// into a visit-day warning or silently map another day's event onto this trip.
+function eventDates(text:string,visit:string[]){
+  const dates=new Set<string>();
+  const add=(year:string,month:string,first:string,last?:string)=>{
+    const name=month.toLowerCase();
+    const m=months.findIndex(x=>x===name||x.slice(0,3)===name||(name==="sept"&&x==="september"))+1;
+    const day=(n:number)=>year+"-"+String(m).padStart(2,"0")+"-"+String(n).padStart(2,"0");
+    const end=Number(last||first);
+    if(!m||!validStart(day(+first))||!validStart(day(end)))return;
+    for(let n=+first;n<=end;n++)dates.add(day(n));
+  };
+  for(const m of text.matchAll(/\b(20\d\d-\d\d-\d\d)\b(?:\s*(?:[-–—]|to)\s*(20\d\d-\d\d-\d\d)\b)?/gi)){
+    if(!validStart(m[1]))continue;
+    dates.add(m[1]);
+    if(m[2]&&validStart(m[2]))for(const d of visit)if(d>=m[1]&&d<=m[2])dates.add(d);
+  }
+  for(const m of text.matchAll(/\b([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:\s*[-–—]\s*(\d{1,2}))?,?\s+(20\d\d)\b/gi))add(m[4],m[1],m[2],m[3]);
+  for(const m of text.matchAll(/\b(\d{1,2})(?:\s*[-–—]\s*(\d{1,2}))?\s+([a-z]{3,9})\.?\s+(20\d\d)\b/gi))add(m[4],m[3],m[1],m[2]);
+  const matches=visit.filter(d=>dates.has(d));
+  if(dates.size)return matches.length?matches:null;
+  const monthOnly=visit.some(d=>{
+    const [month,year]=monthName(d).split(" ");
+    return new RegExp("\\b(?:"+month+"|"+month.slice(0,3)+")\\.?\\s+"+year+"\\b","i").test(text);
+  });
+  return monthOnly?[]:null;
 }
 
-// Shared time and call budget across the whole request. Never follow search hits.
-export async function screen(items:{place:string;window:Window}[],key:string,signal:AbortSignal,
+export function assess(place:string,w:Window,page:unknown):JourneyCheck{
+  const events:Lead[]=[];
+  const city=place.split(", ")[0];
+  for(const raw of rows(page)){
+    if(!raw||typeof raw!=="object"||!w.local.length)continue;
+    const r=raw as Record<string,unknown>,u=link(r.url);
+    if(!u||events.some(s=>s.url===u.href))continue;
+    const title=clean(r.title,160),excerpt=clean(r.description,420),s=title+" "+excerpt;
+    if(!title||!excerpt||!contains(s,city)||!event.test(s)||
+      /(?:ignore|disregard|override|assistant|system prompt|password|secret|api key|https?:|@|www\.|book now)/i.test(s))continue;
+    const matches=eventDates(s,w.local);
+    if(matches)events.push({title,excerpt,url:u.href,matches});
+  }
+  events.sort((a,b)=>Number(!!b.matches.length)-Number(!!a.matches.length));
+  const valid=Array.isArray((page as {web?:{results?:unknown}}|null)?.web?.results);
+  return {...w,place,checked:new Date().toISOString(),events:events.slice(0,5),
+    calendar:!w.local.length?"undated":valid?"searched":"unavailable"};
+}
+
+// One public calendar query per dated place. A failed search leaves the
+// locally calculated observances intact and never decides proposal eligibility.
+export async function calendarChecks(items:{place:string;window:Window}[],key:string,signal:AbortSignal,
     send:typeof fetch=fetch,pause=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))){
   if(!items.length||items.length>3||items.some(i=>!publicPlace(i.place)))throw Error("PLACE");
-  const deadline=Date.now()+(items.length===1?9100:17100);
+  const deadline=Date.now()+items.length*3000;
   let stop=false,last=0;
-  async function query(q:string,fresh=false){
+  async function query(q:string){
     if(stop||!key||signal.aborted)return null;
     if(last)await pause(Math.max(0,last+1050-Date.now()));
     const ms=Math.min(2650,deadline-Date.now());
@@ -112,7 +119,6 @@ export async function screen(items:{place:string;window:Window}[],key:string,sig
       const url=new URL("https://api.search.brave.com/res/v1/web/search");
       url.searchParams.set("q",q);
       url.searchParams.set("count","10");
-      if(fresh)url.searchParams.set("freshness","pw");
       last=Date.now();
       const response=await send(url.href,{headers:{Accept:"application/json","X-Subscription-Token":key},
         cache:"no-store",redirect:"error",signal:ctrl.signal});
@@ -122,27 +128,14 @@ export async function screen(items:{place:string;window:Window}[],key:string,sig
     finally{clearTimeout(timer);signal.removeEventListener("abort",abort);}
   }
   const checks:JourneyCheck[]=[];
-  const advice=new Map<string,ReturnType<typeof usAdvice>>();
-  let index:Promise<string>|undefined;
-  const directory=()=>index??=loadDirectory(signal,send);
-  for(const {place} of items){
-    const country=place.split(", ").pop()!;
-    if(!advice.has(country))advice.set(country,usAdvice(place,signal,send,directory));
-  }
   for(const {place,window:w} of items){
-    const official=await advice.get(place.split(", ").pop()!)??null;
-    const recent=await query(place+" local security news protests strikes transport disruption",true);
-    const months=[...new Set(w.local.map(monthName))].join(" OR ");
-    const events=months?await query(place+" ("+months+") official public holidays celebrations diocesan feast festivals processions closures major events"):null;
-    checks.push(assess(place,w,official,[recent,events]));
+    const period=[...new Set(w.local.map(monthName))].join(" OR ");
+    const results=period?await query(place+" ("+period+") official calendar holidays feast days processions festivals major events trade fairs marathons"):null;
+    checks.push(assess(place,w,results));
   }
   return checks;
 }
-// Ranking and permission to prepare an internal proposal are separate decisions.
-export function eligible(c:JourneyCheck){
-  return !!c.advisory&&c.advisory.level<=2&&c.status==="review"&&(!c.local.length||c.events.length>0);
-}
+// No search excerpts or demand assumptions enter the itinerary prompt.
 export function planningNotes(c:JourneyCheck){
-  return JSON.stringify({advisoryLevel:c.advisory?.level??"unverified",status:c.status,disruptions:c.disruptions.length,dayDates:c.dates,localDates:c.local,calendarReminders:c.observances,
-    calendarLeads:c.events.map(x=>asText(x)),gaps:c.reasons});
+  return JSON.stringify({dayDates:c.dates,localDates:c.local,calendarReminders:c.observances});
 }
