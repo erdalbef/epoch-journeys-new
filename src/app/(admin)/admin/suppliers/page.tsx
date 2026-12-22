@@ -1,3 +1,4 @@
+import SupplierDocumentImport from "@/components/admin/epoch-ai/SupplierDocumentImport";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import { Building2, Church, FileText, Plus, Search, Star } from "lucide-react";
@@ -169,6 +170,7 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
         <Metric icon={Church} label="Churches / shrines" value={churchCount} />
       </div>
 
+      <SupplierDocumentImport />
       <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_190px_170px_auto]">
         <label className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

@@ -2,6 +2,7 @@
 import HotelContactReview from "./HotelContactReview";
 import { contactLead, additionalContacts, hotelPhone, propertyKey } from "@/lib/epoch-ai/hotelContactReview";
 import StandardReview from "@/components/admin/epoch-ai/StandardReview";
+import SupplierDocumentImport from "@/components/admin/epoch-ai/SupplierDocumentImport";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -524,6 +525,8 @@ export default function HotelProcurementPilot({
         </label>
       </div>
     </section> : null}
+    {stay && isSavedSchedule && <SupplierDocumentImport key={JSON.stringify([tourId,active,stay.city,stay.checkIn,stay.checkOut])}
+      scope={{tourId,stay:[stay.city,stay.checkIn,stay.checkOut]}} />}
     {stay?<details key={active} open={!isSavedSchedule || referenceMismatch} className="rounded-xl border bg-white p-4 space-y-3" aria-label="Hotel stay details">
       <summary className="cursor-pointer font-semibold text-[#001F3F]">{stay.city || "New stay"} · {stay.checkIn || "Arrival"} – {stay.checkOut || "Departure"} · {stay.rooms} rooms {stay.massRoom ? "· Private Mass room " + (stay.massDate || stay.checkIn) : ""} · Edit stay</summary>
       <div className="grid gap-3 sm:grid-cols-2">

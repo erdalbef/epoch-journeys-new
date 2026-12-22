@@ -1,5 +1,6 @@
 "use client";
 
+import SupplierDocumentImport from "@/components/admin/epoch-ai/SupplierDocumentImport";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -396,6 +397,7 @@ export default function SupplierWorkspace({
 
   return (
     <div id="supplier-workspace" className="scroll-mt-28 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="p-3"><SupplierDocumentImport key={supplier.id} supplierId={supplier.id} /></div>
       <div className="flex flex-wrap gap-2 border-b border-slate-100 p-3">
         {(
           [
