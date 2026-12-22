@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
+import { operationsQuestion, savedTourSearch } from "@/lib/epoch-ai/tourChat";
 import { flyerRequestTour } from "@/lib/epoch-ai/tourFlyerDraft";
 import DocumentConverter from "./DocumentConverter";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
@@ -16,6 +17,7 @@ type Option = { id: string; label: string; detail: string };
 type Message = { role: "user" | "assistant"; content: string };
 
 const suggestions = [
+  "Review all services for a saved tour",
   "Help me draft a practical 12-day Catholic pilgrimage itinerary with daily Mass and gentle walking.",
   "Review the selected supplier's hotel rates and point out any missing prices or reconfirmation risks.",
   "Review this quotation for pricing or service issues without changing its calculations.",
@@ -24,6 +26,7 @@ const suggestions = [
 ];
 
 const recordSearch = {
+  tour: { label: "Search saved tours", placeholder: "Tour name, code or city", empty: "saved tours", recent: "Recently updated tours" },
   supplier: { label: "Search suppliers", placeholder: "Hotel / supplier name", empty: "suppliers", recent: "Recently updated suppliers" },
   quote: { label: "Search quotations", placeholder: "Quote number, tour or destination", empty: "saved quotations", recent: "Recent quotations" },
   accounting: { label: "Search accounting months", placeholder: "YYYY or YYYY-MM", empty: "accounting months", recent: "Recent accounting months" },
@@ -125,8 +128,18 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
       onFlyerRequest(flyerTour);
       return;
     }
+    if (kind === "none" && !document && !savedDocument && !history.length) {
+      const term = savedTourSearch(prompt);
+      if (term !== null) {
+        setKind("tour");
+        setSearch(term);
+        void findRecords("tour",term);
+        setError("Choose the saved tour in Record context, then send your question again. No AI request has been made.");
+        return;
+      }
+    }
     if (kind !== "none" && !selected) {
-      setError("Select a supplier, quotation or accounting month from the results first.");
+      setError("Select a record from the results first.");
       return;
     }
     setBusy(true);
@@ -179,11 +192,12 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
         <aside className="space-y-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-[#001F3F]"><Search className="h-4 w-4" /> Record context</h2>
-            <p className="mb-4 text-xs leading-relaxed text-slate-600">Choose a supplier, quotation or accounting month to review. Accounting context shares dates, status and summary counts.</p>
+            <p className="mb-4 text-xs leading-relaxed text-slate-600">Choose a tour, supplier, quotation or accounting month to review. Accounting context shares dates, status and summary counts.</p>
             <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor="epoch-context-type">Select source</label>
-            <select id="epoch-context-type" value={kind} onChange={(event) => changeKind(event.target.value as RecordKind)}
+            <select id="epoch-context-type" disabled={busy} value={kind} onChange={(event) => changeKind(event.target.value as RecordKind)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
               <option value="none">No record selected</option>
+              <option value="tour">Saved tour itinerary</option>
               <option value="supplier">Supplier CRM</option>
               <option value="quote">Quotation</option>
               <option value="accounting">Accounting month</option>
@@ -192,14 +206,14 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
               <div className="mt-3 space-y-3">
                 <form className="flex gap-2" onSubmit={(event) => {
                   event.preventDefault();
-                  if (!searching) void findRecords(kind, search);
+                  if (!busy && !searching) void findRecords(kind, search);
                 }}>
-                  <input value={search}
-                    onChange={(event) => { setSearch(event.target.value); resetSearchResults(); }}
+                  <input disabled={busy} value={search}
+                    onChange={(event) => { setSearch(event.target.value); resetSearchResults(); if(selected){setSelected(null);setHistory([]);} }}
                     aria-label={recordSearch[kind].label}
                     placeholder={recordSearch[kind].placeholder}
                     className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                  <button type="submit" disabled={searching}
+                  <button type="submit" disabled={searching || busy}
                     className={actionButtonClass("review")}>
                     {searching ? "Finding…" : "Find"}
                   </button>
@@ -217,7 +231,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                 )}
                 {options.length > 0 && <div className="max-h-60 space-y-1 overflow-auto rounded-xl border border-slate-200 p-1">
                   {options.map((item) => (
-                    <button key={item.id} type="button" onClick={() => { setSelected(item); resetSearchResults(); setHistory([]); }}
+                    <button key={item.id} type="button" onClick={() => { setSelected(item); resetSearchResults(); setHistory([]); setError(""); }}
                       className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-100">
                       <span className="block text-xs font-semibold text-slate-800">{item.label}</span>
                       <span className="block text-[11px] text-slate-500">{item.detail}</span>
@@ -227,13 +241,18 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                 {selected && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs">
                   <p className="font-bold text-emerald-900">Selected: {selected.label}</p>
                   <p className="mt-1 text-emerald-800">{selected.detail}</p>
+                  {kind === "tour" && <>
+                    <p className="mt-2">Check the departure. Send shares the itinerary and tour details with OpenAI. Service questions also include planning details, Epoch checks and active CRM counts by city. Charges may apply.</p>
+                    <button type="button" className={actionButtonClass("review") + " mt-2"} disabled={busy}
+                      onClick={() => setQuestion(operationsQuestion)}>Review all tour services</button>
+                  </>}
                   {kind === "accounting" && /^\d{4}-\d{2}$/.test(selected.label) && (
                     <a href={`/admin/accounting/${selected.label.replace("-", "/")}`}
                       className="mt-2 block font-semibold text-emerald-900 underline">
                       Open Monthly Accounting to review saved documents
                     </a>
                   )}
-                  <button type="button" onClick={() => { void findRecords(kind, search); }} className={actionButtonClass("review") + " mt-2"}>Change selection</button>
+                  <button type="button" disabled={busy} onClick={() => { void findRecords(kind, search); }} className={actionButtonClass("review") + " mt-2"}>Change selection</button>
                 </div>}
               </div>
             )}
@@ -270,7 +289,14 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
               <div className="space-y-4">
                 <div className="flex items-center gap-3 text-[#001F3F]"><Sparkles className="h-6 w-6" /><p className="font-semibold">What would you like Epoch AI to help with?</p></div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {suggestions.map((prompt) => <button type="button" key={prompt} onClick={() => setQuestion(prompt)}
+                  {suggestions.map((prompt) => <button type="button" key={prompt} disabled={busy} onClick={() => {
+                    if(prompt==="Review all services for a saved tour") {
+                      if(kind!=="tour")changeKind("tour");
+                      setQuestion(operationsQuestion);
+                      return;
+                    }
+                    setQuestion(prompt);
+                  }}
                     className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm leading-relaxed text-slate-700 hover:border-[#AE8C4D] hover:bg-[#FBF8F2] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F3A]">{prompt}</button>)}
                 </div>
               </div>

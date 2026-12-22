@@ -1,9 +1,11 @@
 import "server-only";
 
+import { tourOperations } from "./tourOperations";
+import { formatTour } from "./tourChat";
 import { db } from "@/lib/db";
 import { findAccountingMonths, loadAccountingMonthContext } from "./finance/accountingMonthContext";
 
-export type EpochAiContextType = "supplier" | "quote" | "accounting" | "none";
+export type EpochAiContextType = "tour" | "supplier" | "quote" | "accounting" | "none";
 
 export type ContextOption = {
   id: string;
@@ -12,7 +14,7 @@ export type ContextOption = {
 };
 
 export function isContextType(value: unknown): value is EpochAiContextType {
-  return value === "none" || value === "supplier" || value === "quote" || value === "accounting";
+  return value === "tour" || value === "none" || value === "supplier" || value === "quote" || value === "accounting";
 }
 
 export async function findEpochAiRecords(
@@ -22,6 +24,22 @@ export async function findEpochAiRecords(
   const q = rawQuery.trim().slice(0, 80);
   if (type === "accounting") return findAccountingMonths(q);
   const contains = { contains: q, mode: "insensitive" as const };
+  if (type === "tour") {
+    const city = q.toLowerCase().replace(/(^|[ -])\p{L}/gu, c=>c.toUpperCase());
+    const records = await db.tour.findMany({
+      where: q ? { OR: [
+        { title: contains }, { tourCode: contains }, { arrivalCity: contains }, { departureCity: contains },
+        { destinations: { hasSome: Array.from(new Set([q,city,q.toUpperCase(),q.toLowerCase()])) } },
+      ] } : undefined,
+      select: { id:true, title:true, tourCode:true, destinations:true, duration:true, updatedAt:true },
+      orderBy: [{ updatedAt:"desc" }, { id:"asc" }],
+      take: 15,
+    });
+    return records.map(t=>({
+      id:t.id, label:[t.tourCode,t.title].filter(Boolean).join(" · "),
+      detail:[t.duration+" days",t.destinations.slice(0,6).join(", "),"Updated "+t.updatedAt.toISOString().slice(0,10)].filter(Boolean).join(" · "),
+    }));
+  }
   if (type === "supplier") {
     const records = await db.supplier.findMany({
       where: q ? { OR: [{ name: contains }, { city: contains }, { code: contains }] } : undefined,
@@ -70,10 +88,31 @@ export async function findEpochAiRecords(
 export async function loadEpochAiContext(
   type: EpochAiContextType,
   id: string,
+  reviewServices = false,
 ): Promise<string | null> {
   if (type === "none") return null;
   if (!id || id.length > 128) throw new Error("Select a record from the results.");
   if (type === "accounting") return loadAccountingMonthContext(id);
+  if (type === "tour") {
+    const select = {
+      title:true, tourCode:true, duration:true, destinations:true, itinerary:true, overviewItinerary:true,
+      inclusions:true, exclusions:true,
+    } as const;
+    if (!reviewServices) {
+      const record = await db.tour.findUnique({where:{id},select});
+      return record ? formatTour(record) : null;
+    }
+    const tour = await db.tour.findUnique({
+      where: { id }, select: {
+        ...select, mealPlan:true, referenceGroupSize:true, transportationSummary:true, massIncluded:true,
+        arrivalCity:true,departureCity:true,hotelStandard:true,hotelProcurementSchedule:true,
+      },
+    });
+    if(!tour)return null;
+    const snapshot = formatTour(tour);
+    if(!snapshot)return null;
+    return snapshot+"\n"+await tourOperations(tour);
+  }
   if (type === "supplier") {
     const supplier = await db.supplier.findUnique({
       where: { id },
