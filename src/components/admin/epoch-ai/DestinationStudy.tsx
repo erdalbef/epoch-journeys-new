@@ -5,10 +5,9 @@ import { actionButtonClass } from "@/components/shared/button/actionButtonStyles
 import type { JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
 import JourneyCheckPanel from "./JourneyCheckPanel";
 import type { Concept } from "@/lib/epoch-ai/creativeConcepts";
-import type { ItineraryDraft, ItineraryReview } from "@/lib/epoch-ai/itineraryReview";
-import { publicPlace, researchThemes, type Study, type PublicFindings } from "@/lib/epoch-ai/destinationResearch";
+import { readResearch, researchMedia, type Proposal } from "@/lib/epoch-ai/researchProgress";
+import { publicPlace, researchThemes, type PublicFindings } from "@/lib/epoch-ai/destinationResearch";
 
-type Proposal={check:JourneyCheck;study:Study;draft:ItineraryDraft;review:ItineraryReview};
 const control="mt-1 block w-full rounded-lg border border-slate-400 bg-white p-2 text-sm font-normal text-slate-900";
 const months=["Open dates","January","February","March","April","May","June","July","August","September","October","November","December"];
 function EvidencePanel({e}:{e:PublicFindings}){
@@ -75,23 +74,28 @@ export default function DestinationStudy({idea,onClose,arrival=""}:{arrival?:str
     active.current=controller;setBusy(true);
     try{
       const res=await fetch("/api/admin/epoch-ai/itinerary",{
-        method:"POST",cache:"no-store",signal:controller.signal,headers:{"Content-Type":"application/json"},
+        method:"POST",cache:"no-store",signal:controller.signal,headers:{"Content-Type":"application/json",Accept:researchMedia},
         body:JSON.stringify({mode:"research",screening:true,start:start||undefined,idea,destination,theme:data.get("theme"),duration:Number(data.get("duration")),
           flightConvention:data.get("flightConvention"),group:Number(data.get("group")),month:Number(data.get("month"))}),
       });
-      const result=await res.json() as Partial<Proposal>&{error?:string;evidence?:PublicFindings};
+      const {ok,result}=await readResearch(res,item=>{
+        if(controller.signal.aborted)return;
+        if(item.kind==="check")setCheck(item.check);
+        else setEvidence(item.evidence);
+      });
       if(controller.signal.aborted)return;
-      setCheck(result.check??null);
-      if(!res.ok||!result.check||!result.study||!result.draft||!result.review){
-        setEvidence(result.evidence??null);setError(result.error||"Research did not return a complete proposal.");return;
+      if(result.check)setCheck(result.check);
+      if(!ok||!result.check||!result.study||!result.draft||!result.review){
+        if(result.evidence)setEvidence(result.evidence);
+        setError(result.error||"Research did not return a complete proposal.");return;
       }
       setEvidence(result.study);setProposal({check:result.check,study:result.study,draft:result.draft,review:result.review});
-    }catch{if(!controller.signal.aborted)setError("Research was interrupted. No draft saved. A provider may have processed the request.");}
+    }catch{if(!controller.signal.aborted)setError("The response was interrupted. No draft saved. A provider charge may apply.");}
     finally{if(active.current===controller){active.current=null;setBusy(false);}}
   }
   return <div className="mt-3 text-sm text-slate-800">
     {idea?<button type="button" disabled={busy} className={actionButtonClass("secondary")} onClick={()=>{
-      if(!(proposal||evidence)||window.confirm("Discard this research preview and return to the three ideas?"))onClose?.();
+      if(!(proposal||evidence||check)||window.confirm("Discard this research preview and return to the three ideas?"))onClose?.();
     }}>Return to ideas</button>:<button type="button" className={actionButtonClass("review")} aria-expanded={open} aria-controls={panelId}
       onClick={()=>setOpen(v=>!v)}>{open?"Hide destination research":"Research a destination"}</button>}
     <section id={panelId} hidden={!open} className="mt-3 space-y-3 rounded-xl border border-slate-300 bg-slate-50 p-4">
@@ -123,8 +127,8 @@ export default function DestinationStudy({idea,onClose,arrival=""}:{arrival?:str
         <p className="my-3">Use public place names only. No private details. Epoch checks U.S. State Department advice and flags missing information. Brave receives up to {start?6:5} searches about the destination and applicable months. OpenAI receives the planning fields and filtered research for up to one proposal. Charges may apply.</p>
         <button type="submit" disabled={busy} className={actionButtonClass("review")}>{busy?"Preparing proposal…":"Research & propose"}</button>
       </form>
-      <p role="status">{busy?"Researching public sources. Please keep this page open.":proposal?"Preview ready. No bookings, requests or saved changes.":""}</p>
-      {error&&<p role="alert" className="font-semibold text-red-800">{error}</p>}
+      <p role="status">{busy?(evidence?"Reviewing sources and preparing the proposal…":check?"Checking pilgrimage sites and access…":"Checking travel advice and special dates…"):proposal?"Preview ready. No bookings, requests or saved changes.":""}</p>
+      {error&&<p role="alert" className="font-semibold text-red-800">{error}{check&&" Completed checks remain below."}</p>}
       {check&&<JourneyCheckPanel check={check}/>}
       {evidence&&<><p className="font-semibold">Treat all visits, Mass arrangements, access and travel times as provisional.</p>
         {evidence.gaps.map(g=><p className="text-amber-900" key={g}>{g}</p>)}<EvidencePanel e={evidence}/></>}

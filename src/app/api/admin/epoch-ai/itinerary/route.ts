@@ -1,3 +1,4 @@
+import { researchMedia, streamResearch } from "@/lib/epoch-ai/researchProgress";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -71,6 +72,7 @@ const planShape={
   },
 };
 type ProviderReply = {
+  status?: string;
   output_text?: string;
   output?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
 };
@@ -113,6 +115,7 @@ async function develop(audience:string,key:string,request:Request,start?:string)
   finally{clearTimeout(timer);request.signal.removeEventListener("abort",abort);}
 }
 export async function POST(request: Request) {
+  const started = Date.now();
   const denied = await requireAdminApiAccess();
   if (denied) return denied;
   if (!isTrustedEpochAiOrigin(
@@ -165,22 +168,42 @@ export async function POST(request: Request) {
     }, { status: 400 });
   }
 
-  let checkResult:JourneyCheck|undefined;
-  let findings:Findings|null=null;
+
   if(study){
     const searchKey=process.env.BRAVE_SEARCH_API_KEY?.trim();
     if(!searchKey)return NextResponse.json({error:"Destination research is not configured. No AI proposal was requested."},{status:503});
     if(!checkRateLimit("epoch-ai-journey-research:"+session.user.id,2,10*60_000).allowed)
       return NextResponse.json({error:"Research limit reached. Try again later."},{status:429});
-    [checkResult]=await screen([{place:study.destination,window:travelWindow(study.start,study.duration,study.flightConvention==="usa_outbound")}],searchKey,request.signal);
-    // Warnings affect ranking and admin review, never the ability to request an internal proposal.
+    const [checkResult]=await screen([{place:study.destination,window:travelWindow(study.start,study.duration,study.flightConvention==="usa_outbound")}],searchKey,request.signal);
+    // Advisory flags never prevent an internal proposal for admin review.
     if(request.signal.aborted)return NextResponse.json({error:"Request cancelled."},{status:408});
+    const context={study,checkResult,searchKey};
+    if(request.headers.get("accept")===researchMedia){
+      return streamResearch(request.signal,checkResult,(signal,publish)=>
+        generateItinerary(data,key,signal,started,context,publish));
+    }
+    return generateItinerary(data,key,request.signal,started,context);
+  }
+  return generateItinerary(data,key,request.signal,started);
+}
+
+async function generateItinerary(
+  data:z.infer<typeof requestSchema>, key:string, signal:AbortSignal, started:number,
+  context?:{study:z.infer<typeof studySchema>;checkResult:JourneyCheck;searchKey:string},
+  publish?:(sources:ReturnType<typeof forReview>)=>void,
+){
+  const study=context?.study, checkResult=context?.checkResult;
+  let findings:Findings|null=null;
+  if(context){
     await new Promise(resolve=>setTimeout(resolve,1050));
-    if(request.signal.aborted)return NextResponse.json({error:"Request cancelled."},{status:408});
-    findings=await findLeads(study.destination,searchKey,request.signal);
-    if(request.signal.aborted||!sufficient(findings))return NextResponse.json({
+    if(signal.aborted)return NextResponse.json({error:"Request cancelled."},{status:408});
+    findings=await findLeads(context.study.destination,context.searchKey,signal);
+    if(signal.aborted)return NextResponse.json({error:"Request cancelled."},{status:408});
+    const evidence=forReview(findings);
+    publish?.(evidence);
+    if(!sufficient(findings))return NextResponse.json({
       error:"Insufficient independent leads. No AI request was made. Check the sources or try a more specific place.",
-      check:checkResult,evidence:forReview(findings)},{status:422,headers:{"Cache-Control":"no-store"}});
+      check:checkResult,evidence},{status:422,headers:{"Cache-Control":"no-store"}});
   }
   const userContent = [
     ...(data.existingItinerary&&data.importContext?["Unverified import checks for admin review only: "+JSON.stringify(data.importContext)]:[]),
@@ -199,9 +222,13 @@ export async function POST(request: Request) {
   ].join("\n\n");
 
   const controller = new AbortController();
+  // Reserve five seconds for response validation and delivery within the 60s route.
+  const remaining = findings ? 55_000 - (Date.now() - started) : 55_000;
+  if(signal.aborted)return NextResponse.json({error:"Request cancelled."},{status:408});
+  if(remaining<1000)return NextResponse.json({check:checkResult,error:"Research used the available time. No AI request was made."},{status:504});
   const onCancel=()=>controller.abort();
-  if(findings)request.signal.addEventListener("abort",onCancel,{once:true});
-  const timer = setTimeout(() => controller.abort(), findings ? 32_000 : 55_000);
+  if(findings)signal.addEventListener("abort",onCancel,{once:true});
+  const timer = setTimeout(() => controller.abort(), remaining);
   try {
     const provider = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -253,6 +280,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ check:checkResult, error: provider.status === 429 ? "AI provider limit or credit quota reached." : "AI provider could not generate the itinerary. Check model access and retry." }, { status: provider.status === 429 ? 429 : 502 });
     }
     const response = await provider.json() as ProviderReply;
+    if (findings && response.status==="incomplete") {
+      console.warn("EPOCH_RESEARCH_INCOMPLETE");
+      return NextResponse.json({check:checkResult,error:"The AI stopped before completing the proposal. No draft saved."},{status:502});
+    }
     let result: unknown;
     try { result = JSON.parse(collectText(response)); }
     catch { return NextResponse.json({ check:checkResult, error: "The AI response was incomplete. Try a shorter itinerary brief." }, { status: 502 }); }
@@ -278,9 +309,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ draft: validated.data, review }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      return NextResponse.json({ check:checkResult, error: "AI itinerary generation timed out. Please try again." }, { status: 504 });
+      return NextResponse.json({ check:checkResult, error: "AI itinerary generation timed out. A provider charge may apply." }, { status: 504 });
     }
     console.error("EPOCH_AI_ITINERARY_ERROR", error instanceof Error ? error.name : "Unknown");
     return NextResponse.json({ check:checkResult, error: "Unable to generate itinerary." }, { status: 500 });
-  } finally { clearTimeout(timer); if(findings)request.signal.removeEventListener("abort",onCancel); }
+  } finally { clearTimeout(timer); if(findings)signal.removeEventListener("abort",onCancel); }
 }
