@@ -68,11 +68,21 @@ export function assessHereRouteResponse(
   let critical = false;
   const warnings: string[] = [];
 
+  for (const notices of [response.notices, route.notices]) {
+    if (Array.isArray(notices)) for (const notice of notices) {
+      if (isRecord(notice) && String(notice.severity).toLowerCase() === "critical") critical = true;
+      else warnings.push("Route notice requires operator review.");
+    }
+  }
   for (const section of route.sections) {
     if (!isRecord(section) || !isRecord(section.summary)) {
       return unavailable("A route section is missing its summary.");
     }
 
+    if ((section.type && section.type !== "vehicle") ||
+        (isRecord(section.transport) && section.transport.mode && section.transport.mode !== "privateBus")) {
+      return unavailable("Review transport mode or ferry separately before coach planning.");
+    }
     const length = section.summary.length;
     const duration = section.summary.duration;
 

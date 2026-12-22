@@ -27,7 +27,7 @@ export function journeyIdeas(text: string, duration: number, outbound: boolean):
   function add(id:string, title:string, detail:string, rows:typeof onSite) {
     if (rows.length) ideas.push({id,title,detail,days:rows.map(d=>d.day)});
   }
-  add("mass","Review the Mass plan","Where Mass is missing or unclear, suggest a church and a permitted hotel fallback for review. Respect stated exceptions and avoid duplicate Masses.",
+  add("mass","Review the Mass plan","Where Mass is missing or unclear, suggest a Catholic church, shrine or chapel subject to verification and a permitted hotel fallback for review. Respect stated exceptions and avoid duplicate Masses.",
     onSite.filter(d => !/\b(?:no|skip|without)\s+(?:holy\s+)?mass\b|mass\s*:\s*(?:none|no\b|n\/a|omitted)/i.test(d.text) &&
       (!/\bmass\b/i.test(d.text) || /\bmass\b[ \t:–-]*(?:$|tbd|pending|unknown|to be)/im.test(d.text))));
   add("prayer","Give the main shrine time","Explain the spiritual purpose of the visit and suggest quiet prayer time before adding optional sightseeing.",

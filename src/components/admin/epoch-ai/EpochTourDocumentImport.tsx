@@ -1,5 +1,6 @@
 "use client";
 
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import type { TourImportDraft } from "@/lib/epoch-ai/tourImportDraft";
@@ -55,6 +56,7 @@ export default function EpochTourDocumentImport({ onApply, workingDraftMode = fa
       <p className="mt-1 text-xs text-slate-600">These are document-derived values, not a recalculation using the AI Itinerary Designer defaults. Verify against the source.</p>
       <details className="mt-3"><summary className="cursor-pointer font-semibold">Preview extracted itinerary</summary><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-3 font-sans text-xs">{draft.itinerary}</pre></details>
       {draft.reviewNotes.length > 0 && <div className="mt-3 rounded-lg bg-amber-50 p-3"><p className="font-semibold">Needs your verification</p><ul className="mt-1 list-disc space-y-1 pl-5">{draft.reviewNotes.map((note, i) => <li key={i}>{note}</li>)}</ul></div>}
+      <StandardReview itinerary={draft.itinerary} first={draft.dayOnePattern} hotelNights={draft.hotelNights} duration={draft.duration} agentCopy={draft.overviewItinerary}/>
       {review&&<ImportChecks duration={draft.duration} review={review} change={setReview} busyChange={setChecking}/>}
       <button disabled={checking} className={`mt-4 ${actionButtonClass("review")}`} type="button" onClick={apply}>{workingDraftMode ? "Apply Import to Working Draft" : "Insert into Tour form (not saved)"}</button>
     </div>}

@@ -82,12 +82,12 @@ export function assessDailyFeasibility(
     warnings.push("Road-routing time is not yet verified for a full-size coach.");
   }
 
-  if (input.drivingMinutes !== null && input.drivingMinutes > 240) {
+  if (input.drivingMinutes !== null && input.drivingMinutes > 300) {
     warnings.push("Substantial coach travel: review the day's comfort and pacing.");
   }
 
   if (input.drivingMinutes !== null && input.drivingMinutes > 0) {
-    warnings.push("Confirm actual comfort-break locations and driving segments.");
+    warnings.push("Preliminary budget assumes separate breaks. Verify each location and use the day planner for overlapping meal or rest stops.");
   }
 
   if (input.lunchMinutes === null) {

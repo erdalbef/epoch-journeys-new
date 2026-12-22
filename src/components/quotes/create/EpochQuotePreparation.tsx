@@ -1,6 +1,8 @@
 "use client";
 
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
+import { rateChecks } from "@/lib/epoch-ai/standardReview";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -143,6 +145,17 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
       ) : null}
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
       {proposal ? <>
+        <StandardReview planner={false} version={JSON.stringify([tour?.id,groupSize,currency,selectedHotels.map(h=>h.rate?.rate.id)])}
+          itinerary={tour?.itinerary?.trim()||tour?.overviewItinerary} start={startDate} end={endDate}
+          hotelNights={selectedHotels.reduce((n,h)=>n+h.stay.nights,0)} agentCopy={proposal.clientBrief.briefItinerary}
+          services={servicePreview?.operational} boardDates={includedHotelDinners}/>
+        {selectedHotels.map(({stay,rate},i)=>{
+          const items=rateChecks(rate?.rate);
+          return items.length?<details key={i} className="rounded border bg-white p-2 text-sm">
+            <summary className="cursor-pointer text-amber-900">{stay.city} · {items.length} rate checks</summary>
+            {items.map(t=><p key={t}>{t}</p>)}
+          </details>:null;
+        })}
         <details className="rounded-lg border bg-white p-3 text-sm">
           <summary className="cursor-pointer font-semibold">Review client title and daily visits</summary>
           <p className="mt-2 font-medium">{tour?.title.trim()}</p>

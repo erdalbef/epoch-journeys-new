@@ -1,3 +1,4 @@
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
 import Image from "next/image";
@@ -18,6 +19,7 @@ export default async function TourDetailPage({
       title: true,
       category: true,
       duration: true,
+      itinerary: true,
       overview: true,
       mainImageUrl: true,
       isPublished: true,
@@ -89,6 +91,7 @@ export default async function TourDetailPage({
         </div>
       </div>
 
+      <StandardReview itinerary={tour.itinerary} duration={tour.duration} version={tour.id}/>
       {tour.mainImageUrl ? (
         <div className="relative h-72 w-full overflow-hidden rounded-2xl border bg-slate-100 shadow-sm">
           <Image

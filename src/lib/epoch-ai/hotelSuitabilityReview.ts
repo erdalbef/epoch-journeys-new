@@ -17,7 +17,22 @@ export function buildSuitabilityReview(input:SuitabilityInput){
   add("20 rooms / allotment confirmed",`${input.roomsRequested} rooms for the exact dates`,"Only written hotel allotment confirmation closes this question");
   add("Group dinners and beverages confirmed","Group dinner and beverage arrangements","Confirm menu, timing, inclusions and price");
   if(input.massRoomRequired)add("Private Mass room confirmed where required","Private Mass room","Confirm permission, space and available time");
+  const followUp=[
+    ["Coach unloading route reviewed","Where can our full-size coach legally unload and park separately? If off-site, specify distance, gradient, steps, cobbles and bag transfer."],
+    ["Group porterage scope reviewed","Is porterage in and out included, paid or unavailable? Confirm group scope, price per bag, limits and prebooking."],
+    ["Entrance and room access reviewed","Confirm ramps, lift capacity, lobby space, suitable room locations and accessible shower inventory."],
+    ["Meal schedule reviewed","Confirm group capacity, breakfast and dinner hours, dietary handling, early boxes and late meals."],
+    ["Tax and extras reviewed","Confirm city tax basis, unit and currency, inclusions, drinks and optional extras separately."],
+  ];
   const questions:string[]=[];
+  for(const [id,question] of followUp){
+    add(id,id,question);
+    if(!input.marked[id])questions.push(question);
+  }
+  if(input.totalRooms && input.totalRooms<input.roomsRequested)
+    questions.push("Published inventory is smaller than the request. Recheck property identity and select an alternative.");
+  else if(input.roomsRequested>=20&&input.totalRooms&&input.totalRooms<80)
+    questions.push("Consider a larger property with at least 80 rooms where practical.");
   if(!input.marked["20 rooms / allotment confirmed"])questions.push(`Can the hotel hold ${input.roomsRequested} rooms for our exact stay dates, with double/twin and single-room availability?`);
   if(!input.marked["Walk-in showers and lifts confirmed"])questions.push("How many rooms have walk-in showers and step-free lift access? Are accessible rooms available?");
   if(!input.marked["Coach access and parking confirmed"])questions.push("Can a full-size coach reach the entrance for group loading, and where may it park?");

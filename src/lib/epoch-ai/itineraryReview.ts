@@ -1,3 +1,5 @@
+import { massConcern } from "./churchReview";
+import { minutesIn } from "./standardReview";
 /** Deterministic, client- and server-safe review of an AI itinerary draft.
  * Not a geospatial or travel-time validator. No remote data access.
  */
@@ -84,11 +86,17 @@ export function reviewItinerary(draft: ItineraryDraft, duration: number, convent
   const oneNightStops = bases.filter((stop) => stop.nights === 1).length;
   if (oneNightStops >= 3) cautions.push(`${oneNightStops} one-night hotel stays; review whether any can be combined into two-night bases without creating detours.`);
   for (const day of draft.days) {
+    if (massConcern(day.massPlan) || massConcern(day.description)) {
+      cautions.push(`Day ${day.day}: review possible non-Catholic Mass venue. Keep heritage visits separate from Catholic Mass.`);
+      if (massConcern(day.massPlan)) {
+        blocking.push(`Day ${day.day}: resolve the conflicting Mass venue before inserting this proposal.`);
+      }
+    }
     if (day.dayType === "flight_only" || day.dayType === "departure") continue;
     if (!day.massPlan.trim()) cautions.push(`Day ${day.day}: no Mass plan provided.`);
     const massMentions = (day.massPlan.match(/\bmass\b/gi) ?? []).length;
     if (massMentions >= 2 && !/\bor\b/i.test(day.massPlan)) cautions.push(`Day ${day.day}: Mass plan may include more than one Mass; one per day is sufficient.`);
-    if (day.dayType !== "arrival" && !/\b90\s*(?:min|minute)|\b1[.,]5\s*h|\bone\s+and\s+a\s+half\s+hour|\b1\s*h(?:our)?\s*30\s*min/i.test(day.lunchPlan)) {
+    if (day.dayType !== "arrival" && (minutesIn(day.lunchPlan)??0)<90) {
       cautions.push(`Day ${day.day}: lunch plan does not clearly allow at least 90 minutes.`);
     }
     if (day.dayType === "transfer" && !day.comfortBreakPlan.trim()) cautions.push(`Day ${day.day}: coach comfort-break plan missing.`);

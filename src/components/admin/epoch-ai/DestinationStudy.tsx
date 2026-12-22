@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useEffect, useRef, useState } from "react";
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import type { JourneyCheck } from "@/lib/epoch-ai/journeyChecks";
 import JourneyCheckPanel from "./JourneyCheckPanel";
@@ -49,6 +50,7 @@ function Preview({proposal}:{proposal:Proposal}){
       </details>
     </li>)}</ol>
     <p><strong>Services to investigate</strong> — {plan.services}</p>
+    <StandardReview days={draft.days} start={proposal.check.dates[0]} agentCopy={draft.journeyOverview}/>
     <div className="rounded-lg bg-amber-50 p-3 text-amber-950"><strong>Verify before quoting</strong>
       <p>{plan.verify}</p>{notes.map((note,i)=><p key={i}>{note}</p>)}</div>
   </div>;

@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const requestSchema = z.object({
-  day: z.number().int().min(1).max(30),
+  day: z.number().int().min(1).max(40),
   stops: z.array(z.string().trim().min(2).max(120)).min(2).max(7),
   // Unspecified appointments remain unknown; no fake default durations.
   visitMinutes: z.number().int().min(0).max(1440).nullable(),
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
   const hereFetch = async (url: URL): Promise<unknown> => {
-    const result = await fetch(url.toString(), { method: "GET", cache: "no-store", signal: controller.signal });
+    const result = await fetch(url.toString(), { method: "GET", redirect: "error", cache: "no-store", signal: controller.signal });
     if (!result.ok) throw new Error(`HERE HTTP ${result.status}`);
     return result.json() as Promise<unknown>;
   };
@@ -91,7 +91,8 @@ export async function POST(request: Request) {
       const origin = positions.get(from.toLocaleLowerCase())!;
       const destination = positions.get(to.toLocaleLowerCase())!;
       const url = new URL("https://router.hereapi.com/v8/routes");
-      url.searchParams.set("transportMode", "car");
+      url.searchParams.set("transportMode", "privateBus");
+      url.searchParams.set("departureTime", "any");
       url.searchParams.set("origin", `${origin.lat},${origin.lng}`);
       url.searchParams.set("destination", `${destination.lat},${destination.lng}`);
       url.searchParams.set("return", "summary");
@@ -113,13 +114,13 @@ export async function POST(request: Request) {
       segments,
     });
     return NextResponse.json({
-      legs,
+      transportMode: "privateBus", legs,
       report: {
         ...report,
         // This is only the declared set of legs; never assert the day is complete.
         warnings: [...new Set([...providerWarnings, ...report.warnings,
           "Only the entered stops were calculated; confirm all daily stops and transfers are included.",
-          "HERE car routing does not verify full-size coach access, legal driving hours, or stop facilities."])],
+          "HERE private coach (beta) routing does not verify full-size coach access, legal driving hours, or stop facilities."])],
       },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

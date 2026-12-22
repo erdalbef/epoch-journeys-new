@@ -151,7 +151,7 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
             className={actionButtonClass("review")}
           >
             <Church className="h-4 w-4" />
-            Mass Arrangements
+            Church CRM &amp; Mass Arrangements
           </Link>
           <Link
             href="/admin/suppliers/new"

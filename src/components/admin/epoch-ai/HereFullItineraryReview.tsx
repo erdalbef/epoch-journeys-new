@@ -1,5 +1,6 @@
 "use client";
 
+import { CoachTimeline } from "./CoachDayPlanner";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useMemo, useState } from "react";
 import type { ItineraryDay } from "@/lib/epoch-ai/itineraryReview";
@@ -15,7 +16,7 @@ type DayResult = {
   warnings: string[];
   status: "critical-review" | "incomplete-review";
 };
-type RouteResponse = { days?: DayResult[]; error?: string };
+type RouteResponse = { transportMode?: string; days?: DayResult[]; error?: string };
 
 function formatMinutes(minutes: number): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
@@ -80,7 +81,7 @@ export default function HereFullItineraryReview({ days }: { days: ItineraryDay[]
           body: JSON.stringify({ days: batch.map(d => ({ day: d.day, stops: d.stops })) }),
         });
         const result: RouteResponse = await response.json();
-        if (!response.ok || !result.days || result.days.length !== batch.length) {
+        if (!response.ok || result.transportMode !== "privateBus" || !result.days || result.days.length !== batch.length) {
           throw new Error(result.error || "Route review could not be completed.");
         }
         finished.push(...result.days);
@@ -130,20 +131,22 @@ export default function HereFullItineraryReview({ days }: { days: ItineraryDay[]
       <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <div><strong className="block text-lg">{tested}/{days.length}</strong><span className="text-xs text-slate-500">Days with routes checked</span></div>
         <div><strong className="block text-lg">{distance.toFixed(1)} km</strong><span className="text-xs text-slate-500">Checked roads only</span></div>
-        <div><strong className="block text-lg">{formatMinutes(driving)}</strong><span className="text-xs text-slate-500">HERE car driving</span></div>
+        <div><strong className="block text-lg">{formatMinutes(driving)}</strong><span className="text-xs text-slate-500">HERE private coach (beta) driving</span></div>
         <div><strong className="block text-lg">{critical + missing.length}</strong><span className="text-xs text-slate-500">Critical / missing-route items</span></div>
       </div>
       {critical > 0 && <p role="alert" className="text-sm font-semibold text-red-800">{critical} checked day(s) have a reported critical routing restriction. Resolve before scheduling.</p>}
       {missing.length > 0 && <p className="text-sm text-amber-800">{missing.length} day(s) have no complete road route proposed. Check local excursions, arrival/departure transfers and other omitted drives.</p>}
       <div className="divide-y divide-slate-200">{reports.map(r => <details key={r.day} className="py-2 text-sm">
         <summary className="cursor-pointer font-medium">Day {r.day} · {r.distanceKm?.toFixed(1) ?? "?"} km · {r.drivingMinutes === null ? "time unknown" : formatMinutes(r.drivingMinutes)} · {r.critical ? "Critical restriction" : "Coach review needed"}</summary>
+        {!r.critical && <CoachTimeline legs={r.legs} kind={days.find(d=>d.day===r.day)?.dayType} />}
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-700">{r.legs.map((leg, i) => <li key={i}>{leg.from} → {leg.to}: {leg.distanceKm.toFixed(1)} km, {leg.drivingMinutes} min</li>)}</ul>
-        <p className="mt-1 text-xs text-slate-600">Estimated roadside breaks: {r.estimatedBreaks ?? "Unknown"}. Suitable intermediate visit breaks are not confirmed.</p>
+        {r.warnings.filter(w=>/notice/i.test(w)).map(w=><p key={w} className="text-amber-900">{w}</p>)}
+        <p className="mt-1 text-xs text-slate-600">Preliminary roadside breaks: {r.estimatedBreaks ?? "Unknown"}. Suitable intermediate visit breaks are not confirmed.</p>
       </details>)}</div>
       <div className="space-y-1 text-sm"><strong>What to improve</strong>
         {overnightMoves > 2 && <p>Consider whether some hotel changes can be combined into comfortable two-night bases without adding unnecessary road time.</p>}
         <p>Confirm mandatory shrine stops, local excursions, Mass appointments and 90-minute lunches before calling any day feasible.</p>
-        <p>Have the coach operator verify full-size coach restrictions, access, parking and road suitability. HERE car estimates do not establish the safest road.</p>
+        <p>Have the coach operator verify full-size coach restrictions, access, parking and road suitability. HERE private coach (beta) estimates do not establish the safest road.</p>
         <p className="text-xs text-slate-600">Alternative route sequences and road-condition comparisons have not yet been calculated. No route optimization has been validated.</p>
       </div>
       <button type="button" onClick={() => setShowWarnings(v => !v)} aria-expanded={showWarnings}

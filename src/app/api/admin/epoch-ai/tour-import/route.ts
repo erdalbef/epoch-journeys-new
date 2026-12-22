@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { EPOCH_REVIEW_RULES } from "@/lib/epoch-ai/epochStandard";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/authOptions";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
@@ -98,6 +99,8 @@ export async function POST(request: Request) {
         model: process.env.EPOCH_AI_MODEL?.trim() || "gpt-4.1-mini",
         store: false,
         instructions: [
+          "Apply these rules only to internal reviewNotes, never change source material or add planned services to extracted fields.",
+          EPOCH_REVIEW_RULES,
           "You are extracting an existing Catholic pilgrimage itinerary into a DRAFT master-tour form. Do not rewrite, extend, or invent travel details.",
           "Extract the source itinerary faithfully. Keep every original Day label, calendar date, flight leg, overnight city, and activity. Never shift or renumber days to match a preferred flight convention.",
           "Day 1 may be a flight-only day, a same-calendar-day departure AND arrival, or arrival-only. Classify from the actual source, never assume an overnight international flight.",

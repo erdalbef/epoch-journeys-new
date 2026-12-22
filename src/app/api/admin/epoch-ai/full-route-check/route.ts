@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 48_000);
   const fetchHere = async (url: URL): Promise<unknown> => {
-    const response = await fetch(url.toString(), { method: "GET", cache: "no-store", signal: controller.signal });
+    const response = await fetch(url.toString(), { method: "GET", redirect: "error", cache: "no-store", signal: controller.signal });
     if (!response.ok) throw new Error(`HERE HTTP ${response.status}`);
     return response.json() as Promise<unknown>;
   };
@@ -75,11 +75,13 @@ export async function POST(request: Request) {
       const segments: RoadSegmentInput[] = [];
       const legs = [];
       let critical = false;
+      const notices: string[] = [];
       for (let i = 1; i < day.stops.length; i++) {
         const from = day.stops[i - 1], to = day.stops[i];
         const a = await geocode(from), b = await geocode(to);
         const url = new URL("https://router.hereapi.com/v8/routes");
-        url.searchParams.set("transportMode", "car");
+        url.searchParams.set("transportMode", "privateBus");
+      url.searchParams.set("departureTime", "any");
         url.searchParams.set("origin", `${a.lat},${a.lng}`);
         url.searchParams.set("destination", `${b.lat},${b.lng}`);
         url.searchParams.set("return", "summary");
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
         if (assessment.distanceKm === null || assessment.drivingMinutes === null || assessment.status === "unavailable") {
           throw new Error("Route incomplete");
         }
+        notices.push(...assessment.warnings);
         const coachAccess = assessment.status === "critical-restriction" ? "restriction-reported" : "unverified";
         if (coachAccess === "restriction-reported") critical = true;
         segments.push({ from, to, distanceKm: assessment.distanceKm, drivingMinutes: assessment.drivingMinutes,
@@ -102,10 +105,10 @@ export async function POST(request: Request) {
       output.push({ day: day.day, legs,
         distanceKm: report.distanceKm, drivingMinutes: report.drivingMinutes,
         estimatedBreaks: report.recommendedBreakCount, critical,
-        warnings: report.warnings,
+        warnings: [...new Set([...notices, ...report.warnings])],
         status: critical ? "critical-review" : "incomplete-review" });
     }
-    return NextResponse.json({ days: output, disclaimer: "Provisional HERE car routes for explicitly reviewed stops only. Mass, visits, lunch, coach suitability, stop facilities and omitted transfers remain unverified." },
+    return NextResponse.json({ transportMode: "privateBus", days: output, disclaimer: "Provisional HERE private coach (beta) routes for explicitly reviewed stops only. Mass, visits, lunch, coach suitability, stop facilities and omitted transfers remain unverified." },
       { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     // Never log HERE URLs: they contain an API credential.

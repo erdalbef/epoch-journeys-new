@@ -1,5 +1,6 @@
 "use client";
 
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useState } from "react";
 import { getItineraryApplyPermission } from "@/lib/epoch-ai/itineraryApplyPermission";
@@ -188,6 +189,7 @@ export default function EpochItineraryAssistant({ importContext, journeyIdentity
           {designer ? (revise ? "02 · Improve this pilgrimage" : "02 · Create a pilgrimage") : "Epoch AI — Itinerary Designer v2"}
         </h3>
       </div>
+      {currentItinerary.trim()&&<StandardReview itinerary={currentItinerary} duration={tourDuration} first={importedTour?.dayOnePattern} agentCopy={currentOverview}/>}
       {isPublished && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs font-medium text-amber-900">This tour is published. Saving a changed itinerary may update the Agent Dashboard immediately. Test with an unpublished tour first.</p>}
       {designer ? <p className="mt-2 text-sm leading-6 text-slate-600">
         {revise ? "Check the suggestions against your itinerary. All start selected. Uncheck any you want to leave out."
@@ -304,7 +306,8 @@ export default function EpochItineraryAssistant({ importContext, journeyIdentity
               <li>Independently confirm accurate route times, 90-minute lunch stops, Mass permissions and accessibility.</li>
             </ul>
           </div>
-          <HereFullItineraryReview key={draft.days.map((day) => `${day.day}:${day.title}:${day.overnightCity}`).join("|")} days={draft.days} />
+          <StandardReview days={draft.days} duration={tourDuration} agentCopy={draft.journeyOverview} planner={false}/>
+          <HereFullItineraryReview key={JSON.stringify(draft.days)} days={draft.days} />
           <section className="rounded-xl border border-[#001F3F]/20 p-3 text-xs leading-5 text-slate-700">
             <h4 className="mb-2 text-sm font-bold text-[#001F3F]">Epoch Three Pillars — pre-approval quality checklist</h4>
             <p><strong>1. Tour Manager & local guides:</strong> language, group and pilgrimage expertise, reliability, senior-group empathy, relevant internal feedback and assignments.</p>

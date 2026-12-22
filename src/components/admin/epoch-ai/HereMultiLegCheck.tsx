@@ -7,7 +7,7 @@ import type { buildRouteFeasibilitySummary } from "@/lib/epoch-ai/routeFeasibili
 
 type Report = ReturnType<typeof buildRouteFeasibilitySummary>;
 type Leg = { from: string; to: string; distanceKm: number; drivingMinutes: number; coachAccess: "unverified" | "restriction-reported" };
-type Result = { report?: Report; legs?: Leg[]; error?: string };
+type Result = { transportMode?:string; report?: Report; legs?: Leg[]; error?: string };
 
 /** Checks EVERY supplied adjacent road leg. Does not infer missing visits from AI prose. */
 export default function HereMultiLegCheck({ days }: { days: number[] }) {
@@ -45,7 +45,7 @@ export default function HereMultiLegCheck({ days }: { days: number[] }) {
           fixedAppointments }),
       });
       const data: Result = await response.json();
-      if (!response.ok || !data.report || !data.legs) throw new Error(data.error ?? "Route check failed.");
+      if (!response.ok || data.transportMode!=="privateBus" || !data.report || !data.legs) throw new Error(data.error ?? "Route check failed.");
       setReport(data.report); setLegs(data.legs);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Route check failed."); }
     finally { setLoading(false); }

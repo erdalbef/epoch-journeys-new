@@ -1,4 +1,5 @@
 "use client";
+import StandardReview from "@/components/admin/epoch-ai/StandardReview";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -64,7 +65,7 @@ export default function HotelProcurementPilot({
   const [checkStatus,setCheckStatus]=useState<Record<string,Record<string,boolean>>>({});
   const countryForCity:Record<string,string>={"Sarajevo":"Bosnia and Herzegovina","Kotor Bay":"Montenegro","Tirana":"Albania","Ohrid":"North Macedonia","Pristina":"Kosovo","Skopje":"North Macedonia","Belgrade":"Serbia"};
   const publicEvidenceChecklist = ["4-star standard verified", "Walk-in showers and lifts confirmed", "Coach access and parking confirmed", "Porterage confirmed"];
-  const hotelConfirmationChecklist = ["20 rooms / allotment confirmed", "Group dinners and beverages confirmed", "Private Mass room confirmed where required"];
+  const hotelConfirmationChecklist = ["Coach unloading route reviewed","Group porterage scope reviewed","Entrance and room access reviewed","Meal schedule reviewed","Tax and extras reviewed", "20 rooms / allotment confirmed", "Group dinners and beverages confirmed", "Private Mass room confirmed where required"];
 
   const [,setCopyStatus]=useState("");
   const [crmSaveStatusByHotel,setCrmSaveStatusByHotel]=useState<Record<string,string>>({});
@@ -292,7 +293,7 @@ export default function HotelProcurementPilot({
   const evidenceKey = locationKey(selectedName);
   const registeredSupplierId = savedSupplierByHotel[evidenceKey];
   const crmSaveState = crmSaveStatusByHotel[evidenceKey];
-  const reviewKey = JSON.stringify([evidenceKey, stay?.checkIn, stay?.checkOut, stay?.rooms]);
+  const reviewKey = JSON.stringify([evidenceKey, stay?.checkIn, stay?.checkOut, stay?.rooms, stay?.massRoom, stay?.massDate]);
   const evidenceReport=evidenceReports[evidenceKey];
   const supplierResearch = supplierResearchByKey[evidenceKey];
   const crmMatchesForSelected = stay && selectedName ? matchHotelCrmRecords(selectedName, stay.city, hotels) : [];
@@ -328,7 +329,7 @@ export default function HotelProcurementPilot({
     !candidateReviews.some(candidate=>compareLeadToCrm(item.name,[candidate.name])) &&
     !matchHotelCrmRecords(item.name,stay?.city||"",hotels).length &&
     all.findIndex(other=>stableHotelIdentity(other.name)===stableHotelIdentity(item.name))===index);
-  function useResearchLead(name:string){
+  function selectResearchLead(name:string){
     setLeadByStay(p=>({...p,[active]:name}));
     setManualLead(p=>({...p,[active]:""}));
     setSupplierId(p=>({...p,[active]:""}));
@@ -354,7 +355,7 @@ export default function HotelProcurementPilot({
   }
 
   function reviewHotelLead(name: string) {
-    if (selectedLeadName !== name || chosen) useResearchLead(name);
+    if (selectedLeadName !== name || chosen) selectResearchLead(name);
     else if (researchDetailsRef.current) {
       researchDetailsRef.current.open = true;
       researchDetailsRef.current.scrollIntoView({behavior:"smooth",block:"start"});
@@ -407,7 +408,7 @@ export default function HotelProcurementPilot({
     setLiveError(previous => ({...previous, [active]: ""}));
     setResearchMode(previous => ({...previous, [active]: ""}));
     setSelectedForQuotes(previous => ({...previous, [active]: []}));
-    useResearchLead("");
+    selectResearchLead("");
   }
 
   function update<K extends keyof Stay>(field: K, value: Stay[K]) {
@@ -463,6 +464,10 @@ export default function HotelProcurementPilot({
   return <div className="space-y-5">
     <section aria-label="Stay schedule" className="space-y-2 rounded-xl border bg-white p-4 text-sm">
       <h2 className="font-semibold text-[#001F3F]">Stay schedule</h2>
+      <StandardReview planner={false} itinerary={itinerary} version={JSON.stringify(stays)}
+        hotelNights={stays.every(s=>nights(s)>0)?stays.reduce((n,s)=>n+(s.ferry?0:nights(s)),0):null}/>
+      {stays.map((s,i)=>i>0&&s.checkIn&&stays[i-1].checkOut&&s.checkIn>stays[i-1].checkOut?
+        <p key={s.id} className="text-amber-900">Check the gap before {s.city||s.ferry?.label}. Account for transit or missing nights.</p>:null)}
       <p className="text-slate-600">Review and save the hotel and ferry dates for quotation preparation.</p>
       <button type="button" disabled={!scheduleDraft.success || isSavedSchedule || savingSchedule}
         onClick={() => void saveSchedule()} className={actionButtonClass("confirm")}>
@@ -516,6 +521,8 @@ export default function HotelProcurementPilot({
         <strong>2027 Balkan reference schedule (not a confirmed hotel booking):</strong> {referenceStay.city} · check-in {referenceStay.checkIn} · check-out {referenceStay.checkOut} · {referenceStay.rooms} rooms.
         {referenceMismatch?<><p className="mt-1 font-semibold">The editable stay fields differ from the 2027 reference. Verify the intended tour schedule before saving any inquiry.</p><button type="button" className={actionButtonClass("attention") + " mt-2"} onClick={()=>{clearLocationResearch();setResearchCountry(previous=>({...previous,[active]:countryForCity[referenceStay.city]||""}));setStays(current=>current.map(item=>item.id===active?{...item,...referenceStay}:item))}}>Restore 2027 reference stay (no database write)</button></>:<p className="mt-1">Current editable stay fields match the reference. Check the year and dates before approving.</p>}
       </section>:null}
+      {nights(stay)===1&&<p className="text-sm text-amber-900">Review the purpose of this single night and allow time for luggage.</p>}
+      {nights(stay)===2&&<p className="text-sm text-blue-900">Consider one hotel dinner and one local dinner. Check any half-board overlap.</p>}
       <p className="text-sm text-slate-600">Calculated nights: {nights(stay)||"Review dates"}</p>
       <label className="block text-sm font-medium">Number of rooms<input type="number" min={1} max={250} className="mt-1 w-full rounded-lg border p-2" value={stay.rooms} onChange={e=>update("rooms",Number(e.target.value))}/></label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={stay.massRoom} onChange={e=>update("massRoom",e.target.checked)}/> Ask about private Mass meeting room (only where needed)</label>
@@ -535,7 +542,7 @@ export default function HotelProcurementPilot({
     </section>:null}
     {stay?<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Quick hotel quotation preparation">
       <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="text-lg font-bold text-[#001F3F]">1. Recommended hotels from Supplier CRM</h2><p className="text-sm text-slate-600">{stay.city} · {stay.checkIn||"Check-in needed"} to {stay.checkOut||"Check-out needed"} · {stay.rooms} rooms</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">Drafts only — no emails sent</span></div>
-      <p className="text-sm text-slate-700">Start with your existing CRM hotels. Choose a hotel to open its editable request immediately. The hotel's availability, rates, room facilities and coach access are questions for the hotel, not prerequisites for drafting.</p>
+      <p className="text-sm text-slate-700">Start with your existing CRM hotels. Choose a hotel to open its editable request immediately. The hotel&apos;s availability, rates, room facilities and coach access are questions for the hotel, not prerequisites for drafting.</p>
       <label className="block text-sm font-medium">Find a hotel already in Supplier CRM
         <input type="search" placeholder="Search hotel name or city" className="mt-1 w-full rounded border bg-white p-2" value={crmSearch[active]||""} onChange={e=>setCrmSearch(p=>({...p,[active]:e.target.value}))}/>
       </label>
@@ -559,7 +566,7 @@ export default function HotelProcurementPilot({
       <p className="text-sm text-slate-700">Hotel to approach: <strong>{selectedName || "Not selected"}</strong>. Contact email: <strong>{chosen?contactEmail(chosen)||"Not in CRM":leadEmail||"Not found"}</strong>{!chosen && leadEmail && !contactChecked ? " (review required)" : ""}.</p>
       {(!chosen || pendingCrmContact) && selectedName ? <ResearchHotelManualInquiry key={JSON.stringify([evidenceKey,stay.checkIn,stay.checkOut,stay.rooms,stay.massRoom,stay.massDate])} hotelName={selectedName} stay={stay} recipient={leadEmail} contactVerified={contactChecked} /> : null}
       {!chosen && !selectedLeadName ? <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Select a CRM hotel or a researched hotel to prepare an inquiry. No email is sent here.</p> : null}
-      {chosen&&!contactEmail(chosen)?<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Recipient not verified — check the hotel's current official contact source before proceeding.</p>:null}
+      {chosen&&!contactEmail(chosen)?<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Recipient not verified — check the hotel&apos;s current official contact source before proceeding.</p>:null}
       {chosen&&!pendingCrmContact?<HotelInquiryWorkspace key={`${active}:${chosen.id}:${stay.city}:${stay.checkIn}:${stay.checkOut}:${stay.rooms}:${stay.massRoom}:${stay.massDate ?? ""}`} tourId={tourId} hotel={chosen} stay={stay}/>:null}
     </div><div className="space-y-4 rounded-xl border bg-white p-5" aria-label="Optional hotel research">
       {coverage?<details className="rounded-xl border border-slate-200 bg-slate-50/50 p-3"><summary className="cursor-pointer font-semibold text-[#001F3F]">3. Discover additional hotels (optional)</summary><section className="mt-3 space-y-4 text-sm" aria-label="Hotel research and supplier selection">
@@ -906,7 +913,7 @@ export default function HotelProcurementPilot({
                   }
                   setReviewedContact(previous => ({...previous, [evidenceKey]: e.target.checked ? contactReviewKey : ""}));
                 }}/>
-              I checked that this published source lists the hotel's recipient email.
+              I checked that this published source lists the hotel&apos;s recipient email.
             </label>
             {!contactReviewKey ? <p role="status" className="text-xs text-amber-900">
               {evidenceLoading[evidenceKey] ? "Epoch AI is searching for published contact details…"

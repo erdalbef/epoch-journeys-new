@@ -9,7 +9,7 @@ import type { ItineraryDay } from "@/lib/epoch-ai/itineraryReview";
 import type { buildRouteFeasibilitySummary } from "@/lib/epoch-ai/routeFeasibilitySummary";
 
 type Report = ReturnType<typeof buildRouteFeasibilitySummary>;
-type Result = { report?: Report; error?: string; checkedLeg?: { from: string; to: string; day: number } };
+type Result = { report?: Report; error?: string; checkedLeg?: { transportMode: string; from: string; to: string; day: number } };
 
 /** Explicit, read-only check: never infers a full daily route from AI prose. */
 export default function HereRouteLegCheck({ days, draftDays }: { days: number[]; draftDays: ItineraryDay[] }) {
@@ -33,7 +33,7 @@ export default function HereRouteLegCheck({ days, draftDays }: { days: number[];
         body: JSON.stringify({ day, from: from.trim(), to: to.trim() }),
       });
       const result: Result = await response.json();
-      if (!response.ok || !result.report || !result.checkedLeg) {
+      if (!response.ok || !result.report || result.checkedLeg?.transportMode !== "privateBus") {
         throw new Error(result.error || "Route check unavailable.");
       }
       setReport(result.report);
@@ -45,7 +45,7 @@ export default function HereRouteLegCheck({ days, draftDays }: { days: number[];
 
   return <div className="space-y-4"><section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
     <h3 className="font-semibold text-slate-900">HERE Road Leg Check (advisory)</h3>
-    <p className="text-xs text-slate-600">Enter one exact origin and destination from the draft. HERE car estimates do not validate coach access or the full day. Do not enter personal addresses.</p>
+    <p className="text-xs text-slate-600">Enter one exact origin and destination from the draft. HERE private coach (beta) estimates do not validate coach access or the full day. Do not enter personal addresses.</p>
     <div className="grid gap-2 sm:grid-cols-3">
       <label className="text-xs font-medium">Day
         <select value={day} onChange={e => { setDay(Number(e.target.value)); invalidate(); }} className="mt-1 block w-full rounded border p-2">

@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 22000);
   const hereFetch = async (url: URL) => {
-    const response = await fetch(url.toString(), { signal: controller.signal, cache: "no-store" });
+    const response = await fetch(url.toString(), { signal: controller.signal, redirect: "error", cache: "no-store" });
     if (!response.ok) throw new Error(`HERE HTTP ${response.status}`);
     return response.json() as Promise<unknown>;
   };
@@ -80,7 +80,8 @@ export async function POST(request: Request) {
     };
     const [origin, destination] = await Promise.all([geocode(from), geocode(to)]);
     const url = new URL("https://router.hereapi.com/v8/routes");
-    url.searchParams.set("transportMode", "car");
+    url.searchParams.set("transportMode", "privateBus");
+      url.searchParams.set("departureTime", "any");
     url.searchParams.set("origin", `${origin.lat},${origin.lng}`);
     url.searchParams.set("destination", `${destination.lat},${destination.lng}`);
     url.searchParams.set("return", "summary");
@@ -117,10 +118,10 @@ export async function POST(request: Request) {
           ...assessment.warnings,
           ...report.warnings,
           "ONE LEG ONLY: other daily road legs and appointments are not included.",
-          "HERE car routing is not proof of full-size coach suitability.",
+          "HERE private coach (beta) routing is not proof of full-size coach suitability.",
         ])],
       },
-      checkedLeg: { from, to, day, provider: "HERE", transportMode: "car" },
+      checkedLeg: { from, to, day, provider: "HERE", transportMode: "privateBus" },
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     // Never log request URLs or provider error objects: URLs contain credentials.

@@ -1,6 +1,7 @@
 "use client";
 
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
+import { churchProfile, churchTypes, emptyProfile, profileNotes, type Profile } from "@/lib/epoch-ai/churchReview";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -62,6 +63,8 @@ export default function SupplierForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const existing=churchProfile(initial?.type==="CHURCH_SHRINE"?initial.notes:null);
+  const [profile,setProfile]=useState<Profile>(existing.profile);
   const [form, setForm] = useState({
     name: initial?.name ?? "",
     legalName: initial?.legalName ?? "",
@@ -82,10 +85,15 @@ export default function SupplierForm({
     cancellationTerms: initial?.cancellationTerms ?? "",
     preferred: initial?.preferred ?? false,
     rating: initial?.rating ? String(initial.rating) : "",
-    notes: initial?.notes ?? "",
+    notes: initial?.type==="CHURCH_SHRINE"?existing.notes:initial?.notes ?? "",
   });
 
   function update(name: keyof typeof form, value: string | boolean) {
+    if(["type","name","city","country","address"].includes(name)&&profile.affiliation!=="Unverified"){
+      setProfile(emptyProfile);
+      const history=`Prior affiliation for ${form.name} · ${profile.affiliation} · ${profile.date} · ${profile.source}`;
+      setForm(current=>({...current,notes:[current.notes,history].filter(Boolean).join("\n")}));
+    }
     setForm((current) => ({ ...current, [name]: value }));
   }
 
@@ -102,6 +110,7 @@ export default function SupplierForm({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...form,
+            notes:form.type==="CHURCH_SHRINE"?profileNotes(profile,form.notes):form.notes,
             rating: form.rating ? Number(form.rating) : null,
           }),
         },
@@ -293,6 +302,17 @@ export default function SupplierForm({
             />
           </label>
 
+          {form.type==="CHURCH_SHRINE"&&<div className="space-y-2 rounded-lg bg-blue-50 p-3 md:col-span-2">
+            <h3 className="font-semibold">Church CRM · affiliation</h3>
+            <p className="text-sm">Check for duplicates first. Verify the exact church with its parish, diocese or shrine. Saved in internal notes. Changing venue identity resets affiliation for review. Keep each group’s request in Mass Arrangements.</p>
+            <label className="block">Affiliation<select className={inputClass()} value={profile.affiliation} onChange={e=>setProfile({...emptyProfile,affiliation:e.target.value as Profile["affiliation"]})}>
+              {churchTypes.map(v=><option key={v}>{v}</option>)}</select></label>
+            {profile.affiliation!=="Unverified"&&<>
+              <label className="block">Official source or correspondence reference<input className={inputClass()} required maxLength={300} value={profile.source} onChange={e=>setProfile({...profile,source:e.target.value})}/></label>
+              <label className="block">Date checked<input type="date" required className={inputClass()} value={profile.date} onChange={e=>setProfile({...profile,date:e.target.value})}/></label>
+            </>}
+            <p className="text-sm">Record the diocese, rite, parish office, sacristy, capacity, languages, accessibility, coach drop-off, booking procedure, celebret, vestments and donation policy below.</p>
+          </div>}
           <label className="text-sm font-medium text-slate-700 md:col-span-2">
             Internal notes
             <textarea
