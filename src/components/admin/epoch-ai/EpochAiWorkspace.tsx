@@ -16,7 +16,7 @@ import DocumentConverter from "./DocumentConverter";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
 type Option = { id: string; label: string; detail: string };
-type Message = { role: "user" | "assistant"; content: string; fees?:FeeList; tourVersion?:string };
+type Message = { role: "user" | "assistant"; content: string; fees?:FeeList; tourVersion?:string; feeId?:number; feeTourId?:string };
 
 const suggestions = [
   "Review all services for a saved tour",
@@ -67,6 +67,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
   const [searchError, setSearchError] = useState("");
   const searchRequest = useRef<AbortController | null>(null);
   const [question, setQuestion] = useState("");
+  const feeSequence = useRef(0);
   const [history, setHistory] = useState<Message[]>([]);
   const [document, setDocument] = useState<File | null>(null);
   const [savedDocument, setSavedDocument] = useState<SavedFinanceDocument | null>(null);
@@ -184,7 +185,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
       if (!reply) throw new Error("Epoch AI returned an empty response.");
       const newMessages: Message[] = [
         { role: "user", content: prompt },
-        { role: "assistant", content: reply, fees:payload.fees, tourVersion:payload.tourVersion },
+        { role: "assistant", content: reply, fees:payload.fees, tourVersion:payload.tourVersion, feeId:payload.fees?++feeSequence.current:undefined, feeTourId:payload.fees?selected?.id:undefined },
       ];
       setHistory((current) => [...current, ...newMessages].slice(-12));
       setQuestion("");
@@ -336,12 +337,12 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                 </div>
               </div>
             ) : history.map((item, index) => (
-              <div key={item.tourVersion ? item.tourVersion+":"+index+":"+item.fees?.rows[0]?.name : index} className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${item.role === "user" ? "ml-auto bg-[#001F3F] text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
+              <div key={item.feeId ? "fees-"+item.feeId : index} className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${item.role === "user" ? "ml-auto bg-[#001F3F] text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wide opacity-70">{item.role === "user" ? "You" : "Epoch AI"}</p>
-                {item.fees?.rows.length && item.tourVersion && kind==="tour" && selected ?
+                {item.fees?.rows.length && item.tourVersion && kind==="tour" && selected && item.feeTourId===selected.id ?
                   <EntranceFeeTable list={item.fees} tourId={selected.id} tourVersion={item.tourVersion}
                     onSaved={(before,after)=>setHistory(previous=>previous.map(entry=>{
-                      if(!entry.fees || entry.tourVersion!==item.tourVersion)return entry;
+                      if(!entry.fees || entry.feeTourId!==item.feeTourId || entry.tourVersion!==item.tourVersion)return entry;
                       const fees={...entry.fees,rows:entry.fees.rows.map(r=>visitKey(r)===visitKey(before)?{...after,day:r.day}:r)};
                       return {...entry,fees,content:feeText(fees)};
                     }))}/> :

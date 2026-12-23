@@ -6,14 +6,17 @@ import { db } from "@/lib/db";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import { isTrustedEpochAiOrigin } from "@/lib/epoch-ai/trustedOrigin";
 import { checkEpochAiRateLimit } from "@/lib/epoch-ai/aiRateLimit";
-import { publicPlace } from "@/lib/epoch-ai/destinationResearch";
+import { publicVisit, researchBatchSize } from "@/lib/epoch-ai/feeResearch";
 import { bookingLabel, publicUrl, visitKey } from "@/lib/epoch-ai/entranceFees";
-import { catalogueFields, feeTour, findFeeLeads, resolveFee, scheduled, visitSchema } from "@/lib/epoch-ai/entranceFeeServer";
+import { catalogueFields, feeTour, findFeeLeads, researchFees, resolveFee, scheduled, visitSchema } from "@/lib/epoch-ai/entranceFeeServer";
 
 export const runtime="nodejs";
-const common={tourId:z.string().trim().min(1).max(128),tourVersion:z.string().datetime(),
+const selection={tourId:z.string().trim().min(1).max(128),tourVersion:z.string().datetime()};
+const common={...selection,
   day:z.number().int().min(1).max(99),visit:visitSchema};
 const schema=z.discriminatedUnion("action",[
+  z.object({...selection,action:z.literal("research"),visits:z.array(
+    visitSchema.extend({day:common.day})).min(1).max(researchBatchSize)}).strict(),
   z.object({...common,action:z.literal("search")}).strict(),
   z.object({...common,action:z.literal("approve"),approved:z.literal(true),
     version:z.string().max(40),amount:z.string().regex(/^(?:\d{1,10}(?:\.\d{1,2})?)?$/),
@@ -36,14 +39,29 @@ export async function POST(request:Request){
   const input=schema.safeParse(await request.json().catch(()=>null));
   if(!input.success)return fail("Check the visit and approval fields.");
   const data=input.data;
-  const visit={...data.visit,day:data.day};
   try{
     const tour=await feeTour(data.tourId);
-    if(!tour || tour.version!==data.tourVersion || !scheduled(tour.days[visit.day-1]?.text||"",visit.name))
+    const visits=data.action==="research"?data.visits:[{...data.visit,day:data.day}];
+    if(!tour || tour.version!==data.tourVersion || visits.some(v=>!scheduled(tour.days[v.day-1]?.text||"",v.name)))
       return fail("The visit or itinerary changed. Run Entrance fees again.",409);
+    if(data.action==="research"){
+      if(!visits.every(publicVisit))return fail("Use public attraction, city and country names only.");
+      const key=process.env.BRAVE_SEARCH_API_KEY?.trim();
+      if(!key)return fail("Search unavailable. You can still review each visit.",503);
+      const unique=Array.from(new Map(visits.map(v=>[visitKey(v),v])).values());
+      const records=await db.attractionEntranceFee.findMany({select:catalogueFields,take:5001});
+      if(records.length>5000)return fail("Review the catalogue before searching.",409);
+      const rows=unique.map(v=>resolveFee(v,records));
+      if(rows.some(r=>r.state==="review" || (r.amount!==null && r.booking)))
+        return fail("Catalogue changed. Run Entrance fees again.",409);
+      if(!(await checkEpochAiRateLimit(actor)).allowed)return fail("Search limit reached. Continue later.",429);
+      const signal=AbortSignal.any([request.signal,AbortSignal.timeout(32000)]);
+      return reply(await researchFees(rows,tour.days,key,signal));
+    }
+    const visit={...data.visit,day:data.day};
     if(!visit.city||!visit.country)return fail("Enter the city and country.");
     if(data.action==="search"){
-      if(![visit.name,visit.city,visit.country].every(publicPlace))return fail("Search requires public place names only.");
+      if(!publicVisit(visit))return fail("Search requires public place names only.");
       const key=process.env.BRAVE_SEARCH_API_KEY?.trim();
       if(!key)return fail("Search is unavailable. You can enter a verified price or link.",503);
       if(!(await checkEpochAiRateLimit(actor)).allowed)return fail("Search limit reached. Try again later.",429);
@@ -82,6 +100,6 @@ export async function POST(request:Request){
     },{isolationLevel:"Serializable"});
   }catch(error){
     if(error && typeof error==="object" && "code" in error && ["P2002","P2025","P2034"].includes(String(error.code)))return conflict();
-    return fail(data.action==="search"?"Search unavailable. Try again later.":"Could not confirm save. Check the catalogue.",503);
+    return fail(data.action!=="approve"?"Search unavailable. Try again later.":"Could not confirm save. Check the catalogue.",503);
   }
 }
