@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { wantsFees, feeText } from "@/lib/epoch-ai/entranceFees";
+import { extractFees, feeFormat, feeInstructions, feeTour, priceVisits } from "@/lib/epoch-ai/entranceFeeServer";
 import { authOptions } from "@/lib/authOptions";
 import { checkEpochAiRateLimit } from "@/lib/epoch-ai/aiRateLimit";
 import { isContextType, loadEpochAiContext } from "@/lib/epoch-ai/context";
@@ -112,8 +114,11 @@ export async function POST(request: Request) {
     if (contextType === "tour" && (!selectedId.trim() || selectedId.length > 128)) {
       return NextResponse.json({ error: "Choose a saved tour from the results." }, { status: 400 });
     }
+    const compact = contextType==="tour" && !uploaded && !savedId && wantsFees(message);
+    const tour = compact ? await feeTour(selectedId) : null;
+    if(compact && !tour)return NextResponse.json({error:"Check the saved itinerary and its numbered days before pricing."},{status:404});
     const services = contextType === "tour" && needsServiceReview(message);
-    const snapshot = await loadEpochAiContext(contextType, selectedId, services);
+    const snapshot = tour ? JSON.stringify({days:tour.days,countries:tour.countries}) : await loadEpochAiContext(contextType, selectedId, services);
     if (contextType === "tour" && !snapshot) {
       return NextResponse.json({ error: "The selected tour or its itinerary is unavailable. Check the saved tour or choose a different record." }, { status: 404 });
     }
@@ -131,7 +136,7 @@ export async function POST(request: Request) {
       content.push({ type: "input_file", filename: attachment.fileName, file_data: attachment.content });
     }
     const input = [
-      ...history.map((item) => ({ role: item.role, content: item.content })),
+      ...(compact ? [] : history).map((item) => ({ role: item.role, content: item.content })),
       { role: "user", content },
     ];
     const controller = new AbortController();
@@ -147,7 +152,8 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           model: process.env.EPOCH_AI_MODEL?.trim() || "gpt-4.1-mini",
           store: false,
-          instructions: INSTRUCTIONS + (contextType === "tour" ? "\n" + tourGuidance + "\n" : "") +
+          ...(compact ? {text:{format:feeFormat}} : {}),
+          instructions: compact ? feeInstructions : INSTRUCTIONS + (contextType === "tour" ? "\n" + tourGuidance + "\n" : "") +
             (services ? operationsGuidance + "\n" : "") + FINANCE_WORKFLOW_INSTRUCTIONS +
             "\nFinance document routing catalog:\n" + FINANCE_DOCUMENT_ROUTING_GUIDE +
             "\nFor a two-way review of imported statements and saved evidence, direct the user to Epoch AI → Finance Review. Chat only sees the selected record and any selected or uploaded document.",
@@ -171,6 +177,13 @@ export async function POST(request: Request) {
     }
     const data = (await upstream.json()) as ApiResult;
     const responseBody = responseText(data);
+    if(tour) {
+      const result=data.status==="incomplete" ? null : extractFees(responseBody,tour);
+      if(!result)return NextResponse.json({error:"The day list was incomplete. No fees calculated."},{status:502});
+      const fees=await priceVisits(result);
+      const answer=fees.rows.length ? feeText(fees) : "No matching admissions identified. Total pending.";
+      return NextResponse.json({answer,fees,tourVersion:tour.version,contextType},{headers:{"Cache-Control":"no-store"}});
+    }
     const rawAnswer = services ? planningAnswer(responseBody, Boolean(saved || attachment)) : responseBody;
     const answer = rawAnswer && services && data.status==="incomplete"
       ? "Partial review. Check the remaining days and services before quoting.\n\n"+rawAnswer

@@ -3,6 +3,7 @@
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, Check, Pencil, Plus, RefreshCw, Search, X } from "lucide-react";
+import { bookingUrl } from "@/lib/epoch-ai/entranceFees";
 import type { AttractionCatalogueItem } from "@/lib/attractions/catalogue";
 
 type FormData = {
@@ -173,7 +174,7 @@ export function AttractionsCatalogueManager() {
             <Field label="Country *"><input className={inputClass} required maxLength={100} value={form.country} onChange={e => setField("country", e.target.value)} placeholder="Türkiye" /></Field>
             <Field label="City / area"><input className={inputClass} maxLength={100} value={form.city} onChange={e => setField("city", e.target.value)} placeholder="Selçuk" /></Field>
             <Field label="Admission fee per person (tax included)"><input className={inputClass} inputMode="decimal" type="number" min={0} step="0.01" value={form.admissionFee} onChange={e => setField("admissionFee", e.target.value)} placeholder="Leave blank if not verified" /></Field>
-            <Field label="Currency"><select className={inputClass} value={form.currency} onChange={e => setField("currency", e.target.value)}><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="TRY">TRY</option><option value="BGN">BGN</option></select></Field>
+            <Field label="Currency"><select className={inputClass} value={form.currency} onChange={e => setField("currency", e.target.value)}><option value="EUR">EUR</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="TRY">TRY</option><option value="BGN">BGN</option>{!["EUR","USD","GBP","TRY","BGN"].includes(form.currency)&&<option value={form.currency}>{form.currency}</option>}</select></Field>
             <Field label="Status"><select className={inputClass} value={form.isActive ? "active" : "inactive"} onChange={e => setField("isActive", e.target.value === "active")}><option value="active">Active</option><option value="inactive">Inactive</option></select></Field>
             <div className="md:col-span-3"><Field label="Notes (optional)"><textarea rows={2} maxLength={2000} className={inputClass} value={form.notes} onChange={e => setField("notes", e.target.value)} placeholder="Ticket conditions, concessions, booking instructions..." /></Field></div>
             <div className="flex gap-3 md:col-span-3">
@@ -201,7 +202,7 @@ export function AttractionsCatalogueManager() {
             <tbody>
               {visible.map(item => (
                 <tr key={item.id} className="border-t border-slate-100">
-                  <td className="px-4 py-3"><div className="font-semibold text-slate-900">{item.name}</div>{item.notes && <div className="mt-1 max-w-sm truncate text-xs text-slate-500" title={item.notes}>{item.notes}</div>}</td>
+                  <td className="px-4 py-3"><div className="font-semibold text-slate-900">{item.name}</div>{bookingUrl(item.notes) && <a className="text-blue-800 underline" target="_blank" rel="noopener noreferrer" href={bookingUrl(item.notes)}>Book online</a>}{item.notes && <div className="mt-1 max-w-sm truncate text-xs text-slate-500" title={item.notes}>{item.notes}</div>}</td>
                   <td className="px-4 py-3 text-slate-700">{item.country}{item.city && ` / ${item.city}`}</td>
                   <td className="px-4 py-3 font-medium text-slate-900">{money(item)}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${item.isActive ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{item.isActive ? "Active" : "Inactive"}</span></td>

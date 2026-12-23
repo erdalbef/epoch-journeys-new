@@ -33,9 +33,9 @@ beforeEach(()=>{
   m.fetch.mockResolvedValue(Response.json({output_text:"Check admission."}));
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
-function ask(id="tour-12",attach=false){
+function ask(id="tour-12",attach=false,question="Which sites require entrance fees?"){
   const f=new FormData();
-  f.set("message","Which sites require entrance fees?");f.set("contextType","tour");f.set("contextId",id);
+  f.set("message",question);f.set("contextType","tour");f.set("contextId",id);
   if(attach)f.set("document",new File(["quote"],"quote.docx"));
   return POST(new Request(origin+"/api/admin/epoch-ai/chat",{method:"POST",body:f,headers:{origin}}));
 }
@@ -239,7 +239,7 @@ it("preserves pending, negative and source-backed wording",()=>{
 });
 it("applies the planning guard to service answers and includes visit rules",async()=>{
   m.fetch.mockResolvedValueOnce(Response.json({output_text:"Day 7 cruise booked. Day 12 farewell dinner arranged."}));
-  const result=await (await ask()).json();
+  const result=await (await ask(sample.id,false,operationsQuestion)).json();
   expect(result.answer).toContain("Planning review only");
   expect(result.answer).not.toContain("cruise booked");
   expect(result.answer).not.toContain("dinner arranged");

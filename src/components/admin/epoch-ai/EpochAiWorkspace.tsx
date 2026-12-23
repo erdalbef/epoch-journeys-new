@@ -8,13 +8,15 @@ import {
 } from "lucide-react";
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
+import EntranceFeeTable from "./EntranceFeeTable";
+import { feeQuestion,feeText,visitKey,type FeeList } from "@/lib/epoch-ai/entranceFees";
 import { operationsQuestion, savedTourSearch } from "@/lib/epoch-ai/tourChat";
 import { flyerRequestTour } from "@/lib/epoch-ai/tourFlyerDraft";
 import DocumentConverter from "./DocumentConverter";
 import SavedFinanceDocumentPicker, { type SavedFinanceDocument } from "./SavedFinanceDocumentPicker";
 
 type Option = { id: string; label: string; detail: string };
-type Message = { role: "user" | "assistant"; content: string };
+type Message = { role: "user" | "assistant"; content: string; fees?:FeeList; tourVersion?:string };
 
 const suggestions = [
   "Review all services for a saved tour",
@@ -170,7 +172,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
     try {
       const data = new FormData();
       data.set("message", prompt);
-      data.set("history", JSON.stringify(history.slice(-8).map((item) => ({ ...item, content: item.content.slice(0, 4000) }))));
+      data.set("history", JSON.stringify(history.slice(-8).map((item) => ({ role:item.role, content: item.fees ? "Entrance fee table displayed locally." : item.content.slice(0, 4000) }))));
       data.set("contextType", kind);
       data.set("contextId", selected?.id ?? "");
       if (document) data.set("document", document, document.name);
@@ -182,7 +184,7 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
       if (!reply) throw new Error("Epoch AI returned an empty response.");
       const newMessages: Message[] = [
         { role: "user", content: prompt },
-        { role: "assistant", content: reply },
+        { role: "assistant", content: reply, fees:payload.fees, tourVersion:payload.tourVersion },
       ];
       setHistory((current) => [...current, ...newMessages].slice(-12));
       setQuestion("");
@@ -203,11 +205,11 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
             <BrainCircuit aria-hidden="true" className="h-6 w-6 text-[#795820]" /> Chat &amp; Analysis
           </h2>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Ask questions, review records, analyze documents and prepare drafts. Nothing is saved to suppliers, quotations, bookings or accounting.
+            Ask questions, review records, analyze documents and prepare drafts. Attraction details are saved only after Admin approval. Chat does not change suppliers, quotations, bookings or accounting.
           </p>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700">
-          <ShieldCheck className="h-4 w-4 text-emerald-700" /> Read-only · Admin only
+          <ShieldCheck className="h-4 w-4 text-emerald-700" /> Admin only · Approval required to save
         </span>
       </div>
 
@@ -270,7 +272,9 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                     <p className="mt-2">Choose a question or type your own. Review before sending.</p>
                     <div className="mt-2 flex flex-wrap gap-2">
                     <button type="button" className={actionButtonClass("review")} disabled={busy}
-                      onClick={() => setQuestion("Which visits need entrance fees and where should we arrange local guides? List by day and city. Separate included services, exterior views and charges to verify.")}>Entrance fees &amp; guides</button>
+                      onClick={() => setQuestion(feeQuestion)}>Entrance fees</button>
+                    <button type="button" className={actionButtonClass("review")} disabled={busy}
+                      onClick={() => setQuestion("List recommended local guides only. One short line per visit with day, city and site. Skip arrival, transfer and overnight stops without visits.")}>Local guides</button>
                     <button type="button" className={actionButtonClass("review")} disabled={busy}
                       onClick={() => setQuestion("Which restaurants do we need by day and city? Separate hotel meals, local dinners and independent lunches. Flag boat meals, conflicting meal codes and half-board overlaps.")}>Restaurants &amp; meals</button>
                     <button type="button" className={actionButtonClass("review")} disabled={busy}
@@ -332,9 +336,16 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                 </div>
               </div>
             ) : history.map((item, index) => (
-              <div key={index} className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${item.role === "user" ? "ml-auto bg-[#001F3F] text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
+              <div key={item.tourVersion ? item.tourVersion+":"+index+":"+item.fees?.rows[0]?.name : index} className={`max-w-[94%] rounded-xl px-4 py-3 text-sm leading-relaxed ${item.role === "user" ? "ml-auto bg-[#001F3F] text-white" : "border border-slate-200 bg-slate-50 text-slate-800"}`}>
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wide opacity-70">{item.role === "user" ? "You" : "Epoch AI"}</p>
-                <div className="whitespace-pre-wrap break-words">{item.content}</div>
+                {item.fees?.rows.length && item.tourVersion && kind==="tour" && selected ?
+                  <EntranceFeeTable list={item.fees} tourId={selected.id} tourVersion={item.tourVersion}
+                    onSaved={(before,after)=>setHistory(previous=>previous.map(entry=>{
+                      if(!entry.fees || entry.tourVersion!==item.tourVersion)return entry;
+                      const fees={...entry.fees,rows:entry.fees.rows.map(r=>visitKey(r)===visitKey(before)?{...after,day:r.day}:r)};
+                      return {...entry,fees,content:feeText(fees)};
+                    }))}/> :
+                  <div className="whitespace-pre-wrap break-words">{item.content}</div>}
               </div>
             ))}
             {busy && <div className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Reviewing your request...</div>}
