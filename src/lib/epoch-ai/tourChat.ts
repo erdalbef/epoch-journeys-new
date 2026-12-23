@@ -55,3 +55,17 @@ export function formatTour(tour: TourText) {
     }),
   ].filter(Boolean).join("\n");
 }
+
+// The planning snapshot has no booking ledger. Suppress affirmative status
+// wording in English planning answers, even when it came from chat history.
+// Do not rewrite evidence being quoted from an attached supplier document.
+export function planningAnswer(answer: string, hasDocument: boolean): string {
+  if (!answer || hasDocument) return answer;
+  const text = answer.replace(/\b(?:booked|reserved|confirmed|secured|arranged|guaranteed)\b/gi,
+    (word: string, offset: number, source: string) => {
+      const before = source.slice(Math.max(0,offset-45),offset).replace(/[*_]/g,"").trimEnd();
+      if (/\b(?:not(?: yet)?|never|no|isn't|aren't|hasn't been|haven't been|to be|must be|should be|needs? to be|if|whether|once|unless|cannot be)$/i.test(before)) return word;
+      return /^(?:confirmed|guaranteed)$/i.test(word) ? "unverified" : "pending supplier verification";
+    });
+  return "Planning review only. Supplier bookings and current prices have not been verified.\n\n"+text;
+}

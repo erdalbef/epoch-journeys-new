@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/authOptions";
 import { checkEpochAiRateLimit } from "@/lib/epoch-ai/aiRateLimit";
 import { isContextType, loadEpochAiContext } from "@/lib/epoch-ai/context";
 import { operationsGuidance } from "@/lib/epoch-ai/tourOperations";
-import { needsServiceReview, tourGuidance } from "@/lib/epoch-ai/tourChat";
+import { needsServiceReview, planningAnswer, tourGuidance } from "@/lib/epoch-ai/tourChat";
 import { readAiAttachment } from "@/lib/epoch-ai/documentText";
 import { FINANCE_DOCUMENT_ROUTING_GUIDE } from "@/lib/accounting/financeDocumentRouting";
 import { FinanceDocumentInputError, loadSavedFinanceDocument } from "@/lib/epoch-ai/finance/financeDocumentInput";
@@ -170,7 +170,8 @@ export async function POST(request: Request) {
       );
     }
     const data = (await upstream.json()) as ApiResult;
-    const rawAnswer = responseText(data);
+    const responseBody = responseText(data);
+    const rawAnswer = services ? planningAnswer(responseBody, Boolean(saved || attachment)) : responseBody;
     const answer = rawAnswer && services && data.status==="incomplete"
       ? "Partial review. Check the remaining days and services before quoting.\n\n"+rawAnswer
       : rawAnswer;

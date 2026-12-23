@@ -1,8 +1,9 @@
+import { itineraryDates } from "./itineraryDates";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import { GET } from "@/app/api/admin/epoch-ai/context/route";
 import { POST } from "@/app/api/admin/epoch-ai/chat/route";
 import { mealChecks,serviceCounts } from "./tourOperations";
-import { needsServiceReview,operationsQuestion,savedTourSearch,formatTour } from "./tourChat";
+import { needsServiceReview,operationsQuestion,savedTourSearch,formatTour,planningAnswer } from "./tourChat";
 import { findEpochAiRecords,loadEpochAiContext,isContextType } from "./context";
 
 const m=vi.hoisted(()=>({crm:vi.fn(),access:vi.fn(),findMany:vi.fn(),findUnique:vi.fn(),fetch:vi.fn(),rate:vi.fn(),session:vi.fn()}));
@@ -49,7 +50,7 @@ it("searches without sending any tour to the provider",async()=>{
   const response=await GET(new Request(origin+"/api/admin/epoch-ai/context?type=tour&q=Balkan"));
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   const {results}=await response.json();
-  expect(results).toEqual([{id:"tour-12",label:"B27 · Christian Balkans",detail:"13 days · Kotor, Ohrid · Updated 2026-12-20"}]);
+  expect(results).toEqual([{id:"tour-12",label:"B27 · Christian Balkans",detail:"Unpublished · 13 days · Kotor, Ohrid · Updated 2026-12-20"}]);
   const [{where,select}]=m.findMany.mock.calls[0];
   expect(where.OR).toContainEqual({title:{contains:"Balkan",mode:"insensitive"}});
   expect(select).not.toHaveProperty("itinerary");
@@ -182,4 +183,67 @@ it("runs the internal service review with the Epoch rules and warns on an incomp
     expect(request.instructions).toContain(term);
   }
   expect(m.crm).toHaveBeenCalledOnce();
+});
+
+it("previews only dates for the selected unpublished itinerary before an AI request",async()=>{
+  const itinerary=Array.from({length:13},(_,i)=>"Day "+(i+1)+", May "+(i+7)+", 2027: City\nprivate notes").join("\n");
+  m.findUnique.mockResolvedValueOnce({...sample,itinerary});
+  const result=await GET(new Request(origin+"/?type=tour&tourDates=tour-12"));
+  expect(await result.json()).toEqual({dates:"Itinerary dates · 7 May 2027 – 19 May 2027"});
+  expect(result.headers.get("Cache-Control")).toBe("no-store");
+  expect(m.findUnique.mock.calls[0][0].where).toEqual({id:sample.id});
+  expect(m.fetch).not.toHaveBeenCalled();
+  expect(m.crm).not.toHaveBeenCalled();
+});
+it("requires Admin access even for date previews",async()=>{
+  m.access.mockResolvedValue(new Response("",{status:403}));
+  expect((await GET(new Request(origin+"/?type=tour&tourDates=tour-12"))).status).toBe(403);
+  expect(m.findUnique).not.toHaveBeenCalled();
+});
+it("rejects missing, unrelated and removed tour ids",async()=>{
+  for(const query of ["tour&tourDates=","supplier&tourDates=x","tour&tourDates="+"a".repeat(129)]){
+    expect((await GET(new Request(origin+"/?type="+query))).status).toBe(400);
+  }
+  expect(m.findUnique).not.toHaveBeenCalled();
+  m.findUnique.mockResolvedValueOnce(null);
+  expect((await GET(new Request(origin+"/?type=tour&tourDates=removed"))).status).toBe(404);
+});
+it("supports consecutive dated headings across a year boundary",()=>{
+  expect(itineraryDates("## Day 1 — 31 Dec 2027\nDay 2: 2028-01-01",2)).toBe("Itinerary dates · 31 Dec 2027 – 1 Jan 2028");
+});
+it.each(["Day 1: 2027-05-07\nDay 2: 2027-05-09","Day 1: 2027-02-29\nDay 2: 2027-03-01",
+  "Day 1: May 7, 2027\nDay 2: City","Day 1: 2027-05-07","Day 1: 2027-05-07\nDay 1: 2027-05-08",
+  "Day 1: Hotel deadline May 7, 2027\nDay 2: May 8, 2027"])("does not guess travel dates %#",source=>{
+  expect(itineraryDates(source,2)).toContain("unverified");
+});
+it("detects the actual own-expense legend on a lunch cruise",()=>{
+  const block="Meals: B✓ | L* | D✓ (✓ planned included, * own expense, ? review)\nPrivate cruise with lunch aboard.";
+  expect(mealChecks([{day:7,heading:"Ohrid",block}],null)[0].action).toContain("independent lunch");
+});
+it("does not guess what an unexplained asterisk means",()=>{
+  expect(mealChecks([{day:7,heading:"Lunch cruise",block:"Meals: B✓ | L* | D✓"}],null)[0].action).toContain("Verify meal codes");
+});
+it("keeps uncertain lunch separate without changing the saved meal code",()=>{
+  const day={day:7,heading:"Lake cruise",block:"Meals: B✓ | L* | D✓ (* own expense)\nLunch aboard."};
+  expect(mealChecks([day],null)[0].action).toContain("Leave lunch out of group cost");
+  expect(day.block).toContain("L*");
+});
+it.each(["Lake cruise booked","Farewell dinner arranged","Rooms confirmed only for Kotor","Coach reserved","Guide secured","Hotel guaranteed"])("qualifies unsupported claims: %s",claim=>{
+  expect(planningAnswer(claim,false)).not.toContain(claim);
+});
+it("preserves pending, negative and source-backed wording",()=>{
+  const phrase="Not yet confirmed. No booked services. Permissions to be confirmed.";
+  expect(planningAnswer(phrase,false)).toContain(phrase);
+  expect(planningAnswer("Cruise reserved per attached contract",true)).toBe("Cruise reserved per attached contract");
+  expect(planningAnswer("",false)).toBe("");
+});
+it("applies the planning guard to service answers and includes visit rules",async()=>{
+  m.fetch.mockResolvedValueOnce(Response.json({output_text:"Day 7 cruise booked. Day 12 farewell dinner arranged."}));
+  const result=await (await ask()).json();
+  expect(result.answer).toContain("Planning review only");
+  expect(result.answer).not.toContain("cruise booked");
+  expect(result.answer).not.toContain("dinner arranged");
+  const instructions=JSON.parse(m.fetch.mock.calls[0][1].body).instructions;
+  expect(instructions).toContain("No admission line for panoramic drives");
+  expect(instructions).toContain("latest Admin clarification");
 });

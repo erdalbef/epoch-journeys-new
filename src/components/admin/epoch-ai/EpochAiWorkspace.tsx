@@ -1,7 +1,7 @@
 "use client";
 
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
-import { ChangeEvent, FormEvent, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import {
   BrainCircuit, FileText, LoaderCircle, MessageSquareText,
   Search, ShieldCheck, Sparkles, X,
@@ -31,6 +31,29 @@ const recordSearch = {
   quote: { label: "Search quotations", placeholder: "Quote number, tour or destination", empty: "saved quotations", recent: "Recent quotations" },
   accounting: { label: "Search accounting months", placeholder: "YYYY or YYYY-MM", empty: "accounting months", recent: "Recent accounting months" },
 } as const;
+
+function SelectedTourDates({ id }: { id:string }) {
+  const [label,setLabel] = useState("Checking itinerary dates…");
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ type:"tour", tourDates:id });
+    async function readDates() {
+      try {
+        const response = await fetch("/api/admin/epoch-ai/context?"+params, {
+          signal:controller.signal, cache:"no-store",
+        });
+        const result = response.ok ? await response.json() : null;
+        if (!result || typeof result.dates !== "string") throw new Error("Date lookup failed");
+        if (!controller.signal.aborted) setLabel(result.dates);
+      } catch {
+        if (!controller.signal.aborted) setLabel("Date lookup unavailable. Check the saved itinerary.");
+      }
+    }
+    void readDates();
+    return () => controller.abort();
+  }, [id]);
+  return <p role="status" className="mt-2 font-bold text-slate-900">{label}</p>;
+}
 
 export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: (tour: string) => void }) {
   const [kind, setKind] = useState<RecordKind>("none");
@@ -242,9 +265,17 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
                   <p className="font-bold text-emerald-900">Selected: {selected.label}</p>
                   <p className="mt-1 text-emerald-800">{selected.detail}</p>
                   {kind === "tour" && <>
+                    <SelectedTourDates key={selected.id} id={selected.id} />
                     <p className="mt-2">Check the departure. Send shares the itinerary and tour details with OpenAI. Service questions also include planning details, Epoch checks and active CRM counts by city. Charges may apply.</p>
-                    <button type="button" className={actionButtonClass("review") + " mt-2"} disabled={busy}
+                    <p className="mt-2">Choose a question or type your own. Review before sending.</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" className={actionButtonClass("review")} disabled={busy}
+                      onClick={() => setQuestion("Which visits need entrance fees and where should we arrange local guides? List by day and city. Separate included services, exterior views and charges to verify.")}>Entrance fees &amp; guides</button>
+                    <button type="button" className={actionButtonClass("review")} disabled={busy}
+                      onClick={() => setQuestion("Which restaurants do we need by day and city? Separate hotel meals, local dinners and independent lunches. Flag boat meals, conflicting meal codes and half-board overlaps.")}>Restaurants &amp; meals</button>
+                    <button type="button" className={actionButtonClass("review")} disabled={busy}
                       onClick={() => setQuestion(operationsQuestion)}>Review all tour services</button>
+                    </div>
                   </>}
                   {kind === "accounting" && /^\d{4}-\d{2}$/.test(selected.label) && (
                     <a href={`/admin/accounting/${selected.label.replace("-", "/")}`}

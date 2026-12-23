@@ -1,6 +1,7 @@
 import "server-only";
 
 import { tourOperations } from "./tourOperations";
+import { itineraryDates } from "./itineraryDates";
 import { formatTour } from "./tourChat";
 import { db } from "@/lib/db";
 import { findAccountingMonths, loadAccountingMonthContext } from "./finance/accountingMonthContext";
@@ -17,6 +18,16 @@ export function isContextType(value: unknown): value is EpochAiContextType {
   return value === "tour" || value === "none" || value === "supplier" || value === "quote" || value === "accounting";
 }
 
+// The search result list stays metadata-only. Read one itinerary after a
+// deliberate selection and return just its validated date label to the UI.
+export async function tourDateLabel(id: string) {
+  const tour = await db.tour.findUnique({
+    where: { id }, select: { duration:true, itinerary:true, overviewItinerary:true },
+  });
+  if (!tour) return null;
+  return itineraryDates(tour.itinerary?.trim() || tour.overviewItinerary?.trim() || null, tour.duration);
+}
+
 export async function findEpochAiRecords(
   type: Exclude<EpochAiContextType, "none">,
   rawQuery: string,
@@ -31,13 +42,13 @@ export async function findEpochAiRecords(
         { title: contains }, { tourCode: contains }, { arrivalCity: contains }, { departureCity: contains },
         { destinations: { hasSome: Array.from(new Set([q,city,q.toUpperCase(),q.toLowerCase()])) } },
       ] } : undefined,
-      select: { id:true, title:true, tourCode:true, destinations:true, duration:true, updatedAt:true },
+      select: { id:true, title:true, tourCode:true, destinations:true, duration:true, isPublished:true, updatedAt:true },
       orderBy: [{ updatedAt:"desc" }, { id:"asc" }],
       take: 15,
     });
     return records.map(t=>({
       id:t.id, label:[t.tourCode,t.title].filter(Boolean).join(" · "),
-      detail:[t.duration+" days",t.destinations.slice(0,6).join(", "),"Updated "+t.updatedAt.toISOString().slice(0,10)].filter(Boolean).join(" · "),
+      detail:[t.isPublished ? "Published" : "Unpublished",t.duration+" days",t.destinations.slice(0,6).join(", "),"Updated "+t.updatedAt.toISOString().slice(0,10)].filter(Boolean).join(" · "),
     }));
   }
   if (type === "supplier") {
