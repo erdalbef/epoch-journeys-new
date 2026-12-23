@@ -167,3 +167,25 @@ it("leaves room for existing notes and never silently truncates them",async()=>{
   expect((await send({...proposal,version:tour.version,amount:""})).status).toBe(400);
   expect(m.update).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["Cathedral of St. Tryphon","Celebrate Sunday Mass at the Cathedral of St. Tryphon, the seat of the Catholic Diocese of Kotor."],
+  ["Basilica of Our Lady of Good Counsel","Celebrate Mass at the Basilica of Our Lady of Good Counsel, Albania's national Marian shrine."],
+  ["Cathedral of the Sacred Heart of Jesus","Celebrate Mass at the Cathedral of the Sacred Heart of Jesus before departure."],
+  ["St. Francis Church","Attend Mass at St. Francis Church and visit the City Museum."],
+])("does not charge admission for Mass alone at %s",(name,text)=>expect(scheduled(text,name)).toBe(false));
+
+it.each([
+  ["St. Paul's Cathedral","Celebrate Mass at St. Paul's Cathedral and visit the cathedral, whose artwork recalls St. John Paul II and Mother Teresa."],
+  ["Church of St. Sava","Continue to the Church of St. Sava and enjoy a panoramic tour of the historic centre."],
+  ["Plaosnik","Continue to explore Ohrid's Christian heritage, including St. Sophia, Plaosnik and the remains of the early-Christian basilica."],
+  ["City Museum","Attend Mass at St. Francis Church and visit the City Museum."],
+  ["City Museum","Take a panoramic drive through the old town and then visit the City Museum."],
+])("retains the separate visit to %s",(name,text)=>expect(scheduled(text,name)).toBe(true));
+
+it("does not mark intentional omissions as missing, but flags names absent from the day",()=>{
+  const excluded={...visit,name:"Cathedral"};
+  const fixture={...tour,days:[tour.days[0],{day:2,text:"Celebrate Mass at the Cathedral. Visit St. Sophia."}]};
+  expect(extractFees(response([excluded,visit]),fixture)).toEqual({visits:[v],incomplete:false});
+  expect(extractFees(response([{...visit,name:"Other museum"},visit]),fixture)).toEqual({visits:[v],incomplete:true});
+});
