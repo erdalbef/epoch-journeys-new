@@ -1,5 +1,6 @@
 "use client";
 
+import QuickSupplierRegistration from "./QuickSupplierRegistration";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -127,6 +128,15 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
             {matches.map(s=><option key={s.id} value={s.id}>{title(s)}</option>)}
           </select></label>
           {matches.length===50 && <p>First 50 results. Narrow your search.</p>}
+          {!supplier && <QuickSupplierRegistration
+            key={JSON.stringify([draft.supplierName,draft.city,draft.service])}
+            seed={{name:draft.supplierName,city:draft.city,service:draft.service}}
+            hotelOnly={!!scope}
+            onChoose={item=>void run("Loading supplier",async()=>{
+              setMatches(current=>[item,...current.filter(s=>s.id!==item.id)]);
+              await choose(item.id);
+            })}
+          />}
           <Link href="/admin/suppliers/new" target="_blank" rel="noopener" className="text-blue-800 underline">Add a missing supplier in a new tab</Link>
         </div>}
       </>}

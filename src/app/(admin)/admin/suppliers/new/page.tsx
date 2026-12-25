@@ -15,7 +15,7 @@ export default async function NewSupplierPage({searchParams}:{searchParams:Promi
           Create the permanent CRM record first. Contacts, services, rates and contracts are added from the supplier profile.
         </p>
       </div>
-      <SupplierForm initial={church?{name:"",type:"CHURCH_SHRINE",status:"ACTIVE"}:undefined}/>
+      <SupplierForm initial={church?{name:"",type:"CHURCH_SHRINE",status:"INACTIVE"}:undefined}/>
     </div>
   );
 }

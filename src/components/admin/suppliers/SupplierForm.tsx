@@ -2,6 +2,8 @@
 
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { churchProfile, churchTypes, emptyProfile, profileNotes, type Profile } from "@/lib/epoch-ai/churchReview";
+import Link from "next/link";
+import type { Match } from "@/lib/epoch-ai/supplierRegistration";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -60,6 +62,7 @@ export default function SupplierForm({
 }) {
   const router = useRouter();
   const editing = Boolean(initial?.id);
+  const [matches,setMatches]=useState<Match[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +73,7 @@ export default function SupplierForm({
     legalName: initial?.legalName ?? "",
     code: initial?.code ?? "",
     type: initial?.type ?? "HOTEL",
-    status: initial?.status ?? "ACTIVE",
+    status: initial?.status ?? "INACTIVE",
     country: initial?.country ?? "",
     city: initial?.city ?? "",
     address: initial?.address ?? "",
@@ -99,6 +102,7 @@ export default function SupplierForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    setMatches([]);
     setSaving(true);
     setError(null);
 
@@ -117,11 +121,13 @@ export default function SupplierForm({
       );
 
       const data = (await response.json()) as {
+        matches?: Match[];
         error?: string;
         supplier?: { id: string };
       };
 
       if (!response.ok) {
+        setMatches(data.matches??[]);
         throw new Error(data.error || "Could not save supplier.");
       }
 
@@ -140,6 +146,10 @@ export default function SupplierForm({
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
           {error}
+          {matches.map(m=><Link className="block text-blue-900 underline" key={m.id}
+            href={"/admin/suppliers/"+encodeURIComponent(m.id)} target="_blank" rel="noopener">
+            {[m.name,m.type,m.city,m.country,m.status].filter(Boolean).join(" · ")}
+          </Link>)}
         </div>
       )}
 

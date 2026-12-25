@@ -10,6 +10,8 @@ datasource db {
 }
 
 model User {
+  supplierCategoriesCreated SupplierCategory[]
+  supplierRegistrationsApproved SupplierRegistration[]
   id                         String                   @id @default(cuid())
   email                      String                   @unique
   password                   String
@@ -1780,6 +1782,7 @@ model SalesDocumentItem {
 }
 
 model Supplier {
+  registration      SupplierRegistration?
   hotelInquiries HotelInquiry[]
   id                String             @id @default(cuid())
   name              String
@@ -3310,4 +3313,36 @@ model SupplierLegalEntityAuditEvent {
   @@index([sourceCommercialEvidenceId], map: "SLEAudit_commercial_idx")
   @@index([sourceContractId], map: "SLEAudit_contract_idx")
   @@index([sourceFinanceDocumentId], map: "SLEAudit_document_idx")
+}
+
+// Extensions to OTHER. Existing supplier enums and legacy rows stay unchanged.
+model SupplierCategory {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(80)
+  nameKey     String   @unique
+  createdById String
+  createdAt   DateTime @default(now())
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  registrations SupplierRegistration[]
+
+  @@index([createdById, createdAt])
+}
+
+// One creation event per registered supplier. Never rewritten by profile edits.
+model SupplierRegistration {
+  id          String   @id @default(cuid())
+  supplierId  String   @unique
+  categoryId  String?
+  actorId     String
+  source      String
+  purpose     String?
+  snapshot    Json
+  createdAt   DateTime @default(now())
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category    SupplierCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([categoryId])
+  @@index([actorId, createdAt])
+  @@index([purpose])
 }

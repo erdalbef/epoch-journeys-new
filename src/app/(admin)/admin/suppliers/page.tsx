@@ -1,3 +1,5 @@
+import { purposes, typeKeys } from "@/lib/epoch-ai/supplierRegistration";
+import QuickSupplierRegistration from "@/components/admin/epoch-ai/QuickSupplierRegistration";
 import SupplierDocumentImport from "@/components/admin/epoch-ai/SupplierDocumentImport";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import Link from "next/link";
@@ -26,6 +28,8 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
   const status = clean(params.status);
   const preferred = clean(params.preferred);
 
+  const categories=await db.supplierCategory.findMany({select:{id:true,name:true},orderBy:{name:"asc"}});
+  const category=categories.find(c=>type==="custom:"+c.id);
   const suppliers = await db.supplier.findMany({
     where: {
       ...(q
@@ -43,18 +47,22 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
                   },
                 },
               },
+              { type:"OTHER",registration:{is:{category:{is:{name:{contains:q,mode:"insensitive"}}}}} },
+              { services: { some: { name: { contains:q, mode:"insensitive" } } } },
               { code: { contains: q, mode: "insensitive" } },
               { city: { contains: q, mode: "insensitive" } },
               { country: { contains: q, mode: "insensitive" } },
             ],
           }
         : {}),
-      ...(type ? { type: type as never } : {}),
+      ...(category ? {type:"OTHER" as const,registration:{is:{categoryId:category.id}}} :
+        typeKeys.some(t=>t===type) ? { type: type as never } : {}),
       ...(status ? { status: status as never } : {}),
       ...(preferred === "yes" ? { preferred: true } : {}),
     },
     orderBy: [{ preferred: "desc" }, { name: "asc" }],
     include: {
+      registration:{select:{purpose:true,category:{select:{name:true}}}},
       hotelGroup: {
         select: {
           id: true,
@@ -170,6 +178,7 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
         <Metric icon={Church} label="Churches / shrines" value={churchCount} />
       </div>
 
+      <QuickSupplierRegistration />
       <SupplierDocumentImport />
       <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px_190px_170px_auto]">
         <label className="relative">
@@ -177,14 +186,15 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
           <input
             name="q"
             defaultValue={q}
-            placeholder="Search supplier, hotel group, city or code..."
+            placeholder="Search supplier, service, group, city or code..."
             className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-[#001F3F]/40"
           />
         </label>
 
         <select name="type" defaultValue={type} className="h-10 rounded-xl border border-slate-200 px-3 text-sm">
           <option value="">All supplier types</option>
-          {["HOTEL","DMC","TRANSPORT","GUIDE","TOUR_MANAGER","RESTAURANT","CHURCH_SHRINE","ATTRACTION","TICKET_PROVIDER","AIRLINE","CRUISE","FERRY","RAIL","INSURANCE","OTHER"].map((item) => (
+          {categories.map(c=><option key={c.id} value={"custom:"+c.id}>{c.name}</option>)}
+          {typeKeys.map((item) => (
             <option key={item} value={item}>{item.replaceAll("_", " ")}</option>
           ))}
         </select>
@@ -241,7 +251,10 @@ export default async function SuppliersPage({ searchParams }: PageProps) {
                       </p>
                     )}
                   </td>
-                  <td className="px-5 py-4 text-slate-700">{supplier.type.replaceAll("_", " ")}</td>
+                  <td className="px-5 py-4 text-slate-700">{supplier.type==="OTHER"&&supplier.registration?.category?
+                    supplier.registration.category.name:supplier.type.replaceAll("_", " ")}
+                    {supplier.registration?.purpose&&<p className="text-xs text-slate-600">
+                      {purposes[supplier.registration.purpose as keyof typeof purposes]}</p>}</td>
                   <td className="px-5 py-4 text-slate-600">
                     {[supplier.city, supplier.country].filter(Boolean).join(", ") || "—"}
                   </td>
