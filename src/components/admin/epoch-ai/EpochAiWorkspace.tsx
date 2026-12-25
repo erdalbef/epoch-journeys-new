@@ -8,6 +8,9 @@ import {
 } from "lucide-react";
 import type { EpochAiContextType as RecordKind } from "@/lib/epoch-ai/context";
 
+import QuickSupplierRegistration from "./QuickSupplierRegistration";
+import { requestSupplierProposal } from "./SupplierAiIntake";
+import { supplierCommand } from "@/lib/epoch-ai/supplierRegistration";
 import EntranceFeeTable from "./EntranceFeeTable";
 import { feeQuestion,feeText,visitKey,type FeeList } from "@/lib/epoch-ai/entranceFees";
 import { operationsQuestion, savedTourSearch } from "@/lib/epoch-ai/tourChat";
@@ -71,6 +74,8 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
   const [history, setHistory] = useState<Message[]>([]);
   const [document, setDocument] = useState<File | null>(null);
   const [savedDocument, setSavedDocument] = useState<SavedFinanceDocument | null>(null);
+  const [supplierProposal,setSupplierProposal]=useState<Awaited<ReturnType<typeof requestSupplierProposal>>>();
+  const intake=supplierCommand(question);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -147,6 +152,20 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
     event.preventDefault();
     const prompt = question.trim();
     if (prompt.length < 2 || busy) return;
+    if(intake){
+      if(kind!=="none"||savedDocument){
+        setError("Clear the selected record before registering a supplier. Attach a PDF or Word document directly if needed.");
+        return;
+      }
+      setBusy(true);setError("");
+      try{
+        setSupplierProposal(await requestSupplierProposal("private",prompt,document));
+        setQuestion("");setDocument(null);
+        if(uploadRef.current)uploadRef.current.value="";
+      }catch(e){setError(e instanceof Error?e.message:"Could not prepare this supplier.");}
+      finally{setBusy(false);}
+      return;
+    }
     const flyerTour = flyerRequestTour(prompt);
     if (flyerTour && onFlyerRequest && kind === "none" && !document && !savedDocument) {
       setQuestion("");
@@ -351,20 +370,23 @@ export default function EpochAiWorkspace({ onFlyerRequest }: { onFlyerRequest?: 
             ))}
             {busy && <div className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Reviewing your request...</div>}
           </div>
-          <form onSubmit={(event) => void send(event)} className="border-t border-slate-200 p-4">
+          {supplierProposal?<div className="border-t border-slate-200 p-4">
+            <QuickSupplierRegistration fromChat={supplierProposal} closeChat={()=>{setSupplierProposal(undefined);setError("");}}/>
+          </div>:<form onSubmit={(event) => void send(event)} className="border-t border-slate-200 p-4">
             {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
             <label htmlFor="epoch-ai-message" className="mb-2 block text-xs font-semibold text-slate-700">Your request</label>
-            <textarea id="epoch-ai-message" value={question} onChange={(event) => setQuestion(event.target.value)}
+            <p className="mb-2 text-xs text-slate-600">Try “Add supplier Avila Spaces in Lisbon for registered office and mail handling.”</p>
+            <textarea disabled={busy} id="epoch-ai-message" value={question} onChange={(event) => setQuestion(event.target.value)}
               maxLength={5000} rows={3} placeholder="Ask about a supplier, quotation, itinerary or attached document..."
               className="w-full resize-y rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-[#001F3F]" />
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-lg text-[11px] text-slate-500">Clicking Send shares your request, selected record and attached document with the configured AI provider. Review outputs before business use.</p>
+              <p className="max-w-lg text-[11px] text-slate-500">{intake?"Prepare sends this request and any attached PDF or DOCX to OpenAI for review. Remove bank and personal details. No CRM changes until approval.":"Clicking Send shares your request, selected record and attached document with the configured AI provider. Review outputs before business use."}</p>
               <button type="submit" disabled={busy || question.trim().length < 2}
                 className={actionButtonClass("review")}>
-                {busy ? "Analyzing..." : "Send to Epoch AI"}
+                {busy ? "Analyzing..." : intake?"Prepare supplier with Epoch AI":"Send to Epoch AI"}
               </button>
             </div>
-          </form>
+          </form>}
         </div>
       </div>
     </div>

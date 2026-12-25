@@ -70,7 +70,7 @@ export const validCategory=(name:string)=>!!keyOf(name)&&!reserved.has(keyOf(nam
 export const registration=z.object({
   name:named(180),city:printable(100),country:printable(100),
   type:z.enum(typeKeys),services:z.array(serviceSchema).min(1).max(20),
-  source:z.enum(["MANUAL","IMPORT"]),purpose:z.enum(purposeKeys),
+  source:z.enum(["MANUAL","IMPORT","AI_TEXT","AI_DOCUMENT","AI_RESEARCH"]),purpose:z.enum(purposeKeys),
   category:printable(80),categoryId:z.string().regex(/^[a-zA-Z0-9_-]{0,100}$/),
 }).strict().refine(d=>(!d.category&&!d.categoryId)||(d.type==="OTHER"&&validCategory(d.category)))
   .refine(d=>new Set(d.services.map(s=>keyOf(s.name))).size===d.services.length);
@@ -83,4 +83,10 @@ export function sameIdentity(a:Identity,b:Identity){
   if(keyOf(a.city)&&keyOf(b.city)&&keyOf(a.city)!==keyOf(b.city))return false;
   const names=[keyOf(a.name),keyOf(a.legalName)].filter(Boolean);
   return names.includes(keyOf(b.name))||names.includes(keyOf(b.legalName));
+}
+
+/** Explicit requests only. Questions about suppliers stay in general chat. */
+export function supplierCommand(text:string){
+  return /^(?:please\s+)?(?:add|create|register|prepare)\s+(?:(?:a|the|this)\s+)?(?:new\s+)?supplier(?:\s+record)?(?:\s|:|$)/i.test(text.trim())
+    || /^(?:please\s+)?(?:add|register)\s+.{2,160}\s+(?:to|in|as)\s+(?:the\s+|a\s+)?(?:supplier crm|(?:new )?supplier)(?:\s|[.,:]|$)/i.test(text.trim());
 }

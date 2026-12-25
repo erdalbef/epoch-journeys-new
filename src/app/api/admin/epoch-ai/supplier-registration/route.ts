@@ -10,7 +10,12 @@ import {isRequestWithinLimit} from "@/lib/security/requestBodyLimit";
 import {keyOf,registration, type Registration} from "@/lib/epoch-ai/supplierRegistration";
 import {conflicts,visibleIdentity} from "@/lib/epoch-ai/supplierRegistrationServer";
 
+import {prepareSupplier,readIntake} from "@/lib/epoch-ai/supplierAiIntake";
+import {ImportError} from "@/lib/epoch-ai/supplierImportServer";
+import {maxHotelOfferRequestSize} from "@/lib/epoch-ai/receivedHotelOffer";
+
 export const runtime="nodejs";
+export const maxDuration=75;
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 const requestSchema=z.discriminatedUnion("action",[
   z.object({action:z.literal("categories")}).strict(),
@@ -28,14 +33,29 @@ export async function POST(request:Request){
   const denied=await requireAdminApiAccess();
   if(denied)return denied;
   if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Same origin required."},403);
-  if(request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
-    return reply({error:"Send a JSON review."},415);
-  if(!await isRequestWithinLimit(request,24576))return reply({error:"Registration is too large."},413);
+  const mime=request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+  const analyze=mime==="multipart/form-data";
+  if(!analyze&&mime!=="application/json")return reply({error:"Invalid registration format."},415);
+  if(!await isRequestWithinLimit(request,analyze?maxHotelOfferRequestSize:24576))return reply({error:"Registration is too large."},413);
   try{
     const actor=(await getServerSession(authOptions))?.user?.id;
     if(!actor)return reply({error:"Admin identity required."},403);
     if(!checkRateLimit("supplier-registration:"+actor,45,60000).allowed)
       return reply({error:"Wait a minute before trying again."},429);
+    const secret=process.env.NEXTAUTH_SECRET;
+    if(analyze){
+      if(!secret)return reply({error:"Registration review is unavailable."},503);
+      if(!checkRateLimit("supplier-intake:"+actor,6,600000).allowed)return reply({error:"Please wait before analyzing another supplier."},429);
+      const form=await request.formData().catch(()=>null);
+      if(!form)return reply({error:"Invalid supplier source."},400);
+      const {lookup}=readIntake(form);
+      if(lookup){
+        const matches=await conflicts(db,{name:lookup});
+        if(matches.length)return reply({matches});
+      }
+      const prepared=await prepareSupplier(form);
+      return await reviewDraft(prepared.draft,actor,secret,prepared.references);
+    }
     const result=requestSchema.safeParse(await request.json().catch(()=>null));
     if(!result.success)return reply({error:"Check the supplier name, location, category and distinct service names."},400);
     const input=result.data;
@@ -43,19 +63,10 @@ export async function POST(request:Request){
       select:{id:true,name:true},orderBy:{name:"asc"},
     })});
     const draft=input.draft;
-    const secret=process.env.NEXTAUTH_SECRET;
     if(!secret)return reply({error:"Registration review is unavailable."},503);
     if(input.action==="review"){
-      const matches=await conflicts(db,draft);
-      if(matches.length)return reply({matches});
-      if(draft.category){
-        const found=await db.supplierCategory.findUnique({where:{nameKey:keyOf(draft.category)}});
-        if(draft.categoryId && draft.categoryId!==found?.id)
-          return reply({error:"Category changed. Reopen registration."},409);
-        if(found){draft.categoryId=found.id;draft.category=found.name;}
-      }
-      const expires=Date.now()+10*60*1000;
-      return reply({draft,expires,token:sign(secret,actor,draft,expires)});
+      if(draft.source.startsWith("AI_"))return reply({error:"Prepare this source with Epoch AI first."},400);
+      return await reviewDraft(draft,actor,secret);
     }
     if(input.expires<=Date.now() || !timingSafeEqual(Buffer.from(input.token),
       Buffer.from(sign(secret,actor,draft,input.expires))))
@@ -92,8 +103,25 @@ export async function POST(request:Request){
     if(outcome.matches)return reply(outcome,409);
     return reply(outcome,201);
   }catch(error){
+    if(analyze){
+      if(error instanceof ImportError)return reply({error:error.message},400);
+      return reply({error:"Epoch AI could not prepare this supplier. Nothing was saved."},502);
+    }
     const code=error && typeof error==="object" && "code" in error?error.code:null;
     if(code==="P2034"||code==="P2002")return reply({error:"CRM changed. Search and review again."},409);
     return reply({error:"Registration could not be confirmed. Check CRM before retrying."},500);
   }
+}
+
+async function reviewDraft(draft:Registration,actor:string,secret:string,references?:{url:string;title:string}[]){
+  const matches=await conflicts(db,draft);
+  if(matches.length)return reply({matches});
+  if(draft.category){
+    const found=await db.supplierCategory.findUnique({where:{nameKey:keyOf(draft.category)}});
+    if(draft.categoryId && draft.categoryId!==found?.id)
+      return reply({error:"Category changed. Reopen registration."},409);
+    if(found){draft.categoryId=found.id;draft.category=found.name;}
+  }
+  const expires=Date.now()+10*60*1000;
+  return reply({draft,expires,token:sign(secret,actor,draft,expires),...(references?{references}:{})});
 }

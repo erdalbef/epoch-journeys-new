@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 const workspaces = [
+  { title: "Add a supplier with Epoch AI", detail: "Start with a name, email or document. Review services and possible duplicates before saving.", href: "/admin/suppliers#epoch-ai-supplier", icon: Sparkles },
   { title: "Hotel Procurement", detail: "Hotel research, supplier inquiries and delivery history.", href: "/admin/epoch-ai/hotel-procurement", icon: BriefcaseBusiness },
   { title: "Prepare a new quote with Epoch AI", detail: "Check the itinerary and Supplier CRM rates, then review the draft in the quote builder.", href: "/admin/quotes/new?prepare=epoch-ai", icon: Calculator },
   { title: "Intelligent Financial Import", detail: "Inspect invoices, receipts, payment proofs and ZIP archives. Identify exact duplicates and preserve proof references.", href: "/admin/finance/intelligent-import", icon: ReceiptText },
@@ -43,7 +44,7 @@ export default function EpochAiPage() {
         <div className="mb-4">
           <h2 id="epoch-ai-workspaces" className="text-xl font-semibold tracking-tight text-[#0B1F3A]">Specialist workspaces</h2>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {workspaces.map((workspace) => {
             const Icon = workspace.icon;
             return (
