@@ -6,7 +6,7 @@ vi.mock("@/lib/security/requireAdminApiAccess", () => ({
 
 import { POST } from "./route";
 
-function request() {
+function request(knownNames: string[] = []) {
   return new Request(
     "http://localhost:3000/api/admin/epoch-ai/hotel-research/shortlist",
     {
@@ -18,7 +18,7 @@ function request() {
       body: JSON.stringify({
         city: "Tirana",
         country: "Albania",
-        knownNames: []
+        knownNames
       })
     }
   );
@@ -53,6 +53,38 @@ describe("Hotel shortlist research reliability", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it("reuses the individual property search for contact and facilities evidence", async () => {
+    const url = "https://www.hotel-europapark.com/en/contact-info.html";
+    const name = "Rogner Hotel Tirana";
+    const search = vi.fn(async (input:URL) => json({web:{results:
+      input.searchParams.get("q")?.startsWith('"'+name+'"') ? [{
+        title:"Contact us at the Rogner Hotel Tirana", url,
+        description:"T: +355 4 2235035 • E: info.tirana@rogner.com",
+        extra_snippets:["The meeting room is available on request."],
+      }] : []}}));
+    vi.stubGlobal("fetch", search);
+    const response = await POST(request([name]));
+    const body = await response.json();
+    expect(body.profiles[name]).toMatchObject({
+      contacts:[{email:"info.tirana@rogner.com",sourceUrl:url,status:"requires-admin-verification"}],
+      phone:{number:"+355 4 2235035",sourceUrl:url}, suggestedFacilitiesSource:url,
+    });
+    expect(search.mock.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it("does not borrow contact details from general discovery results", async () => {
+    const name = "Rogner Hotel Tirana";
+    const search = vi.fn(async (input:URL) => json({web:{results:
+      input.searchParams.get("q")?.startsWith("large") ? [{
+        title:name, url:"https://www.hotel-europapark.com/en/contact-info.html",
+        description:"T: +355 4 2235035 • E: info.tirana@rogner.com",
+      }] : []}}));
+    vi.stubGlobal("fetch", search);
+    const body = await (await POST(request([name]))).json();
+    expect(body.profiles[name].contacts).toEqual([]);
+    expect(body.profiles[name].phone).toBeUndefined();
   });
 
   it("returns a JSON dependency error when discovery fails", async () => {

@@ -1,3 +1,4 @@
+import {buildHotelSupplierResearch, type HotelSupplierResearch} from "@/lib/epoch-ai/hotelSupplierResearch";
 import { NextResponse } from "next/server";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import {
@@ -233,6 +234,7 @@ export async function POST(request: Request) {
       ...knownNames
     ])].slice(0, 8);
 
+    const profiles: Record<string, HotelSupplierResearch> = Object.create(null);
     const reports: Record<string, HotelEvidenceReport> = {};
     const briefs: Record<string, ReturnType<typeof buildHotelBrief>> = {};
 
@@ -266,6 +268,12 @@ export async function POST(request: Request) {
           new Date().toISOString()
         );
 
+        // Reuse the existing property-specific search. Broad discovery results
+        // can refer to several properties and must never supply a contact.
+        const official = selectHotelOfficialSiteCandidates(name, pages, pages.length);
+        const structured = extractStructuredHotelResearch(name, pages);
+        profiles[name] = buildHotelSupplierResearch(name, city, pages, official,
+          structured.contacts, reports[name].findings);
         const capacityPages = [...pages, ...discoveryPages];
         const officialUrls = new Set(
           selectHotelOfficialSiteCandidates(name, capacityPages).map(page => page.sourceUrl)
@@ -309,6 +317,7 @@ export async function POST(request: Request) {
       country,
       discovered: discovery.filter(item => meetsHotelGuestRatingMinimum(briefs[item.name])),
       reports,
+      profiles,
       briefs,
       capacities,
       researchedCount: Object.keys(reports).length,
