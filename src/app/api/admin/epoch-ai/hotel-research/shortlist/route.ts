@@ -235,7 +235,7 @@ export async function POST(request: Request) {
     }));
     function distinctLeads() {
       const seen = new Set(knownKeys);
-      const live = extractDistinctHotelCandidates(discoveryPages,knownNames);
+      const live = extractDistinctHotelCandidates(discoveryPages,knownNames,city,country);
       return [...localLeads,...live].filter(item=>{
         const id=keyFor(item.name);
         if (!id || seen.has(id) || item.identityStatus==="identity-review") return false;
@@ -245,7 +245,7 @@ export async function POST(request: Request) {
     }
     let discovery=distinctLeads();
     // Aim for a pool larger than four so weak scores and small hotels can be excluded.
-    // Retain the existing 12-call ceiling and reserve two slots for review searches.
+    // Reserve at least two review requests. A full discovery run leaves four review requests.
     for(const [index,query] of [
       `"${city}" ${country} central four star hotel group sales accommodation "guest rooms" official site`,
       `"${city}" ${country} large hotels rooms suites official hotel group bookings Scandic Clarion Radisson Novotel`,
@@ -256,7 +256,7 @@ export async function POST(request: Request) {
     }
     const known = [...new Map(knownNames.map(name=>[keyFor(name),name])).values()];
     const names = [...discovery.slice(0,4).map(c=>c.name),...known.slice(0,2),
-      ...discovery.slice(4).map(c=>c.name),...known.slice(2)].slice(0, Math.min(8,10-calls));
+      ...discovery.slice(4).map(c=>c.name),...known.slice(2)].slice(0, Math.min(6,10-calls));
 
     const profiles: Record<string, HotelSupplierResearch> = Object.create(null);
     const reports: Record<string, HotelEvidenceReport> = Object.create(null);
@@ -330,14 +330,17 @@ export async function POST(request: Request) {
         suitability:capacityBand(source.rooms),status:"published-indication"};
     }
 
-    const unratedNames = names.filter(name => !briefs[name]?.rating);
+    // Prioritize properties where a guest score would complete the screen.
+    const hasInventory=(name:string)=>(capacities[name]?.totalRooms ?? 0)>=80;
+    const unratedNames = names.filter(name => !briefs[name]?.rating)
+      .sort((a,b)=>Number(hasInventory(b))-Number(hasInventory(a)));
     const reviewPages: WebHotelResult[] = [];
-    for (let offset = 0; offset < unratedNames.length && !stopProviderRequests && !ctrl.signal.aborted; offset += 4) {
-      const propertyNames = unratedNames.slice(offset, offset + 4)
+    for (let offset = 0; offset < unratedNames.length && !stopProviderRequests && !ctrl.signal.aborted; offset += 3) {
+      const propertyNames = unratedNames.slice(offset, offset + 3)
         .map(name => `"${name.replace(/"/g, "").slice(0, 65)}"`).join(" OR ");
       reviewPages.push(...await search(
-        `(${propertyNames}) ${city} ${country} guest rating reviews (site:booking.com OR site:tripadvisor.com OR site:expedia.com)`,
-        `hotel-reviews-${offset / 4 + 1}`
+        `(${propertyNames}) ${city} ${country} guest rating reviews "based on" (site:booking.com OR site:tripadvisor.com OR site:expedia.com)`,
+        `hotel-reviews-${offset / 3 + 1}`
       ));
     }
 
@@ -353,8 +356,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // Use remaining search slots for property-specific evidence only.
-    for (const name of names) {
+    // Spend the last calls on individual hotels, starting with missing scores
+    // for candidates with published inventory. Never bypass the shared cap.
+    const priority=(n:string)=>hasInventory(n)&&!briefs[n]?.rating ? 2 : briefs[n]?.rating&&!capacities[n] ? 1 : 0;
+    for (const name of [...names].sort((a,b)=>priority(b)-priority(a))) {
       if (calls>=12 || stopProviderRequests || ctrl.signal.aborted) break;
       if (!meetsHotelGuestRatingMinimum(briefs[name])) continue;
       const property = '"'+name.replace(/"/g,"")+'" '+city+' '+country;
@@ -365,7 +370,7 @@ export async function POST(request: Request) {
         else if (candidates.length) capacities[name]=candidates[0];
       }
       if(!briefs[name]?.rating && calls<12 && !stopProviderRequests && !ctrl.signal.aborted) {
-        const pages=await search(property+' guest rating reviews "out of" (site:booking.com OR site:tripadvisor.com OR site:expedia.com)',"ratings-followup");
+        const pages=await search(property+' guest rating reviews "review score" site:booking.com',"ratings-followup");
         const review=buildHotelBrief(name,pages,city);
         if(review.rating) briefs[name]={...(briefs[name]??review),rating:review.rating,ratingOutOfFive:review.ratingOutOfFive,ratingSourceUrl:review.ratingSourceUrl};
       }

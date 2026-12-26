@@ -73,14 +73,32 @@ function comparableHotelName(value:string):string {
     .replace(/\bcentres?\b/g, word => word === "centres" ? "centers" : "center")
     .replace(/[^a-z0-9]/g,"");
 }
-export function candidateNameFromSearchTitle(title:string):string {
-  const parts=clean(title,220).replace(/[®™]/g,"").split(/\s+[|–—•·]\s+|\s+-\s+/).map(part=>part.trim());
+// Remove recognized listing boilerplate only on discovered titles. Preserve
+// location or branch descriptors that distinguish two hotels of one brand.
+export function propertyTitle(value:string,city="",country="") {
+  let name=value.replace(/^[\s≡★☆•»›]+/u,"")
+    .replace(/\s*[:|–—-]\s*(?:five star alliance|booking\.com|expedia|tripadvisor|hotels\.com|agoda|official (?:web)?site)\s*$/i,"")
+    .replace(/\s*(?:[≡|•–—-]\s*)?(?:\(?updated (?:prices|rates)(?: 20\d\d)?\)?|best available rates|check availability)\s*$/i,"")
+    .replace(/\s+(?:[1-5]\s*(?:★+|☆+|\*+|[- ]?stars?)|[★☆]{2,5})(?=\s*[,≡|•·–—-]|\s*$).*$/iu,"")
+    .replace(/\s*[≡|•·–—-]\s*$/u,"").trim();
+  for(const suffix of [country,city,city]) {
+    if (!suffix) continue;
+    const i=name.lastIndexOf(",");
+    if (i>0 && name.slice(i+1).trim().toLowerCase()===suffix.trim().toLowerCase()) name=name.slice(0,i).trim();
+  }
+  return name;
+}
+export function candidateNameFromSearchTitle(title:string,city="",country=""):string {
+  const parts=propertyTitle(clean(title,220),city,country).replace(/[®™]/g,"").split(/\s+[|–—•·]\s+|\s+-\s+/).map(part=>part.trim());
   const [first] = parts;
+  // Location qualifiers can be the only way to tell nearby branches apart.
+  const branch = parts[1] && /^(?:old town|downtown|(?:city )?cent(?:er|re)|airport|harbou?r|north|south|east|west|central station|waterfront|riverside|business district|historic cent(?:er|re))$/i.test(parts[1])
+    ? " – "+parts[1] : "";
   // Chains can put a location or rating headline before the property name.
   const raw = genericTitle.test(first)
     ? parts.slice(1).find(part => /\b(?:h[oô]tel|inn|suites?|resort|scandic|clarion|radisson|hilton|marriott|hyatt)\b/i.test(part) &&
         part.split(/\s+/).length > 1 && !genericTitle.test(part)) ?? ""
-    : first;
+    : first+branch;
   // Web titles can be "Official site Swiss Diamond Hotel Prishtina in Kosovo".
   // Canonicalize before assessing hotel identity and comparing known leads.
   const name=raw
@@ -90,6 +108,7 @@ export function candidateNameFromSearchTitle(title:string):string {
     .replace(/\s+in\s+(?:kosovo|north macedonia|serbia|albania|montenegro|bosnia(?: and herzegovina)?)\s*$/i,"")
     .replace(/,\s*(?:albania|kosovo|north macedonia|serbia|montenegro|bosnia(?: and herzegovina)?)\s*$/i,"")
     .trim();
+  if (/[≡★☆]|(?:five star alliance|updated rates|check availability|book now|hotel search|compare rates|official booking)\b/i.test(name)) return "";
   if (/\bcollection by\b/i.test(name) || /^(?:hotels? (?:in|near|by|at)|meeting rooms?|conference hotels?|contact us|book a room|accommodation in|things to do|conference venues?)\b/i.test(name)) return "";
   if(name.length<5 || name.length>95 || genericTitle.test(name) || !/[a-zA-Z]/.test(name))return "";
   if(/\b(?:reviews?|prices?|deals|photos|compare|best|top \d+|travel guide|restaurants|tripadvisor|booking\.com)\b/i.test(name))return "";
@@ -98,14 +117,14 @@ export function candidateNameFromSearchTitle(title:string):string {
   return name;
 }
 /** Dedupes candidates against CRM and curated leads. No ratings/contact facts are inferred. */
-export function extractDistinctHotelCandidates(results:WebHotelResult[], knownNames:string[]):DiscoveredHotelLead[] {
+export function extractDistinctHotelCandidates(results:WebHotelResult[], knownNames:string[], city="",country=""):DiscoveredHotelLead[] {
   const known=knownNames.map(comparableHotelName).filter(Boolean);
   const found = new Map<string, DiscoveredHotelLead>();
   for(const page of results){
     const url=safePublicUrl(page.url);if(!url)continue;
     const host=new URL(url).hostname.toLowerCase();
     if(excludedHosts.has(host)||[...excludedHosts].some(h=>host.endsWith("."+h)))continue;
-    const name=candidateNameFromSearchTitle(page.title);
+    const name=candidateNameFromSearchTitle(page.title,city,country);
     if(!name)continue;
     const normalized=comparableHotelName(name);
     if (!normalized || known.includes(normalized)) continue;

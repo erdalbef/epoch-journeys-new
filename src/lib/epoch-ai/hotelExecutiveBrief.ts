@@ -1,3 +1,4 @@
+import {overallGuestScore} from "./hotelGuestScore";
 import {hotelSourceMatch, type HotelEvidenceReport} from "./hotelEvidenceResearch";
 import {safePublicUrl, type WebHotelResult} from "./hotelWebResearch";
 export type HotelBrief={reasons:string[];rating?:string;ratingOutOfFive?:number;ratingSourceUrl?:string;bbRate?:string;sourceUrls:string[]};
@@ -57,7 +58,7 @@ export function buildHotelBrief(name:string,pages:WebHotelResult[],city?:string)
    const matchesBrief = hay.includes(tokens) || tokens.includes(stableHotelIdentity(page.title).slice(0,14));
    const description=page.description;
    if (city && !matchesResearchCity(city,page)) continue;
-   // Scores are accepted only from recognizable review platforms, with an explicit scale.
+   // Scores are accepted only from recognizable review platforms, with an explicit scale or a complete platform summary.
    // Never guess a score from general text or assume /5 when the scale is absent.
    if (!rating) {
      const url = new URL(sourceUrl);
@@ -67,21 +68,29 @@ export function buildHotelBrief(name:string,pages:WebHotelResult[],city?:string)
        : onPlatform("tripadvisor.com") && /^\/Hotel_Review-/i.test(url.pathname) ? "Tripadvisor"
        : onPlatform("expedia.com") && /Hotel-Information/i.test(url.pathname) ? "Expedia"
        : undefined;
-     if (platform && hotelSourceMatch(name, { ...page, description: "" })) {
-       const reviewText = [page.title,...description.split(" … ")].filter(excerpt =>
-         /\b(?:reviews?|ratings?|rated|scored|guest score|omdömen|gästbetyg|bewertung(?:en)?|avis|comentarios|puntuación)\b/i.test(excerpt) &&
-         !/\b(?:star classification|stars? hotel|category score|location score|cleanliness score|staff score)\b/i.test(excerpt)
-       ).join(" … ");
-       const explicit = reviewText.match(/(?:^|[^\d.,/])((?:10|\d)(?:[.,]\d{1,2})?)\s*(?:\/|out of|av|sur|von|de)\s*(5|10)\b(?![.,/]\d)/i);
-       if (explicit) {
-         const score = Number(explicit[1].replace(",", "."));
-         const scale = Number(explicit[2]);
-         if (score >= 1 && score <= scale) {
-           const count = description.match(/\b([\d,]+)\s+(?:verified\s+)?(?:guest\s+)?(?:reviews?|ratings?)\b/i);
-           rating = `${platform}: ${score}/${scale}${count ? ` (${count[1]} reviews)` : ""}`;
-           ratingOutOfFive = score / (scale / 5);
-           ratingSourceUrl = page.url;
-         }
+     const tokensForReview = (input:string) => input.normalize("NFKD").toLowerCase().replace(/\p{M}/gu,"")
+       .replace(/[^\p{L}\p{N}]+/gu," ").trim();
+     // A generic token such as "Grand" alone cannot identify the property.
+     const title = " "+tokensForReview(page.title)+" ";
+     const fullName = tokensForReview(name);
+     const cityName = city ? tokensForReview(city) : "";
+     const shortName = cityName && fullName.endsWith(" "+cityName) ? fullName.slice(0,-cityName.length-1) : fullName;
+     const named = (phrase:string) => {
+       const pos=title.indexOf(" "+phrase+" ");
+       if (!phrase || pos<0) return false;
+       const tail=title.slice(pos+phrase.length+2).trim();
+       return !tail || (cityName && (" "+tail+" ").startsWith(" "+cityName+" ")) ||
+         /^(?:reviews?|updated prices|updated rates|guest reviews|ratings?|booking com|tripadvisor|expedia)\b/.test(tail);
+     };
+     const matchesTitle=named(fullName) || (shortName.includes(" ") && named(shortName));
+     if (platform && matchesTitle && (hotelSourceMatch(name,{...page,description:""}) ||
+         (fullName.length>=6 && named(fullName)))) {
+       const overall = overallGuestScore(platform,page.title,description);
+       if (overall) {
+         const {score,scale,count} = overall;
+         rating = platform+": "+score+"/"+scale+(count ? " ("+count+" reviews)" : "");
+         ratingOutOfFive = score / (scale / 5);
+         ratingSourceUrl = page.url;
        }
      }
    }

@@ -1,4 +1,4 @@
-import {safePublicUrl, type WebHotelResult} from "./hotelWebResearch";
+import {propertyTitle,safePublicUrl, type WebHotelResult} from "./hotelWebResearch";
 
 // Published leads checked 26 December 2026. No date-specific availability,
 // rates, guest scores or approval are implied. Restrict to this destination.
@@ -15,7 +15,7 @@ export function reviewedHotels(city:string, country:string) {
 export function discoveryIdentity(name:string,city:string) {
   const clean=(v:string)=>v.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu," ").trim();
-  const key=clean(name);
+  const key=clean(propertyTitle(name,city));
   const suffix=" "+clean(city);
   return (key.endsWith(suffix) ? key.slice(0,-suffix.length) : key).replaceAll(" ","");
 }

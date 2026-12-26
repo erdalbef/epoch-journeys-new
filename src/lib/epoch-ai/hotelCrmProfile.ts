@@ -43,6 +43,9 @@ export function parseHotelCrmEntries(input: unknown): HotelCrmEntry[] {
       throw new Error("Invalid CRM field or public HTTPS source.");
     }
     const clean = value.trim();
+    if (kind === "fact" && /^private room for mass\b/i.test(clean)) {
+      throw new Error("Confirm private Mass arrangements with the hotel directly.");
+    }
     if ((kind === "email" || kind === "contact") && (clean.length > 254 || !validEmail(clean))) {
       throw new Error("Invalid supplier email.");
     }
@@ -110,7 +113,7 @@ export function buildHotelCrmEntries(
     if (stars.size === 1) { entries.push({kind: "fact", value: `Advertises a ${[...stars][0]}-star hotel classification`, sourceUrl: url}); break; }
   }
   for (const item of research.facilities) {
-    if (item.evidence) entries.push({kind: "fact", value: `${item.label} — ${item.evidence.excerpt}`, sourceUrl: item.evidence.sourceUrl});
+    if (item.id !== "mass" && item.evidence) entries.push({kind: "fact", value: `${item.label} — ${item.evidence.excerpt}`, sourceUrl: item.evidence.sourceUrl});
   }
   return entries;
 }

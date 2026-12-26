@@ -1,6 +1,8 @@
 "use client";
-import {isDetailPage, reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
-import {combineResearch, draftHotel, propertyMatches, registrationIssues, restoreStay, stayMarker,
+import {massDay,type MassSuggestions} from "@/lib/epoch-ai/hotelChurchPlan";
+import {rankShortlist} from "@/lib/epoch-ai/hotelShortlist";
+import {discoveryIdentity,isDetailPage, reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
+import {churchDecisionKey, stayForHotelDraft, combineResearch, draftHotel, propertyMatches, registrationIssues, restoreStay, stayMarker,
   toggleQuote, type QuoteSelection} from "@/lib/epoch-ai/hotelProcurementReview";
 import {safePublicUrl} from "@/lib/epoch-ai/hotelWebResearch";
 import HotelContactReview from "./HotelContactReview";
@@ -28,7 +30,7 @@ import { assessHotelCoverage, matchHotelCrmRecords, reviewHotelCandidates } from
 import { validHotelResearchLocation, type DiscoveredHotelLead } from "@/lib/epoch-ai/hotelWebResearch";
 import { publishedHotelVerification } from "@/lib/epoch-ai/hotelPublicVerification";
 import { hotelResearchForm, type HotelResearchContactFields } from "@/lib/epoch-ai/hotelResearchForm";
-import { capacityBand, type HotelCapacityCandidate, type StructuredHotelResearch } from "@/lib/epoch-ai/hotelStructuredResearch";
+import { type HotelCapacityCandidate, type StructuredHotelResearch } from "@/lib/epoch-ai/hotelStructuredResearch";
 import type { HotelSupplierResearch } from "@/lib/epoch-ai/hotelSupplierResearch";
 import type { HotelOfficialSiteCandidate } from "@/lib/epoch-ai/hotelOfficialSiteSelection";
 import type { OfficialPageExtraction } from "@/lib/epoch-ai/hotelOfficialPageExtraction";
@@ -77,7 +79,22 @@ export default function HotelProcurementPilot({
   const nextStayId = useRef(stays.length);
   const activeStay = stays.find(item => item.id === active);
   const ferry = activeStay?.ferry;
-  const stay = ferry ? undefined : activeStay;
+  const [churchUnavailable,setChurchUnavailable]=useState<Record<number,string>>({});
+  const [churchResults,setChurchResults]=useState<Record<string,{busy?:boolean;error?:string;result?:MassSuggestions}>>({});
+  const massDate=activeStay?.massDate || activeStay?.checkIn || "";
+  const calendarDay=massDay(massDate);
+  const [researchCountry,setResearchCountry]=useState<Record<number,string>>({});
+  const churchKey=JSON.stringify([tourId,active,activeStay?.city,researchCountry[active]??activeStay?.country,massDate]);
+  const churchState=churchResults[churchKey];
+  const churchResult=churchState?.result;
+  const conflict=Boolean(churchResult?.existing.length || calendarDay?.blocked);
+  const stay = !ferry && activeStay ? stayForHotelDraft(activeStay,conflict?undefined:churchUnavailable[active]) : undefined;
+  const pendingMassPlan = Boolean(activeStay?.massRoom && !stay?.massRoom);
+  function chooseMassVenue(fallback:boolean) {
+    if (!activeStay || ferry || (fallback && (conflict || churchState?.busy))) return;
+    setChurchUnavailable(previous=>({...previous,[active]:fallback?churchDecisionKey(activeStay):""}));
+    update("massRoom",fallback);
+  }
   const [crmSearch,setCrmSearch]=useState<Record<number,string>>({});
   const [contactMode, setContactMode] = useState<Record<number, boolean>>({});
   const [openedInquiry, setOpenedInquiry] = useState<Record<number,string>>({});
@@ -85,7 +102,7 @@ export default function HotelProcurementPilot({
   const [leadByStay,setLeadByStay]=useState<Record<number,string>>({});
   const [manualLead,setManualLead]=useState<Record<number,string>>({});
   const [addedHotels,setAddedHotels]=useState<Record<string,string[]>>({});
-  const [researchCountry,setResearchCountry]=useState<Record<number,string>>({});
+
   const [contactEdits,setContactEdits]=useState<Record<string,Partial<HotelResearchContactFields>>>({});
   const [crmEntriesByHotel, setCrmEntriesByHotel] = useState<Record<string, HotelCrmEntry[]>>({});
   const [includedCrmEntries, setIncludedCrmEntries] = useState<Record<string, string[]>>({});
@@ -146,6 +163,27 @@ export default function HotelProcurementPilot({
       throw new Error(
         `Hotel research returned an invalid JSON response (HTTP ${response.status}).`
       );
+    }
+  }
+  const validMassDate=Boolean(calendarDay && stay && stay.checkIn<=massDate && massDate<=stay.checkOut && stay.checkIn<stay.checkOut);
+  async function suggestChurch() {
+    if(!stay || !validMassDate || !locationReady || churchState?.busy || calendarDay?.blocked)return;
+    setChurchResults(prev=>({...prev,[churchKey]:{busy:true,result:prev[churchKey]?.result}}));
+    try{
+      const response=await fetch("/api/admin/epoch-ai/hotel-research/church",{
+        method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",
+        body:JSON.stringify({tourId,city:stay.city.trim(),country,date:massDate})
+      });
+      const result=await readResearchJson<MassSuggestions & {error?:string}>(response);
+      if(!response.ok || !Array.isArray(result.choices) || !Array.isArray(result.english) || !Array.isArray(result.existing))throw new Error(result.error);
+      if(result.existing.length || result.blocked) {
+        const key=churchDecisionKey(stay);
+        setChurchUnavailable(prev=>prev[active]===key ? {...prev,[active]:""} : prev);
+      }
+      setChurchResults(prev=>({...prev,[churchKey]:{result}}));
+    }catch{
+      setChurchResults(prev=>({...prev,[churchKey]:{result:prev[churchKey]?.result,
+        error:"Church check failed. Review Mass arrangements or retry before choosing a venue."}}));
     }
   }
   async function researchDestinationHotels(){
@@ -284,10 +322,11 @@ export default function HotelProcurementPilot({
   }
   const referenceStay = stay?.reference;
   const referenceMismatch=Boolean(referenceStay&&stay&&(stay.city!==referenceStay.city||stay.checkIn!==referenceStay.checkIn||stay.checkOut!==referenceStay.checkOut||stay.rooms!==referenceStay.rooms));
+  const resultKey=(name:string)=>discoveryIdentity(name,stay?.city??"") || stableHotelIdentity(name);
   const hotelBriefs = new Map(
-    Object.entries(briefsByStay[active] || {}).map(([name, brief]) => [stableHotelIdentity(name), brief])
+    Object.entries(briefsByStay[active] || {}).map(([name, brief]) => [resultKey(name), brief])
   );
-  const hotelBrief = (name: string) => hotelBriefs.get(stableHotelIdentity(name));
+  const hotelBrief = (name: string) => hotelBriefs.get(resultKey(name));
   const eligibleByGuestRating = (name: string) => meetsHotelGuestRatingMinimum(hotelBrief(name));
   const matches=useMemo(()=>stay?searchCrmHotels(hotels,stay.city,crmSearch[active]||""):[],[stay,hotels,crmSearch,active])
     .filter(hotel => eligibleByGuestRating(hotel.name));
@@ -469,6 +508,7 @@ export default function HotelProcurementPilot({
   }
 
   function clearLocationResearch() {
+    setChurchUnavailable(previous=>({...previous,[active]:""}));
     destinationRequests.current.get(active)?.abort();
     destinationRequests.current.delete(active);
     setDestinationResearchByStay(previous => ({...previous, [active]: false}));
@@ -484,6 +524,9 @@ export default function HotelProcurementPilot({
   }
 
   function update<K extends keyof Stay>(field: K, value: Stay[K]) {
+    if (field==="checkIn" || field==="checkOut" || field==="massDate") {
+      setChurchUnavailable(previous=>({...previous,[active]:""}));
+    }
     if (field === "city") {
       setResearchCountry(previous => ({...previous, [active]: countryForCity[String(value)] || hotelStayCountry(String(value)) || ""}));
       clearLocationResearch();
@@ -580,8 +623,8 @@ export default function HotelProcurementPilot({
     </section> : null}
     {stay && isSavedSchedule && <SupplierDocumentImport key={JSON.stringify([tourId,active,stay.city,stay.checkIn,stay.checkOut])}
       scope={{tourId,stay:[stay.city,stay.checkIn,stay.checkOut]}} />}
-    {stay?<details key={active} open={!isSavedSchedule || referenceMismatch} className="rounded-xl border bg-white p-4 space-y-3" aria-label="Hotel stay details">
-      <summary className="cursor-pointer font-semibold text-[#001F3F]">{stay.city || "New stay"} · {stay.checkIn || "Arrival"} – {stay.checkOut || "Departure"} · {stay.rooms} rooms {stay.massRoom ? "· Private Mass room " + (stay.massDate || stay.checkIn) : ""} · Edit stay</summary>
+    {stay?<details key={active} open={!isSavedSchedule || referenceMismatch || pendingMassPlan} className="rounded-xl border bg-white p-4 space-y-3" aria-label="Hotel stay details">
+      <summary className="cursor-pointer font-semibold text-[#001F3F]">{stay.city || "New stay"} · {stay.checkIn || "Arrival"} – {stay.checkOut || "Departure"} · {stay.rooms} rooms {stay.massRoom ? "· Ask hotel about Mass on " + (stay.massDate || stay.checkIn) : pendingMassPlan ? "· Review Mass venue" : ""} · Edit stay</summary>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium">Hotel city<input className="mt-1 w-full rounded-lg border p-2" value={stay.city} onChange={e=>update("city",e.target.value)}/></label>
         <label className="block text-sm font-medium">Country<input className="mt-1 w-full rounded-lg border p-2" value={researchCountry[active] ?? country} onChange={e=>{
@@ -599,12 +642,6 @@ export default function HotelProcurementPilot({
       {nights(stay)===2&&<p className="text-sm text-blue-900">Consider one hotel dinner and one local dinner. Check any half-board overlap.</p>}
       <p className="text-sm text-slate-600">Calculated nights: {nights(stay)||"Review dates"}</p>
       <label className="block text-sm font-medium">Number of rooms<input type="number" min={1} max={250} className="mt-1 w-full rounded-lg border p-2" value={stay.rooms} onChange={e=>update("rooms",Number(e.target.value))}/></label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={stay.massRoom} onChange={e=>update("massRoom",e.target.checked)}/> Ask about private Mass meeting room (only where needed)</label>
-      {stay.massRoom && <label className="block text-sm font-medium">Mass date
-        <input type="date" className="mt-1 block rounded-lg border p-2" value={stay.massDate ?? stay.checkIn}
-          min={stay.checkIn || undefined} max={stay.checkOut || undefined}
-          onChange={event => update("massDate", event.target.value || undefined)} />
-      </label>}
       {plannedHotel && <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>Hotel listed in the itinerary: <strong>{plannedHotel}</strong></span>
         <button type="button" className={actionButtonClass("review")} onClick={() => {
@@ -614,6 +651,77 @@ export default function HotelProcurementPilot({
       </div>}
       <button type="button" onClick={removeStay} className={actionButtonClass("danger")}>Remove stay</button>
     </details>:null}
+    {stay ? <section aria-label="Select a church for Mass">
+      <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
+        <legend className="px-1 font-semibold">Private Mass with our own priest</legend>
+        <p>Request a private Mass at a Catholic church first. If unavailable, check English Mass for concelebration or ask the hotel for a private room.</p>
+        {pendingMassPlan && !conflict && <p role="status" className="text-amber-900">
+          The plan mentions hotel Mass on {stay.massDate || stay.checkIn || "a date to be chosen"}. No room request will be added until you select the hotel alternative.
+        </p>}
+        <label className="block font-medium">Mass date
+          <input type="date" className="mt-1 block rounded-lg border p-2" value={stay.massDate || stay.checkIn}
+            min={stay.checkIn || undefined} max={stay.checkOut || undefined}
+            onChange={event=>update("massDate",event.target.value || undefined)}/>
+        </label>
+        {stay.massDate && (stay.massDate<stay.checkIn || stay.massDate>stay.checkOut) &&
+          <p role="alert" className="text-amber-900">Choose a date within this stay before requesting a room.</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={actionButtonClass("review")} disabled={!validMassDate||!locationReady||calendarDay?.blocked||churchState?.busy}
+            onClick={()=>void suggestChurch()}>{churchState?.busy?"Checking churches…":"Suggest a church for private Mass"}</button>
+          <span className="text-xs text-slate-700">{stay.city} · {calendarDay?.day} {massDate}</span>
+          <Link href="/admin/mass-arrangements" className="font-medium text-blue-800 underline">Review Mass arrangements</Link>
+        </div>
+        {!locationReady && <p>Enter the city and country in the stay details.</p>}
+        {calendarDay?.special && <p role="status" className="font-semibold text-amber-900">{calendarDay.calendar.join(" · ")} {calendarDay.blocked?"Plan the liturgy separately.":"Check the special timetable with the parish."}</p>}
+        {churchState?.error && <p role="alert" className="text-amber-900">{churchState.error}</p>}
+        {churchResult && <div className="space-y-2" aria-live="polite">
+          {churchResult.existing.length>0 ? <div className="rounded-lg border bg-amber-50 p-3">
+            <strong>This tour already has Mass arrangements on this date. Review them before making another request.</strong>
+            {churchResult.existing.map((r,i)=><p key={i}>{r.churchName} · {r.status} {r.massTime||""}</p>)}
+          </div> : <>
+            <h3 className="font-semibold">Churches to contact for private Mass · {massDate}</h3>
+            {churchResult.choices.map((choice,index)=><article key={choice.name} className="rounded-lg border bg-sky-50 p-3">
+              <h4 className="font-semibold text-slate-900">{index===0?"First choice":"Alternative"} · {choice.name}</h4>
+              <p>{choice.timing} · {choice.basis}</p>
+              {choice.reviewed && <p>Active Catholic venue in Church CRM</p>}
+              {choice.source && <a href={choice.source} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-800 underline">Review source</a>}
+            </article>)}
+            {!churchResult.choices.length && <p>No suitable church found in this search. Check the diocese before deciding that a church is unavailable.</p>}
+            {churchResult.incomplete && <p className="text-amber-900">Public search incomplete. Check the current parish calendar.</p>}
+            {churchResult.choices.length>0 && <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer font-semibold text-blue-800">Preview private Mass request</summary>
+              <p className="mt-2">Would it be possible for our accompanying priest to celebrate a private Mass for our pilgrimage group on {massDate} at {churchResult.choices[0].name}? Please advise available times, chapel capacity, access, required priest documents and any customary donation.</p>
+            </details>}
+            <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer font-semibold text-blue-800">If private Mass is unavailable · English Mass and concelebration ({churchResult.english.length})</summary>
+              {churchResult.english.map(choice=><div className="mt-2" key={choice.name}>
+                <strong>{choice.name}</strong> · {choice.timing} · {choice.basis}{" "}
+                {choice.source && <a href={choice.source} target="_blank" rel="noopener noreferrer" className="text-blue-800 underline">Review timetable</a>}
+              </div>)}
+              {!churchResult.english.length && <p>No English Mass timetable verified for this day. Check directly with the diocese.</p>}
+              <p className="mt-2">Please confirm the English Mass time on {massDate}. May our group attend and may our accompanying priest concelebrate? Please advise any documents required.</p>
+            </details>
+            <p className="text-xs text-slate-700">For review only. The parish must confirm the group, time and permission for our priest. No request has been sent.</p>
+          </>}
+        </div>}
+        <label className="block font-medium">Mass venue
+          <select className="mt-1 block w-full rounded-lg border bg-white p-2"
+            value={stay.massRoom?"hotel":pendingMassPlan?"review":"church"}
+            onChange={event=>chooseMassVenue(event.target.value==="hotel")}>
+            {pendingMassPlan && !conflict && <option value="review" disabled>Review church booking · Hotel request off</option>}
+            <option value="church">Church booked or pending · No hotel request</option>
+            <option value="hotel" disabled={conflict || churchState?.busy || !validMassDate || !stay.city.trim() || !stay.checkIn || !stay.checkOut || stay.checkIn>=stay.checkOut ||
+              Boolean(stay.massDate && (stay.massDate<stay.checkIn || stay.massDate>stay.checkOut))}>
+              Private church Mass unavailable · Request a hotel room for Mass
+            </option>
+          </select>
+        </label>
+        {stay.massRoom && <p role="status" className="text-blue-900">
+          New hotel drafts ask about a private room on {stay.massDate || stay.checkIn}, available time, duration and cost.
+          Confirm the room with the hotel and check priest and church authority approvals. Recheck the venue after changing dates or reopening the page.
+        </p>}
+      </fieldset>
+    </section> : null}
     {stay?<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Quick hotel quotation preparation">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-[#001F3F]">Supplier CRM · {stay.city}</h2>
@@ -720,13 +828,18 @@ export default function HotelProcurementPilot({
           </form>
           {(() => {
             const grouped=new Map<string,typeof recommendationOptions[number]>();
-            // A brand variant must never occupy two recommendation positions.
-            for(const option of recommendationOptions){const key=stableHotelIdentity(option.name);const prior=grouped.get(key);if(!prior||(!prior.manual&&((option.name.length>prior.name.length&&option.discovery===prior.discovery)||(!prior.discovery&&option.discovery&&!prior.inCrm))))grouped.set(key,option);}
+            for(const option of recommendationOptions){
+              const key=resultKey(option.name);
+              const prior=grouped.get(key);
+              // Never allow a web title to replace an existing CRM property.
+              if(!prior || (option.inCrm&&!prior.inCrm) ||
+                 (option.inCrm===prior.inCrm && prior.manual && !option.manual)) grouped.set(key,option);
+            }
             const choices=[...grouped.values()].map(option=>{
               const brief = hotelBrief(option.name);
               const report=evidenceReports[locationKey(option.name)];
               const officialDomains=["marriott.com","hilton.com","all.accor.com","accor.com","ihg.com","hyatt.com","radissonhotels.com","scandichotels.com","hotel-sirius.com","swissdiamondhotel.com"];
-              const sources=[...(brief?.sourceUrls||[]),...(foundByStay[active]||[]).filter(result=>stableHotelIdentity(result.name)===stableHotelIdentity(option.name)).map(result=>result.sourceUrl)];
+              const sources=[...(brief?.sourceUrls||[]),...(foundByStay[active]||[]).filter(result=>resultKey(result.name)===resultKey(option.name)).map(result=>result.sourceUrl)];
               const verifiedSite = reviewedHotel(option.name,stay.city,country)?.url;
               const knownSite = publishedHotelVerification(option.name,stay.city,country)?.source;
               const officialUrl=verifiedSite ?? (knownSite && !isDetailPage(knownSite) ? knownSite : undefined) ??
@@ -735,32 +848,17 @@ export default function HotelProcurementPilot({
               const websiteSearch=`https://www.google.com/search?q=${encodeURIComponent(hotelQuery+" official hotel website")}`;
               const reviewSearch=`https://www.google.com/search?q=${encodeURIComponent(hotelQuery+" hotel guest reviews ratings")}`;
               const rateSearch=`https://www.google.com/travel/hotels?q=${encodeURIComponent(hotelQuery+" "+stay.checkIn+" "+stay.checkOut)}`;
-              const published = Object.entries(capacityByStay[active] || {}).find(([name])=>stableHotelIdentity(name)===stableHotelIdentity(option.name))?.[1];
+              const published = Object.entries(capacityByStay[active] || {}).find(([name])=>resultKey(name)===resultKey(option.name))?.[1];
               const curated = leadEvidence(option.name);
-              const conflict = (inventoryConflicts[active] ?? []).some(name=>stableHotelIdentity(name)===stableHotelIdentity(option.name));
+              const conflict = (inventoryConflicts[active] ?? []).some(name=>resultKey(name)===resultKey(option.name));
               const capacity = conflict ? undefined : published || (curated && {totalRooms:curated.totalRooms,sourceUrl:curated.source});
               const records = option.inCrm ? propertyMatches(option.name,stay.city,country,hotels) : [];
               const choice = records.length===1 ? {name:records[0].name, supplierId:records[0].id} : {name:option.name};
               return {...option,choice,conflict,capacity,brief,officialUrl,websiteSearch,reviewSearch,rateSearch,bullets:brief?.reasons?.length?brief.reasons:summarizeHotelEvidence(option.name,report)};
             });
-            const screened = (option:typeof choices[number]) =>
-              (option.brief?.ratingOutOfFive ?? 0)>=4 && (option.capacity?.totalRooms ?? 0)>=Math.max(80,stay.rooms);
-            const screenedCount = choices.filter(screened).length;
-            const roomSizePriority = (rooms?: number) => {
-              if (!rooms) return 1;
-              const band = capacityBand(rooms);
-              return band === "preferred" ? 3 : band === "possible" ? 2 : 0;
-            };
-            choices.sort((a,b)=>Number(b.manual)-Number(a.manual)||Number(screened(b))-Number(screened(a))||roomSizePriority(b.capacity?.totalRooms)-roomSizePriority(a.capacity?.totalRooms)||
-              (b.capacity?.totalRooms||0)-(a.capacity?.totalRooms||0)||Number((b.bullets?.length||0)>0)-Number((a.bullets?.length||0)>0)||a.name.localeCompare(b.name));
+            const {top,extra,leads,qualifies:screened}=rankShortlist(choices,stay.rooms);
             const selected=selectedForQuotes[active]||[];
-            return <div className="space-y-3">
-              <p className="text-sm text-slate-700">{choices.length} distinct hotels · {screenedCount} meet the published rating and room count criteria. Target: 4 hotels with a guest score of at least 4/5 and {Math.max(80,stay.rooms)}+ rooms.</p>
-              {destinationResearchAt[active] && screenedCount < 4 && <p role="status" className="text-sm text-amber-900">
-                Fewer than four hotels meet both published criteria. Check the other leads before requesting rates.
-              </p>}
-              <p className="text-xs text-slate-600">Ask each hotel to confirm availability for {stay.rooms} rooms on these dates.</p>
-              {choices.slice(0,Math.max(20,manualHotels.length)).map((option,index)=><div key={stableHotelIdentity(option.name)} className="rounded-lg border border-slate-200 bg-white p-3">
+            const card=(option:typeof choices[number],index:number)=><div key={resultKey(option.name)} className="rounded-lg border border-slate-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1"><p className="font-semibold text-[#001F3F]">{index+1}. {option.name} <span className="ml-1 text-[10px] font-medium text-slate-500">{option.inCrm?"In CRM":option.manual?"Manually added":option.discovery?"New discovery":"Known lead"}</span></p>
                     <p className="mt-1 text-xs text-slate-700">{option.capacity ? <><strong>{option.capacity.totalRooms} published guest rooms and suites</strong> · <a href={option.capacity.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Capacity source</a></> : option.conflict ? "Conflicting published room counts · check hotel inventory" : "Published room count unavailable"}</p>
@@ -785,7 +883,26 @@ export default function HotelProcurementPilot({
                       onChange={e=>compareDraft(option.choice,e.target.checked)}/> Compare drafts</label>
                   </div>
                 </div>
-              </div>)}
+              </div>;
+            return <div className="space-y-3">
+              <p className="text-sm text-slate-700">{choices.length} hotels · {top.length+extra.length} meet both criteria · Guest score of at least 4/5 and {Math.max(80,stay.rooms)}+ rooms</p>
+              {top.length>0 && <div>
+                <h5 className="font-semibold text-[#001F3F]">Shortlist · {top.length} of 4</h5>
+                <p className="text-xs text-slate-600">Highest guest scores first. For equal scores, CRM hotels come first, followed by larger properties.</p>
+              </div>}
+              {destinationResearchAt[active] && top.length < 4 && <p role="status" className="text-sm text-amber-900">
+                {4-top.length} more {top.length===3?"hotel is":"hotels are"} needed to complete the shortlist. Review remaining leads for missing evidence.
+              </p>}
+              <p className="text-xs text-slate-600">Ask each hotel to confirm availability for {stay.rooms} rooms on these dates.</p>
+              {top.map(card)}
+              {extra.length>0 && <details key={active+"-extra"} className="space-y-3 rounded-lg border border-slate-200 p-3">
+                <summary className="cursor-pointer font-semibold text-blue-800">More qualifying hotels ({extra.length})</summary>
+                {extra.map((item,i)=>card(item,top.length+i))}
+              </details>}
+              {leads.length>0 && <details key={active+"-leads"} className="space-y-3 rounded-lg border border-slate-200 p-3">
+                <summary className="cursor-pointer font-semibold text-blue-800">Research leads ({leads.length}) · Review evidence</summary>
+                {leads.map((item,i)=>card(item,top.length+extra.length+i))}
+              </details>}
               {!choices.length&&!destinationResearchLoading?<p className="text-xs text-slate-700">No hotels identified from available sources.</p>:null}
               <p className="text-xs text-slate-600">Select hotels here to include them in the quick preview above. Inquiries remain separate for approval and audit.</p>
             </div>;
@@ -942,7 +1059,7 @@ export default function HotelProcurementPilot({
             <p><strong>Published contact:</strong> {profile.email} ({profile.contactType})</p>
             <p><strong>Phone:</strong> {profile.phone}</p>
             <p><strong>Publicly advertised:</strong> {profile.publishedFacts.join("; ")}</p>
-            <p className="text-amber-900"><strong>Confirm with hotel:</strong> {profile.openQuestions.join("; ")}</p>
+            <p className="text-amber-900"><strong>Confirm with hotel:</strong> {profile.openQuestions.filter(question=>stay.massRoom || !/\bMass\b/i.test(question)).join("; ")}</p>
             <div className="flex flex-wrap items-center gap-2"><a href={profile.source} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Contact evidence</a><a href={profile.facilitiesSource} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Facilities evidence</a>
               {(!chosen || pendingCrmContact) ? <button type="button" onClick={()=>updateContact({email:profile.email,source:profile.source,phone:profile.phone})} className={actionButtonClass("review")}>Use published contact in draft</button> : null}</div>
             <p className="text-slate-600">This research snapshot is not live monitoring, and the published address may be a general inbox. Check recipient and terms before approval. No message is sent or CRM record created.</p>
@@ -1093,7 +1210,7 @@ export default function HotelProcurementPilot({
             <div className="space-y-1">{suitability.items.map(item=><p key={item.id} className="flex gap-2"><span className={item.marked?"text-sky-700 font-medium":"text-amber-800 font-medium"}>{item.marked?"Marked":"Open"}</span><span>{item.label}{item.note?` — ${item.note}`:""}</span></p>)}</div>
             <p className="font-semibold text-[#001F3F]">Priority follow-up questions</p>
             <ol className="list-decimal pl-5 space-y-1">{suitability.questions.map(q=><li key={q}>{q}</li>)}</ol>
-            <p className="text-amber-900">No allotment, rates, accessible-room inventory or private Mass space is confirmed by an online listing alone.</p>
+            <p className="text-amber-900">Confirm the room block, rates and accessible rooms directly with the hotel.{stay.massRoom ? " Confirm permission, timing and cost for the private Mass room too." : ""}</p>
           </section>:null}
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700"><strong>Preliminary capacity screen:</strong> {screenGroupCapacity(stay.rooms,leadEvidence(selectedName)?.totalRooms).message} {leadEvidence(selectedName)?.totalRooms ? `(${stay.rooms} rooms requested / ${leadEvidence(selectedName)?.totalRooms} published rooms)` : ""} <span className="block mt-1">Confirm the {stay.rooms}-room allotment with the hotel.</span></div>
           </details>

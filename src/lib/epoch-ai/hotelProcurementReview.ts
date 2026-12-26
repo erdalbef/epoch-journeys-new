@@ -1,3 +1,4 @@
+import {massDay} from "./hotelChurchPlan";
 import {propertyKey} from "./hotelContactReview";
 import type {HotelContact, ProcurementStay} from "./hotelProcurement";
 import type {HotelSupplierResearch} from "./hotelSupplierResearch";
@@ -67,4 +68,18 @@ export function combineResearch(current?: HotelSupplierResearch, initial?: Hotel
       safePublicUrl(initial.suggestedFacilitiesSource) || undefined,
     facilities: current.facilities.some(f => f.evidence) ? current.facilities : initial.facilities,
   };
+}
+
+// An itinerary or saved stay may propose hotel Mass. The current church
+// booking decision belongs to this visit and date, not to the supplier.
+export function churchDecisionKey(stay:ProcurementStay) {
+  return JSON.stringify([stay.id,stay.city,stay.country,stay.checkIn,stay.checkOut,stay.massDate || stay.checkIn]);
+}
+
+export function stayForHotelDraft(plan:ProcurementStay, churchUnavailable?:string):ProcurementStay {
+  const day=plan.massDate || plan.checkIn;
+  const dayInfo=massDay(day);
+  const valid=Boolean(dayInfo && !dayInfo.blocked && plan.city.trim() && plan.checkIn && plan.checkOut && plan.checkIn<plan.checkOut &&
+    day>=plan.checkIn && day<=plan.checkOut && !plan.ferry);
+  return {...plan,massRoom:Boolean(valid && plan.massRoom && churchUnavailable===churchDecisionKey(plan))};
 }

@@ -11,7 +11,7 @@ const facilities = [
   { id: "lifts", label: "Lifts or elevators", pattern: /\b(?:lifts?|elevators?)\b/i },
   { id: "coach", label: "Coach access and luggage drop-off", pattern: /\b(?:coach|motorcoach|tour bus|bus)\s+(?:parking|access|drop.off)\b|\b(?:luggage|baggage)\s+(?:drop.off|unloading)\b/i },
   { id: "porterage", label: "Porterage", pattern: /\b(?:porterage|bellhop|bell\s+(?:desk|service)|luggage assistance)\b/i },
-  { id: "mass", label: "Private room for Mass", pattern: /\b(?:meeting rooms?|private function rooms?|conference rooms?|chapel)\b/i }
+  { id: "mass", label: "Private room for Mass requires hotel confirmation", pattern: null }
 ] as const;
 
 type PhoneEvidence = { number: string; sourceUrl: string };
@@ -178,6 +178,8 @@ export function buildHotelSupplierResearch(
       Number(Boolean(b.phone)) - Number(Boolean(a.phone)));
 
   const publishedFacilities = facilities.map(({id, label, pattern}) => {
+    // Public listings cannot confirm private use for Mass. Keep this a direct question.
+    if (!pattern) return {id,label};
     for (const page of sources) {
       for (const excerpt of page.description.split(" … ")) {
         const match = pattern.exec(excerpt);

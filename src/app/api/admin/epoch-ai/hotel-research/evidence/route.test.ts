@@ -64,7 +64,7 @@ describe("Selected hotel contact and facilities", () => {
     expect(body.supplierResearch.facilities).toEqual(expect.arrayContaining([
       expect.objectContaining({id: "coach", evidence: expect.objectContaining({sourceUrl: url, excerpt: expect.stringContaining("no coach parking")})}),
       {id: "showers", label: "Walk-in showers"},
-      expect.objectContaining({id: "mass", evidence: expect.objectContaining({sourceUrl: url})})
+      {id:"mass", label:"Private room for Mass requires hotel confirmation"}
     ]));
     expect(body.supplierResearch.suggestedFacilitiesSource).toBe(url);
   });

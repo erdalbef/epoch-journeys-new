@@ -1,6 +1,6 @@
 import {describe,expect,it} from "vitest";
-import {combineResearch,draftHotel,propertyMatches,registrationIssues,restoreStay,stayMarker,toggleQuote} from "./hotelProcurementReview";
-import {createProcurementStay} from "./hotelProcurement";
+import {churchDecisionKey,stayForHotelDraft,combineResearch,draftHotel,propertyMatches,registrationIssues,restoreStay,stayMarker,toggleQuote} from "./hotelProcurementReview";
+import {inquiry,createProcurementStay} from "./hotelProcurement";
 import {hotelResearchForm} from "./hotelResearchForm";
 import type {HotelSupplierResearch} from "./hotelSupplierResearch";
 
@@ -58,5 +58,32 @@ describe("Source-backed suggestions",()=>{
   });
   it("rejects an unsafe facilities URL",()=>{
     expect(combineResearch({contacts:[],facilities:[]},{...seed,suggestedFacilitiesSource:"http://localhost/"})?.suggestedFacilitiesSource).toBeUndefined();
+  });
+});
+
+describe("Church booking before a private hotel room",()=>{
+  const plan={id:2,city:"Oslo",country:"Norway",rooms:20,massRoom:true,
+    checkIn:"2027-09-03",checkOut:"2027-09-05",massDate:"2027-09-04"};
+  const confirmedKey=churchDecisionKey(plan);
+  it("keeps a suggested itinerary date without requesting a room",()=>{
+    const draft=stayForHotelDraft(plan);
+    expect(draft.massDate).toBe("2027-09-04");
+    expect(inquiry(draft,"Hotel Nord").body).not.toContain("private meeting room");
+    expect(plan.massRoom).toBe(true);
+  });
+  it("includes time, duration and charges only with a church unavailable decision",()=>{
+    const body=inquiry(stayForHotelDraft(plan,confirmedKey),"Hotel Nord").body;
+    expect(body).toContain("private meeting room");
+    expect(body).toContain("Mass on 4 September 2027");
+    expect(body).toContain("available time, permitted duration");
+    expect(body).toContain("complimentary or subject to a charge");
+  });
+  it.each([{massRoom:false},{id:3},{city:"Stockholm"},{country:"Sweden"},{massDate:"2027-09-05"},
+    {checkIn:"2027-09-02"},{checkOut:"2027-09-06"}])("does not carry over permission after a change %o",change=>{
+    expect(stayForHotelDraft({...plan,...change},confirmedKey).massRoom).toBe(false);
+  });
+  it("never requests a room outside the stay",()=>{
+    const invalid={...plan,massDate:"2027-09-06"};
+    expect(stayForHotelDraft(invalid,churchDecisionKey(invalid)).massRoom).toBe(false);
   });
 });
