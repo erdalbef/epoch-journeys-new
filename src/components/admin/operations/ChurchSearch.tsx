@@ -36,10 +36,10 @@ export function ChurchResults({churchResult,massDate}:{churchResult:MassSuggesti
         </div>;
 }
 
-export default function ChurchSearch({tourId,start}:{tourId:string;start:string}){
+export default function ChurchSearch({tourId,start,initialCity="",initialCountry=""}:{tourId:string;start:string;initialCity?:string;initialCountry?:string}){
   const [date,setDate]=useState(start);
-  const [city,setCity]=useState("");
-  const [country,setCountry]=useState("");
+  const [city,setCity]=useState(initialCity);
+  const [country,setCountry]=useState(initialCountry);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   const [result,setResult]=useState<MassSuggestions>();

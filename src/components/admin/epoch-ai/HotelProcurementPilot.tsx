@@ -40,13 +40,15 @@ import { hotelProcurementScheduleStays, type HotelProcurementSchedule } from "@/
 import { hotelStayCountry } from "@/lib/epoch-ai/hotelStayCities";
 
 export default function HotelProcurementPilot({
-  tourId, destinations, itinerary, hotels, savedSchedule,
+  tourId, destinations, itinerary, hotels, savedSchedule, initialStay, scope="tour",
 }: {
   tourId: string;
   destinations: string[];
   itinerary: string | null;
   hotels: HotelContact[];
   savedSchedule: HotelProcurementSchedule | null;
+  initialStay?:number;
+  scope?:string;
 }) {
   const router = useRouter();
   const [stays,setStays]=useState<ProcurementStay[]>(() => savedSchedule
@@ -55,7 +57,7 @@ export default function HotelProcurementPilot({
   const [schedule, setSchedule] = useState(savedSchedule);
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [scheduleError, setScheduleError] = useState("");
-  const [active,setActive]=useState(stays[0]?.id ?? -1);
+  const [active,setActive]=useState(stays[initialStay??0]?.id ?? -1);
   const tabKey = "epoch:procurement:stay:" + tourId;
   const [initialStays] = useState(stays);
   const [restored,setRestored] = useState(false);
@@ -63,12 +65,12 @@ export default function HotelProcurementPilot({
     const frame = requestAnimationFrame(() => {
       try {
         const saved = restoreStay(initialStays, window.sessionStorage.getItem(tabKey));
-        if (saved !== undefined) setActive(saved);
+        if (initialStay===undefined && saved !== undefined) setActive(saved);
       } catch { /* Browser storage may be unavailable. */ }
       setRestored(true);
     });
     return () => cancelAnimationFrame(frame);
-  }, [tabKey,initialStays]);
+  }, [tabKey,initialStays,initialStay]);
   useEffect(() => {
     if (!restored) return;
     const index = stays.findIndex(item => item.id === active);
@@ -77,6 +79,7 @@ export default function HotelProcurementPilot({
       else window.sessionStorage.setItem(tabKey, JSON.stringify({index,marker:stayMarker(stays[index])}));
     } catch { /* Switching stays still works without storage. */ }
   }, [active,stays,tabKey,restored]);
+  const tourSelection=encodeURIComponent(tourId)+"?scope="+encodeURIComponent(scope);
   const nextStayId = useRef(stays.length);
   const activeStay = stays.find(item => item.id === active);
   const ferry = activeStay?.ferry;
@@ -569,7 +572,12 @@ export default function HotelProcurementPilot({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not save the stay schedule.");
       setSchedule(result.schedule);
-      router.refresh();
+      // The old deep link belongs to the previous schedule revision.
+      if(initialStay!==undefined){
+        const index=stays.findIndex(s=>s.id===active);
+        const target=index>=0&&!stays[index].ferry?"&stay="+index+"&revision="+encodeURIComponent(result.schedule.revision):"";
+        router.replace("/admin/epoch-ai/hotel-procurement/"+tourSelection+target,{scroll:false});
+      }else router.refresh();
     } catch (error) {
       setScheduleError(error instanceof Error ? error.message : "Could not save the stay schedule.");
     } finally {
@@ -656,7 +664,7 @@ export default function HotelProcurementPilot({
       <summary className="cursor-pointer text-sm font-semibold text-blue-800">
         {stay.massRoom ? "Hotel Mass room requested in draft · Review" : pendingMassPlan ? "Check Mass venue · Hotel room request off" : "Mass arrangements · No hotel room request"}
       </summary>
-      <Link className="my-2 inline-block text-sm text-blue-800 underline" href={`/admin/operations/${encodeURIComponent(tourId)}?view=mass`}>Open Churches &amp; Mass for this tour</Link>
+      <Link className="my-2 inline-block text-sm text-blue-800 underline" href={"/admin/epoch-ai/church-planning/"+tourSelection+(schedule && isSavedSchedule?"&stay="+stays.findIndex(s=>s.id===active)+"&revision="+schedule.revision:"")}>Open Churches &amp; Mass in Epoch AI</Link>
       <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
         <legend className="px-1 font-semibold">Private Mass with our own priest</legend>
         <p>Request a private Mass at a Catholic church first. If unavailable, check English Mass for concelebration or ask the hotel for a private room.</p>
@@ -674,7 +682,7 @@ export default function HotelProcurementPilot({
           <button type="button" className={actionButtonClass("review")} disabled={!validMassDate||!locationReady||calendarDay?.blocked||churchState?.busy}
             onClick={()=>void suggestChurch()}>{churchState?.busy?"Checking churches…":"Suggest a church for private Mass"}</button>
           <span className="text-xs text-slate-700">{stay.city} · {calendarDay?.day} {massDate}</span>
-          <Link href="/admin/mass-arrangements" className="font-medium text-blue-800 underline">Review Mass arrangements</Link>
+          <Link href={"/admin/operations/"+tourSelection+"&view=mass"} className="font-medium text-blue-800 underline">Review Mass arrangements</Link>
         </div>
         {!locationReady && <p>Enter the city and country in the stay details.</p>}
         {calendarDay?.special && <p role="status" className="font-semibold text-amber-900">{calendarDay.calendar.join(" · ")} {calendarDay.blocked?"Plan the liturgy separately.":"Check the special timetable with the parish."}</p>}

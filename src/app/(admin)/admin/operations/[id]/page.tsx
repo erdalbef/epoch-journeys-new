@@ -8,6 +8,6 @@ export default async function TourOperations({params,searchParams}:Props){
   const {id}=await params;
   const {scope="tour",view="overview"}=await searchParams;
   if(typeof scope!=="string"||typeof view!=="string"||scope.length>160)notFound();
-  const data=await readDashboard(id,scope);
+  const data=await readDashboard(id,scope,view);
   return <TourDashboard data={data} view={view}/>;
 }

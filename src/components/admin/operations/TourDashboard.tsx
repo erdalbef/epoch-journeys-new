@@ -5,14 +5,17 @@ import type { ReactNode } from "react";
 import type { Dashboard } from "@/lib/operations/read";
 import { documents, formatDay, modules, rosterStatus } from "@/lib/operations/plan";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
-import ChurchSearch from "./ChurchSearch";
+import { Banner } from "./OperationsArt";
+import { LayoutGrid, Route, ListChecks, Sparkles, BellRing } from "lucide-react";
+const tabIcons=[LayoutGrid,Route,ListChecks,Users,Files,Wallet];
+const tones=["bg-blue-100 text-blue-800","bg-emerald-100 text-emerald-800","bg-violet-100 text-violet-800","bg-orange-100 text-orange-900","bg-rose-100 text-rose-800","bg-cyan-100 text-cyan-800"];
 
 const icon={hotels:BedDouble,mass:Church,transport:Bus,meals:Utensils,visits:Ticket,guides:MapPinned,
   trains:TrainFront,flights:Plane,documents:Files,emergency:Phone,finance:Wallet};
 const tabs=[["overview","Overview"],["daily","Day by day"],["services","Services"],["people","Pilgrims"],
   ["documents","Documents"],["finance","Finance"]];
 const panels=[["manager","Tour Manager"],["audio","Audio sets"],["water","Ferries & cruises"],["check","Readiness review"]];
-const card="min-w-0 rounded-2xl border border-slate-200 bg-white";
+const card="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm";
 const link="font-semibold text-blue-800 underline underline-offset-4 hover:text-blue-950";
 const bookingPath=(id:string)=>"/admin/bookings/"+encodeURIComponent(id);
 function Panel({title,children}:{title:string;children:ReactNode}){
@@ -31,7 +34,12 @@ function ModuleLink({href,title,summary,children}:{href:string;title:string;summ
 export default function TourDashboard({data:d,view}: {data:Dashboard;view:string}){
   const id=encodeURIComponent(d.id),base="/admin/operations/"+id,master=d.scope.key==="tour";
   const url=(v:string)=>base+"?scope="+encodeURIComponent(d.scope.key)+"&view="+v;
-  const hotel="/admin/epoch-ai/hotel-procurement/"+id;
+  const suffix=id+"?scope="+encodeURIComponent(d.scope.key);
+  const hotel="/admin/epoch-ai/hotel-procurement/"+suffix;
+  const church="/admin/epoch-ai/church-planning/"+suffix;
+  const atStay=(i:number)=>"&stay="+i+"&revision="+d.revision;
+  const nordic=/stockholm|scandinavia|sweden|sverige/i.test([d.title,...d.destinations].join(" "));
+  const confirmedMass=d.masses.filter(m=>m.status==="CONFIRMED").length;
   const mod=modules.find(([key])=>key===view);
   const panel=panels.find(([key])=>key===view);
   const tab=tabs.find(([key])=>key===view);
@@ -91,6 +99,30 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
     <ModuleLink title="Audio sets" href={url("audio")} summary={groups.filter(g=>g.audio).length+" providers recorded"}><Headphones size={20}/></ModuleLink>
     <ModuleLink title="Ferries & cruises" href={url("water")} summary="Crossings in the itinerary"><Ship size={20}/></ModuleLink>
   </div>;
+  const summaryRows=[...modules.slice(0,5),["manager","Tour Manager",""] as const];
+  const summary=<div className="divide-y divide-slate-100">
+    {summaryRows.map(([key,label],i)=>{
+      const Icon=key==="manager"?UserRound:icon[key];
+      const list=entries.filter(e=>e.code===key);
+      const confirmed=list.filter(e=>e.confirmed).length;
+      const info=key==="hotels"&&master?d.inquiries+" inquiries · "+(d.offerRecords??0)+" offer records":
+        key==="mass"?confirmedMass+" of "+d.masses.length+" Mass records confirmed":
+        key==="manager"&&groups.length?(groups.length-missingManager.length)+" of "+groups.length+" bookings have a name":
+        list.length?confirmed+" of "+list.length+" checklist items confirmed":
+        master?"Select a departure for booking details":"No checklist entries";
+      const status=key==="mass"?(d.masses.length?(confirmedMass===d.masses.length?"Confirmed":"Review"):d.massIncluded?"Review":"No records"):
+        key==="hotels"&&master?(d.inquiries||d.offerRecords?"Review":"No records"):
+        key==="manager"?(missingManager.length?"Review":groups.length?"Recorded":"No records"):
+        list.length?(confirmed===list.length?"Confirmed":"Review"):"No records";
+      return <Link key={key} prefetch={false} className="flex flex-wrap items-center gap-3 py-3 hover:bg-blue-50/50" href={url(key)}>
+        <span className={"rounded-xl p-2.5 "+tones[i]}><Icon size={19} aria-hidden/></span>
+        <span className="min-w-0 flex-1 basis-36"><strong className="block text-slate-950">{label}</strong>
+          <span className="text-xs text-slate-600">{info}</span></span>
+        <span className={"rounded-full px-2.5 py-1 text-xs font-semibold "+(status==="Confirmed"?tones[1]:status==="Review"?tones[3]:status==="Recorded"?tones[0]:"bg-slate-100 text-slate-600")}>{status}</span>
+        <ChevronRight size={16} aria-hidden className="text-slate-500"/>
+      </Link>;
+    })}
+  </div>;
   const checklist=mod?<Panel title={mod[1]+" · Booking checklist"}>
     <p>These are operator entries. Check the supporting confirmation before relying on a booking.</p>
     {groups.map(g=>{
@@ -108,12 +140,17 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
         <Link href="/admin/operations" className="inline-flex items-center gap-2 font-semibold text-blue-800"><ArrowLeft size={16}/>Tour Operations</Link>
         <span className="text-xs font-semibold text-slate-600">Admin · Read-only overview</span>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-64">
-          <p className="text-xs font-bold uppercase tracking-widest text-blue-800">{[d.code,d.duration+" days"].filter(Boolean).join(" · ")}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[#001F3F]">{d.title}</h1>
-          <p className="mt-2 text-slate-600">{d.destinations.join(" · ")}</p>
-        </div>
+      <Banner nordic={nordic}>
+        <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[.14em] text-amber-200">
+          {d.code} <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-white">{master?"Shared plan":d.scope.booking?"Separate booking":"Departure"}</span>
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{d.title}</h1>
+        <p className="flex flex-wrap items-center gap-2 font-medium"><CalendarDays size={17} aria-hidden/>{d.duration} days
+          {!master&&" · "+selected?.label}{pax>0&&" · "+pax+" pilgrims"}</p>
+        <p>{d.destinations.join("  ·  ")}</p>
+      </Banner>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="max-w-md text-slate-600">{master?(options.length>1?"Select a departure for group records and deadlines.":"No scheduled dates or eligible bookings yet."):"Group results refer to this selection. The hotel schedule is shared."}</p>
         <form method="get" action={base} className="w-full min-w-0 max-w-full space-y-1 sm:w-96">
           <label className="font-semibold" htmlFor="op-scope">Tour plan or departure</label>
           <div className="flex min-w-0 max-w-full gap-2">
@@ -126,26 +163,43 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
         </form>
       </div>
       <nav aria-label="Tour sections" className="flex flex-wrap gap-1 border-b border-slate-200">
-        {tabs.map(([key,label])=><Link href={url(key)} prefetch={false} key={key} aria-current={current===key?"page":undefined}
-          className={"border-b-2 px-3 py-3 font-semibold "+(current===key?"border-blue-700 text-blue-800":"border-transparent text-slate-600 hover:bg-blue-50")}>{label}</Link>)}
+        {tabs.map(([key,label],i)=>{const Icon=tabIcons[i];return <Link href={url(key)} prefetch={false} key={key} aria-current={current===key?"page":undefined}
+          className={"inline-flex items-center gap-2 border-b-[3px] px-3 py-3 font-semibold "+(current===key?"border-blue-700 text-blue-800":"border-transparent text-slate-600 hover:bg-blue-50")}><Icon aria-hidden size={17}/>{label}</Link>;})}
       </nav>
     </header>
-    {master&&<p className="rounded-lg bg-blue-50 px-4 py-3 text-blue-950">Shared plan for all departures. {options.length>1?"Select a date or booking above for group checklists and deadlines.":"No scheduled dates or eligible bookings yet."}</p>}
     {current==="overview"&&view!=="check"&&<>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {(master?[["Departures",d.departures.length,CalendarDays],["Separate bookings",d.privateGroups.length,Users],
-          ["Hotel inquiries",d.inquiries,BedDouble],["Mass records",d.masses.length,Church]] as const:
-          [["Pilgrims on file",pax,Users],["Open items",pending.length,ClipboardCheck],
-          ["Overdue",overdue.length,CalendarDays],["Linked finance files",d.files,Files]] as const).map(([label,value,Icon])=>
-          <div className={card+" p-4"} key={label}><div className="flex items-center justify-between gap-1 font-medium text-slate-600">{label}<Icon size={17} aria-hidden/></div>
-            <p className="mt-2 text-2xl font-bold text-[#001F3F]">{value}</p></div>)}
+        {(master?[["Hotel inquiries",d.inquiries,BedDouble,"hotels"],["Offer records",d.offerRecords??0,Files,"hotels"],
+          ["Mass records",d.masses.length,Church,"mass"],["Linked finance files",d.files,Wallet,"finance"]] as const:
+          [["Pilgrims on file",pax,Users,"people"],["Open items",pending.length,ClipboardCheck,"services"],
+          ["Overdue",overdue.length,CalendarDays,"check"],["Linked finance files",d.files,Files,"finance"]] as const).map(([label,value,Icon,key],i)=>
+          <Link key={label} prefetch={false} className={card+" flex flex-wrap items-center gap-3 p-4 hover:border-blue-500"} href={url(key)}>
+            <span className={"rounded-xl p-3 "+tones[i]}><Icon size={22} aria-hidden/></span>
+            <span className="text-slate-600">{label}<strong className="block text-3xl tracking-tight text-blue-950">{value}</strong></span>
+          </Link>)}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Needs attention">{checks(3)}
-          <Link className={actionButtonClass("review")} href={url("check")}>Check tour readiness</Link></Panel>
-        <Panel title="Deadlines">{deadlines(3)}
-          {d.deadlines.length>3&&<Link className={link} href={url("check")}>All deadlines</Link>}
-          <p className="text-xs text-slate-600">Booking payments, rooming reviews and approved supplier balances.</p></Panel>
+      <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
+        <Panel title="Service overview">{summary}
+          <Link href={url("services")} className={link}>All services</Link>
+        </Panel>
+        <div className="space-y-4">
+          <section className={card+" space-y-3 p-5"}>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-blue-950"><BellRing className="text-amber-700" size={18} aria-hidden/>Needs attention
+              <span className="rounded-full bg-amber-100 px-2.5 text-sm text-amber-950">{review.length}</span></h2>
+            {checks(3)}<Link className={actionButtonClass("review")} href={url("check")}>Check tour readiness</Link>
+          </section>
+          {((d.massIncluded&&!confirmedMass)||d.badSchedule||master&&d.inquiries>0)&&<aside className="space-y-2 rounded-2xl border border-violet-200 bg-violet-50 p-5 text-violet-950">
+            <h2 className="flex items-center gap-2 font-bold"><Sparkles size={17} aria-hidden/>Next step in Epoch AI</h2>
+            {d.badSchedule?<Link prefetch={false} className={link} href={hotel}>Review the shared hotel schedule</Link>:
+              d.massIncluded&&!confirmedMass?<><p>No confirmed parish record here. Check private Mass availability for the group’s priest.</p>
+                <Link prefetch={false} className={link} href={church}>Review churches in Epoch AI</Link></>:
+                <Link prefetch={false} className={link} href={hotel}>Review hotel inquiries and terms</Link>}
+          </aside>}
+          <Panel title="Deadlines">{deadlines(3)}
+            {d.deadlines.length>3&&<Link className={link} href={url("check")}>All deadlines</Link>}
+            <p className="text-xs text-slate-600">Booking payments, rooming reviews and approved supplier balances.</p>
+          </Panel>
+        </div>
       </div>
       {master?<Panel title="Departures & separate bookings">
         <div className="flex max-h-48 flex-wrap gap-2 overflow-y-auto">{options.slice(1).map(o=><Link prefetch={false} key={o.key} className={actionButtonClass("secondary")} href={base+"?scope="+encodeURIComponent(o.key)}>{o.label}</Link>)}</div>
@@ -157,8 +211,6 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
           <Link className={link} href={bookingPath(g.id)}>{[g.reference,g.group,g.agency].filter(Boolean).join(" · ")}</Link>
           <span>{g.pax} pilgrims · {g.status.replaceAll("_"," ")}</span></div>)}
       </Panel>}
-      <div className="flex flex-wrap gap-2">{[["hotels","Hotels"],["mass","Churches & Mass"],["services","All services"],["documents","Tour documents"]].map(([key,label])=>
-        <Link key={key} className={actionButtonClass("secondary")} href={url(key)}>{label}</Link>)}</div>
     </>}
     {view==="check"&&<>
       <Panel title="Readiness review"><p>Checks saved records only. A clear list cannot establish that all required services are booked.</p>
@@ -188,10 +240,11 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
     {view==="services"&&serviceGrid}
     {current==="services"&&view!=="services"&&<Link className={link} href={url("services")}>All services</Link>}
     {(view==="hotels"||view==="water")&&<Panel title={view==="hotels"?"Hotels · Shared tour plan":"Ferries & cruises · Shared tour plan"}>
-      {d.stays.filter(s=>view==="water"?s.ferry:!s.ferry).map((s,i)=><p key={i}>{s.ferry?.label||s.city} · {formatDay(s.checkIn)} – {formatDay(s.checkOut)}{!s.ferry&&" · "+s.rooms+" rooms"}</p>)}
+      {d.stays.map((s,i)=>(view==="water"?!s.ferry:s.ferry)?null:<p key={i}>{s.ferry?.label||s.city} · {formatDay(s.checkIn)} – {formatDay(s.checkOut)}{!s.ferry&&" · "+s.rooms+" rooms"} {!s.ferry&&<Link prefetch={false} className={link} href={hotel+atStay(i)}>Review in Epoch AI</Link>}</p>)}
+      {view==="hotels"&&master&&<p>{d.offerRecords} linked offer records, excluding rejected and superseded versions. These can include unverified terms.</p>}
       <p>Review shared dates before using this plan for a group. An inquiry does not confirm availability.</p>
       {view==="hotels"?<div className="flex flex-wrap gap-2">
-        <Link className={actionButtonClass("review")} href={hotel}>Hotel procurement</Link>
+        <Link className={actionButtonClass("review")} prefetch={false} href={hotel}>Hotel procurement in Epoch AI</Link>
         <Link className={actionButtonClass("secondary")} href={"/admin/tours/"+id+"/hotel-inquiry-history"}>{d.inquiries} tour inquiries</Link>
       </div>:<><Link className={link} href={url("daily")}>Check daily crossings</Link>{controls("transportItems")}</>}
     </Panel>}
@@ -199,9 +252,9 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
       <Panel title="Churches & Mass">
         {d.masses.length===0&&<p>No Mass arrangements linked to this selection.</p>}
         {d.masses.map((m,i)=><p key={i}>{formatDay(m.massDate)} · {m.massTime||"Time pending"} · {m.churchName} · {m.status} {groups.find(g=>g.id===m.bookingId)?.reference}</p>)}
-        <Link className={link} href="/admin/mass-arrangements">Open Church CRM & all Mass arrangements</Link>
+        <Link prefetch={false} className={actionButtonClass("review")} href={church}>Plan Mass in Epoch AI</Link>
+        {d.stays.map((s,i)=>s.ferry?null:<p key={i}><Link prefetch={false} href={church+atStay(i)} className={link}>{s.city} · {formatDay(s.massDate||s.checkIn)} · Shared plan</Link></p>)}
       </Panel>
-      <Panel title="Private Mass with our own priest"><ChurchSearch key={d.scope.key} tourId={d.id} start={d.scope.start||mapDays[0]?.date||""}/></Panel>
     </>}
     {(view==="manager"||view==="audio")&&<Panel title={panel?.[1]||"Team"}>
       {groups.map(g=><p key={g.id}>{g.reference} · {(view==="manager"?g.manager:g.audio)||"No name recorded"}</p>)}
@@ -236,14 +289,21 @@ export default function TourDashboard({data:d,view}: {data:Dashboard;view:string
         {controls("dailyItinerary")}
       </Panel></div>
     </>}
-    {view==="finance"&&<Panel title="Approved supplier balances">
+    {view==="finance"&&<>
+      <Panel title={"Finance · "+d.title}>
+        <p>{selected?.label} · {master?"Only records linked directly to this shared plan appear here. Choose a departure or separate booking for group finances.":"Only records linked to this selection appear here."}</p>
+        <h3 className="font-bold">Approved supplier balances</h3>
       {d.payables.length===0&&<p>No outstanding approved supplier balances linked to this selection.</p>}
       {d.payables.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2">
         <Link className={link} href={"/admin/supplier-payables/"+encodeURIComponent(p.id)}>{p.title}</Link>
         <span>{p.currency} {p.balance} · {formatDay(p.dueDate)}</span></div>)}
-      <p>{d.files} linked finance documents</p>
-      <Link className={link} href="/admin/finance">Open Finance Center</Link>
-    </Panel>}
+      </Panel>
+      <Panel title={"Linked finance documents · "+d.files}>
+        {!d.files&&<p>No finance documents linked to this selection.</p>}
+        {d.files>20&&<p>Showing the 20 most recently added documents.</p>}
+        {d.financeTitles.map((f,i)=><p key={i} className="border-b border-slate-100 pb-2"><strong>{f.title}</strong> · {f.type.replaceAll("_"," ")} · {formatDay(f.documentDate)}</p>)}
+      </Panel>
+    </>}
     {checklist}
   </main>;
 }

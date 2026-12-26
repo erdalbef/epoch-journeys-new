@@ -10,7 +10,15 @@ export async function requireOperator(){
   const session=await getServerSession(authOptions);
   if(session?.user?.role!=="ADMIN")redirect("/admin-login");
 }
-export async function readDashboard(id:string,key:string) {
+export type Selection={scope?:string;stay?:string;revision?:string};
+export function stayIndex(query:Selection,revision:string|undefined,stays:{ferry?:unknown}[]){
+  if(query.stay===undefined && query.revision===undefined)return undefined;
+  if(!revision || query.revision!==revision || typeof query.stay!=="string" || !/^(0|[1-9]\d?)$/.test(query.stay))notFound();
+  const index=Number(query.stay);
+  if(!stays[index] || stays[index].ferry)notFound();
+  return index;
+}
+export async function readDashboard(id:string,key:string,view="overview") {
   await requireOperator();
   const tour=await db.tour.findUnique({where:{id},select:{
     id:true,title:true,tourCode:true,duration:true,destinations:true,itinerary:true,overviewItinerary:true,
@@ -24,7 +32,7 @@ export async function readDashboard(id:string,key:string) {
   const scope=resolveScope(key,tour.departureDates,tour.bookings);
   if(!scope)notFound();
   const where=recordFilter(id,scope);
-  const [groups,masses,payables,files]=await Promise.all([
+  const [groups,masses,payables,files,financeTitles,offerRecords]=await Promise.all([
     scope.ids.length?db.booking.findMany({
       where:{id:{in:scope.ids},tourId:id,departureDateId:scope.departure,status:{notIn:["CANCELLED","WAITLIST"]}},
       orderBy:{bookingNumber:"asc"},select:{
@@ -42,7 +50,13 @@ export async function readDashboard(id:string,key:string) {
     db.supplierPayable.findMany({where:{...where,approvalStatus:"APPROVED",cancelledAt:null,
       paymentStatus:{in:["UNPAID","PARTIALLY_PAID","OVERDUE"]},balance:{gt:0}},
       orderBy:{dueDate:"asc"},select:{id:true,title:true,dueDate:true,currency:true,balance:true}}),
-    db.financeDocument.count({where})
+    db.financeDocument.count({where}),
+    view==="finance"?db.financeDocument.findMany({where,orderBy:[{createdAt:"desc"},{id:"asc"}],take:20,
+      select:{title:true,type:true,documentDate:true}}):[],
+    scope.key==="tour" && ["overview","hotels","services"].includes(view)?db.supplierCommercialEvidence.count({
+      where:{OR:[{hotelInquiry:{tourId:id},manualHotelTourId:null},{manualHotelTourId:id,hotelInquiryId:null},
+        {manualHotelTourId:id,hotelInquiry:{tourId:id}}],acceptanceStatus:{notIn:["SUPERSEDED","REJECTED"]}}
+    }):null
   ]);
   if(groups.length!==scope.ids.length)notFound();
   // Read only counts for identity and room coverage, never passenger details.
@@ -73,7 +87,8 @@ export async function readDashboard(id:string,key:string) {
         ...(b.roomingListDeadline&&!c?.roomingList?[{date:iso(b.roomingListDeadline),label:"Rooming list review"}]:[])]
     };
   });
-  const stays=readHotelProcurementSchedule(tour.hotelProcurementSchedule)?.stays;
+  const schedule=readHotelProcurementSchedule(tour.hotelProcurementSchedule);
+  const stays=schedule?.stays;
   const deadlines=[
     ...bookings.flatMap(b=>b.deadlines.map(d=>({...d,label:b.reference+" · "+d.label,href:"/admin/bookings/"+encodeURIComponent(b.id)}))),
     ...payables.flatMap(p=>p.dueDate?[{date:iso(p.dueDate),label:"Supplier payment · "+p.title,href:"/admin/supplier-payables/"+encodeURIComponent(p.id)}]:[]),
@@ -82,6 +97,7 @@ export async function readDashboard(id:string,key:string) {
     brochure:safeBrochure(tour.brochureUrl),massIncluded:tour.massIncluded,source,plan,scope,today,bookings,deadlines,
     departures:tour.departureDates.map(d=>({...d,date:iso(d.date)})),
     privateGroups:tour.bookings.filter(b=>!b.departureDateId).map(b=>({id:b.id,reference:b.bookingReference,date:iso(b.travelStartDateSnapshot??b.departureDateSnapshot)})),
+    revision:schedule?.revision,offerRecords,financeTitles:financeTitles.map(f=>({...f,documentDate:iso(f.documentDate)})),
     stays:stays??[],badSchedule:!!tour.hotelProcurementSchedule&&!stays,inquiries:tour._count.hotelInquiries,
     masses:masses.map(m=>({...m,massDate:iso(m.massDate)})),files,
     payables:payables.map(p=>({...p,balance:p.balance.toFixed(2),dueDate:iso(p.dueDate)}))};

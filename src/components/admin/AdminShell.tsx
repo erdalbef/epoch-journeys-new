@@ -322,7 +322,7 @@ function AdminNav({
                             ? "justify-center px-2"
                             : "gap-3 px-3",
                           active
-                            ? "bg-white text-[#001F3F] shadow-sm"
+                            ? (item.href==="/admin/epoch-ai"?"bg-violet-700 text-white shadow-sm":"bg-blue-700 text-white shadow-sm")
                             : "text-slate-300 hover:bg-white/10 hover:text-white",
                         )}
                       >
@@ -330,7 +330,7 @@ function AdminNav({
                           className={cn(
                             "h-[18px] w-[18px] shrink-0",
                             active
-                              ? "text-[#8B0000]"
+                              ? "text-white"
                               : "text-slate-400 group-hover:text-white",
                           )}
                         />
@@ -577,12 +577,12 @@ export function AdminShell({
     "A";
 
   return (
-    <div className="min-h-screen bg-[#f6f7f9] text-slate-900">
+    <div className="min-h-screen bg-[#f3f6fb] text-slate-900">
       {/* DESKTOP SIDEBAR */}
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden border-r border-white/10 bg-[#001F3F] text-white shadow-xl transition-[width] duration-200 lg:flex lg:flex-col",
+          "fixed inset-y-0 left-0 z-40 hidden border-r border-white/10 bg-gradient-to-b from-[#112950] to-[#07152e] text-white shadow-xl transition-[width] duration-200 lg:flex lg:flex-col",
           collapsed
             ? "w-[84px]"
             : "w-[264px]",
@@ -616,7 +616,7 @@ export function AdminShell({
 
             {!collapsed && (
               <div className="min-w-0">
-                <p className="truncate text-[10px] font-bold uppercase tracking-[0.2em] text-red-200">
+                <p className="truncate text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">
                   Epoch Journeys
                 </p>
 
@@ -686,7 +686,7 @@ export function AdminShell({
             className="absolute inset-0 bg-slate-950/35 backdrop-blur-[2px]"
           />
 
-          <aside className="relative flex h-full w-[min(88vw,320px)] flex-col bg-[#001F3F] text-white shadow-2xl">
+          <aside className="relative flex h-full w-[min(88vw,320px)] flex-col bg-gradient-to-b from-[#112950] to-[#07152e] text-white shadow-2xl">
             <div className="flex h-[76px] items-center justify-between border-b border-white/10 px-5">
               <Link
                 href="/admin/dashboard"
@@ -712,7 +712,7 @@ export function AdminShell({
                 </div>
 
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-200">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">
                     Epoch Journeys
                   </p>
 

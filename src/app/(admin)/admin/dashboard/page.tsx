@@ -352,7 +352,7 @@ export default async function AdminDashboardPage() {
     <div className="mx-auto max-w-[1600px] space-y-8 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
       <section aria-labelledby="executive-dashboard-title" className="overflow-hidden rounded-[1.75rem] border border-[#203D5E] bg-[#0B1F3A] text-white shadow-lg">
         <div className="grid gap-0 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,.9fr)]">
-          <div className="flex flex-col justify-center bg-gradient-to-br from-[#122D4C] to-[#0B1F3A] p-6 sm:p-8">
+          <div className="flex flex-col justify-center bg-gradient-to-br from-[#122f62] via-[#18448a] to-[#087089] p-6 sm:p-8">
             <div className="mb-5 flex items-center gap-3">
               <span className="h-7 w-1 rounded-full bg-[#D1AD63]" aria-hidden="true" />
               <span className="text-xs font-semibold uppercase tracking-[0.22em] text-[#E4C37C]">Epoch Journeys</span>
@@ -363,13 +363,14 @@ export default async function AdminDashboardPage() {
             </p>
             <p className="mt-2 text-sm text-slate-300">{shortDate(now)} · Business and operational overview</p>
             <div className="mt-7 flex flex-wrap gap-2">
+              <Link href="/admin/operations" className={actionButtonClass("secondary") + " focus-visible:ring-2 focus-visible:ring-white"}>Tour Operations</Link>
               <Link href="/admin/quotes/new" className={actionButtonClass("review") + " focus-visible:ring-2 focus-visible:ring-white"}>Create Quote <ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>
               <Link href="/admin/tours/create" className={actionButtonClass("review") + " focus-visible:ring-2 focus-visible:ring-white"}>Add Tour</Link>
             </div>
           </div>
 
-          <div className="border-t border-white/10 bg-[#132C49] p-5 sm:p-6 xl:border-l xl:border-t-0">
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-[#46607A] bg-[#10263F] p-5 sm:p-6">
+          <div className="border-t border-white/10 bg-gradient-to-br from-[#193478] to-[#562ca1] p-5 sm:p-6 xl:border-l xl:border-t-0">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-white/20 bg-indigo-950/40 p-5 sm:p-6">
               <div>
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#927442] bg-[#26394D] text-[#E4C37C]">
