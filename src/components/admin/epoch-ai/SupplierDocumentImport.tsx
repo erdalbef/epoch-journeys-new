@@ -1,11 +1,12 @@
 "use client";
 
 import QuickSupplierRegistration from "./QuickSupplierRegistration";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { actionButtonClass as button } from "@/components/shared/button/actionButtonStyles";
-import { readHotelOfferResponse, validateHotelOfferAttachment } from "@/lib/epoch-ai/receivedHotelOffer";
+import {checkOfferFiles,extensions,MB} from "@/lib/epoch-ai/offerFiles";
+import {post} from "./offerUpload";
 import {
   dates, differences, empty, fields, hotelOnly, kinds, labels, scheduleRows, validateImport, warnings,
   type Draft, type Field, type ImportStay, type Prior, type SupplierChoice,
@@ -18,14 +19,8 @@ const input="mt-1 block w-full rounded-md border border-slate-300 bg-white p-2 t
 const compact:Field[]=["supplierName","city","subject","received","service","start","end","currency","reference"];
 const commercial:Field[]=["rates","taxes","payment","cancellation","validity","other"];
 const title=(s:SupplierChoice)=>[s.name,s.type.replaceAll("_"," "),s.city,s.country,s.status].filter(Boolean).join(" · ");
-async function post<T>(action:string,data:Record<string,string>,file?:File|null){
-  const form=new FormData();
-  form.set("action",action);
-  for(const [k,v] of Object.entries(data))form.set(k,v);
-  if(file)form.set("file",file);
-  const response=await fetch("/api/admin/epoch-ai/supplier-import",{method:"POST",body:form,cache:"no-store"});
-  return readHotelOfferResponse<T>(response,"Check supplier history before retrying.");
-}
+type Receipt={sources:string[];fingerprint:string};
+type Analysis=Receipt & {draft:Draft;clipped:boolean;issues:string[]};
 export default function SupplierDocumentImport({supplierId,scope}:Props){
   const router=useRouter();
   const [open,setOpen]=useState(false);
@@ -33,8 +28,10 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
   const [error,setError]=useState("");
   const [saved,setSaved]=useState("");
   const [savedId,setSavedId]=useState("");
-  const fileInput=useRef<HTMLInputElement>(null);
-  const [file,setFile]=useState<File|null>(null);
+  const [receipt,setReceipt]=useState<Receipt|null>(null);
+  const [issues,setIssues]=useState<string[]>([]);
+  const [files,setFiles]=useState<File[]>([]);
+
   const [body,setBody]=useState("");
   const [draft,setDraft]=useState<Draft|null>(null);
   const [clipped,setClipped]=useState(false);
@@ -64,10 +61,12 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
     setMatches(result.suppliers);
   }
   async function prepare(ai:boolean){
-    validateHotelOfferAttachment(file);
+    const error=checkOfferFiles(files);
+    if(error)throw new Error(error);
     if(!supplierId){setSelected(null);setPrior(undefined);}
-    const result=ai?await post<{draft:Draft;clipped:boolean}>("analyze",{body,confirmation:"ANALYZE_SOURCE"},file):
-      {draft:{...empty,kind:"",payments:[],supplierName:supplierId?supplier?.name||"":"",city:supplierId?supplier?.city||"":"",start:scope?.stay[1]||"",end:scope?.stay[2]||""} as Draft,clipped:false};
+    const result:Analysis=ai?await post<Analysis>("analyze",{body,confirmation:"ANALYZE_SOURCE"},files):
+      {...await post<Receipt>("inspect",{body,confirmation:"INSPECT_ONLY"},files),issues:[],draft:{...empty,kind:"",payments:[],supplierName:supplierId?supplier?.name||"":"",city:supplierId?supplier?.city||"":"",start:scope?.stay[1]||"",end:scope?.stay[2]||""} as Draft,clipped:false};
+    setReceipt({sources:result.sources,fingerprint:result.fingerprint});setIssues(result.issues);
     setDraft(result.draft);setClipped(result.clipped);
     if(!supplierId){
       setQ(result.draft.supplierName);
@@ -85,15 +84,15 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
       <textarea {...props} rows={key==="rates"?3:2}/>:<input {...props} type={dates.includes(key)?"date":"text"}/>}</label>;
   }
   async function save(){
-    if(!checked||!draft||!supplier||problem)return;
+    if(!checked||!draft||!supplier||problem||!receipt)return;
     const result=await post<{contractId?:string;payments:number}>("save",{
-      body,draft:JSON.stringify(draft),supplierId:supplier.id,reviewedSupplier:JSON.stringify(supplier),
+      body,fingerprint:receipt.fingerprint,draft:JSON.stringify(draft),supplierId:supplier.id,reviewedSupplier:JSON.stringify(supplier),
       prior:prior?.key||"",stamp:prior?.stamp||"",...(scope?{scope:JSON.stringify(scope)}:{}),
       confirmation:"SAVE_REVIEWED_SUPPLIER_DOCUMENT",
-    },file);
+    },files);
     setSavedId(supplier.id);
     setSaved(result.contractId?"Draft contract saved with "+result.payments+" scheduled payments.":"Offer saved for "+supplier.name+".");
-    setFile(null);setBody("");setDraft(null);setPrior(undefined);setSelected(null);setMatches([]);setOpen(false);
+    setFiles([]);setReceipt(null);setIssues([]);setBody("");setDraft(null);setPrior(undefined);setSelected(null);setMatches([]);setOpen(false);
     router.refresh();
   }
   return <section className="space-y-3 text-sm text-slate-900">
@@ -105,21 +104,41 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
     {open && <fieldset disabled={!!busy} className="min-w-0 space-y-4 rounded-xl border bg-white p-4">
       {scope && <p className="font-semibold">Hotel stay · {scope.stay.join(" · ")}</p>}
       {!draft?<div className="space-y-3">
-        <label className="block font-medium">Supplier document (PDF or DOCX, up to 4 MB)
-          <input ref={fileInput} className={input} type="file" accept=".pdf,.docx" onChange={e=>{setError("");setFile(e.target.files?.[0]??null);}}/></label>
-        {file && <p>Selected file · {file.name} <button type="button" className={button("secondary")} onClick={()=>{setFile(null);if(fileInput.current)fileInput.current.value="";}}>Remove</button></p>}
-        <label className="block font-medium">Paste the email, with or without an attachment
-          <textarea className={input} rows={5} maxLength={32000} value={body} onChange={e=>setBody(e.target.value)}/></label>
-        <p>AI analysis sends this content to OpenAI and may incur charges. Remove unrelated personal and bank details. Manual review skips AI.</p>
+        <div className="space-y-3 rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-sky-50 p-4">
+          <h3 className="font-bold text-indigo-950">One supplier · One offer</h3>
+          <label className="block font-medium">Paste the supplier’s email
+            <textarea className={input} placeholder="Paste rates, inclusions and the original message here…" rows={5} maxLength={32000} value={body} onChange={e=>setBody(e.target.value)}/></label>
+          <label className="block font-medium">Add contracts, rates and conditions
+            <input className={input+" file:mr-3 file:rounded-md file:bg-blue-700 file:px-3 file:py-2 file:text-white"} type="file" multiple accept={extensions} onChange={e=>{
+              const next=[...files,...Array.from(e.currentTarget.files??[])];
+              e.currentTarget.value="";
+              const message=checkOfferFiles(next);
+              setError(message);if(!message)setFiles(next);
+            }}/></label>
+          <p>PDF, DOCX, XLSX, plain-text EML or ZIP · Up to 10 documents, 20 MB each and 50 MB total after opening ZIPs. For formatted emails, paste the text and attach files separately.</p>
+          {files.map((f,i)=><div key={f.name} className="flex items-center justify-between gap-2 rounded-lg bg-white p-2">
+            <span className="break-all">{f.name} · {(f.size/MB).toFixed(2)} MB</span>
+            <button type="button" className={button("secondary")} onClick={()=>{setFiles(files.filter((_,j)=>j!==i));setError("");}}>Remove</button></div>)}
+          <p className="text-xs text-slate-700">Large uploads use encrypted temporary private storage. Review manually checks the files without sending them to AI. Analysis sends the email and document contents, including ZIP members, to OpenAI and may incur charges. Remove unrelated personal and bank details first.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={!file && !body.trim()} type="button" className={button("review")} onClick={()=>void run("Analyzing",()=>prepare(true))}>Analyze with Epoch AI</button>
-          <button disabled={!file && !body.trim()} type="button" className={button("secondary")} onClick={()=>void run("Preparing",()=>prepare(false))}>Review manually</button>
+          <button disabled={!files.length && !body.trim()} type="button" className={button("review")} onClick={()=>void run("Analyzing",()=>prepare(true))}>Analyze with Epoch AI</button>
+          <button disabled={!files.length && !body.trim()} type="button" className={button("secondary")} onClick={()=>void run("Preparing",()=>prepare(false))}>Review manually</button>
         </div>
       </div>:<>
-        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Review · {file?.name||"Email"}</strong>
+        <div className="flex flex-wrap items-center justify-between gap-2"><strong>Review · {receipt?.sources.length||0} documents{body.trim()?" + email":""}</strong>
           <button type="button" className={button("secondary")} onClick={()=>{setDraft(null);setChecked(false);setError("");}}>Change source and reset draft</button></div>
         {body && <details><summary className="cursor-pointer">Original email</summary><p className="whitespace-pre-wrap break-words">{body}</p></details>}
-        {clipped && <p role="alert" className="text-amber-900">Only part of the Word document was analyzed. Check the rest in the original.</p>}
+        <div className="rounded-lg border border-sky-200 bg-sky-50 p-3">
+          <strong>Source documents</strong>
+          {body.trim()&&<p>E · Pasted email</p>}
+          {receipt?.sources.map((name,i)=><p key={name} className="break-all">S{i+1} · {name}</p>)}
+          {!!files.length&&<p className="mt-1 text-xs">After approval, multiple files are kept together in a private ZIP. Uploaded ZIPs are rebuilt from checked documents.</p>}
+          <p className="text-xs">Check dates, currency, rate units and source references. Review alternative terms before saving.</p>
+        </div>
+        {issues.map(note=><p key={note} role="alert" className="rounded-lg bg-amber-50 p-2 text-amber-950">{note}</p>)}
+        {scope&&!draft.doubleTwin&&!draft.single&&!draft.rates&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-950">No room price identified. If this is a conditions sheet, add the pricing email before recording a hotel offer.</p>}
+        {clipped && <p role="alert" className="text-amber-900">Some document text exceeded the analysis limit. Check the rest in the original.</p>}
         {!supplierId && <div className="space-y-2">
           <label className="block font-medium">Find the supplier in CRM<input className={input} value={q} onChange={e=>{setQ(e.target.value);setChecked(false);setMatches([]);setSelected(null);setPrior(undefined);}}/></label>
           <button type="button" className={button("review")} onClick={()=>void run("Searching",()=>search(q))}>Search</button>
@@ -191,7 +210,7 @@ export default function SupplierDocumentImport({supplierId,scope}:Props){
         {flags.map((v,i)=><p className="text-amber-900" key={i}>{v}</p>)}
         {problem && <p className="font-medium text-amber-900">{problem}</p>}
         {supplier && <><p>{draft.kind==="OFFER"?"Save the offer for review.":"Save a draft with "+scheduleRows(draft).length+" dated payments and a 14-day warning setting."} Rates and cancellation dates stay in the evidence. No acceptance, booking, email or payment.</p>
-          <label className="block font-medium"><input type="checkbox" disabled={!!problem} checked={checked} onChange={e=>setChecked(e.target.checked)}/> I verified the original, supplier and terms for {supplier.name}.</label>
+          <label className="block font-medium"><input type="checkbox" disabled={!!problem} checked={checked} onChange={e=>setChecked(e.target.checked)}/> I checked all original sources, resolved missing or conflicting terms and verified the supplier and rates for {supplier.name}.</label>
           <button type="button" className={button("confirm")} disabled={!checked||!!problem} onClick={()=>void run("Saving",save)}>Approve and save {draft.kind==="OFFER"?"offer":"draft"}</button></>}
       </div>}
       {busy && <p role="status">{busy}…</p>}

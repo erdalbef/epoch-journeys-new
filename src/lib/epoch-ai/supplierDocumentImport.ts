@@ -66,6 +66,8 @@ export function validateImport(d:Draft, hotel:boolean, scope:ImportStay|null, pr
   if(!hotel && hotelOnly.some(k=>d[k]))return "Clear the hotel terms or select the correct hotel.";
   if(scope && (!hotel || d.start!==scope.stay[1] || d.end!==scope.stay[2]))
     return "Check the hotel and stay dates against the selected tour. Use Supplier CRM for a general agreement.";
+  if(scope&&d.kind==="OFFER"&&![d.rates,d.doubleTwin,d.single,d.triple].some(rate=>/\d/.test(rate)))
+    return "Add the hotel rate email or a priced offer before saving this stay. Conditions alone do not establish a room price.";
   if(d.payments.some(p=>p.amount) && !d.currency)return "Confirm the currency for payment amounts.";
   if(!d.rates && !d.payment && !d.cancellation && !d.other && !d.payments.length && !hotelOnly.some(k=>d[k]))
     return "Record the commercial terms or describe the amendment.";

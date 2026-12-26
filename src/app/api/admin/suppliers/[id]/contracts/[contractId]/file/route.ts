@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import {
-  MAX_CONTRACT_DOWNLOAD_BYTES,
+  MAX_CONTRACT_DOWNLOAD_BYTES, MAX_SUPPLIER_BUNDLE_BYTES,
   readSupplierContractFile,
 } from "@/lib/storage/supplierContractFileStorage";
 
@@ -76,7 +76,7 @@ export async function GET(
 
     if (
       contract.fileSize !== null &&
-      contract.fileSize > MAX_CONTRACT_DOWNLOAD_BYTES
+      contract.fileSize > (contract.originalFileName==="supplier-documents.zip" && contract.mimeType==="application/zip" ? MAX_SUPPLIER_BUNDLE_BYTES : MAX_CONTRACT_DOWNLOAD_BYTES)
     ) {
       return reply("Contract exceeds the supported download size.", 413);
     }

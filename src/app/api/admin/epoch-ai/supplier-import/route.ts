@@ -11,7 +11,10 @@ import { saveSupplierContractFile } from "@/lib/storage/supplierContractFileStor
 import { maxHotelOfferRequestSize } from "@/lib/epoch-ai/receivedHotelOffer";
 import { readHotelProcurementSchedule } from "@/lib/epoch-ai/hotelProcurementSchedule";
 import { draftSchema, hotelTerms, id, scheduleRows, staySchema, validateImport } from "@/lib/epoch-ai/supplierDocumentImport";
-import { actorFields, ensure, extract, history, ImportError, parse, previous, source } from "@/lib/epoch-ai/supplierImportServer";
+import { actorFields, ensure, extract, history, ImportError, parse, previous } from "@/lib/epoch-ai/supplierImportServer";
+
+import {offerBundle} from "@/lib/epoch-ai/offerBundle";
+import {issueStage,readStaging} from "@/lib/epoch-ai/offerStaging";
 
 export const runtime="nodejs";
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -22,17 +25,27 @@ export async function POST(request:Request){
   if(request.headers.get("origin")!==new URL(request.url).origin)return reply({error:"Same origin required."},403);
   const actorId=(await getServerSession(authOptions))?.user?.id;
   if(!actorId)return reply({error:"Admin identity required."},403);
-  if(!await isRequestWithinLimit(request,maxHotelOfferRequestSize))return reply({error:"Use one file up to 4 MB."},413);
+  if(!await isRequestWithinLimit(request,maxHotelOfferRequestSize))return reply({error:"Direct upload too large. Reopen the importer and select the files again to use private upload."},413);
   let stored=false;
   try{
     const f=await request.formData().catch(()=>null);
     ensure(f,"Invalid form.");
     const value=(k:string)=>typeof f.get(k)==="string"?String(f.get(k)):"";
     const action=value("action");
-    if(action==="analyze"){
-      ensure(value("confirmation")==="ANALYZE_SOURCE","Confirm analysis first.");
+    if(action==="stage"||action==="discard"){
+      ensure(value("confirmation")==="PRIVATE_TEMPORARY_UPLOAD","Confirm temporary upload.");
+      if(!checkRateLimit("supplier-stage:"+actorId,80,600000).allowed)return reply({error:"Please wait before uploading again."},429);
+      if(action==="discard"){await readStaging(actorId,value("staged"),true);return reply({removed:true});}
+      ensure(process.env.BLOB_READ_WRITE_TOKEN?.trim(),"Large uploads require the private Blob upload token. No files were sent.");
+      return reply(await issueStage(actorId,Number(value("size"))));
+    }
+    if(action==="analyze"||action==="inspect"){
+      ensure(value("confirmation")===(action==="inspect"?"INSPECT_ONLY":"ANALYZE_SOURCE"),"Confirm analysis first.");
       if(!checkRateLimit("supplier-analysis:"+actorId,6,600000).allowed)return reply({error:"Please wait before analyzing again."},429);
-      return reply(await extract(await source(f)));
+      const data=await offerBundle(f,actorId);
+      const info={fingerprint:data.reviewId,sources:data.manifest.map(m=>m.name)};
+      if(action==="inspect")return reply(info);
+      return reply({...info,...await extract(data)});
     }
     if(action==="search"){
       const q=value("q").trim().slice(0,150);
@@ -70,8 +83,11 @@ export async function POST(request:Request){
     ensure(!prior || prior.stamp===value("stamp"),"The earlier record changed. Review it again.");
     const error=validateImport(d,supplier.type==="HOTEL",scope,prior);
     ensure(!error,error);
-    const {file,body,fingerprint}=await source(f);
-    const same={supplierId,sourceFingerprint:fingerprint};
+    const {file,body,fingerprint,reviewId,manifest}=await offerBundle(f,actorId,true);
+    if(f.has("fingerprint")||manifest.length>1||file?.type==="application/zip"||f.has("staged"))
+      ensure(value("fingerprint")===reviewId,"Source changed. Review the documents again.");
+    const legacy=manifest.length===1&&body.trim()?manifest[0].sha256:null;
+    const same={supplierId,OR:[{sourceFingerprint:fingerprint},...(legacy?[{sourceFingerprint:legacy,sourceBody:body}]:[])]};
     const existing=()=>db.supplierCommercialEvidence.findFirst({where:same,select:{id:true}});
     if(await existing())return reply({error:"This source is already recorded for this supplier. Check the history."},409);
     const contract=d.kind!=="OFFER";
@@ -122,7 +138,7 @@ export async function POST(request:Request){
       const manual=scope && !contract?{manualHotelTourId:scope.tourId,manualHotelStayKey:JSON.stringify(scope.stay)}:null;
       const latest=manual?await tx.supplierCommercialEvidence.findFirst({where:{supplierId,...manual},orderBy:{version:"desc"},select:{id:true,version:true}}):null;
       const evidence=await tx.supplierCommercialEvidence.create({data:{
-        ...same,...manual,contractId:created?.id,sourceDocumentId:documentId,sourceDate,
+        supplierId,sourceFingerprint:fingerprint,...manual,contractId:created?.id,sourceDocumentId:documentId,sourceDate,
         sourceType:contract?"FORMAL_CONTRACT":file?"QUOTATION_ATTACHMENT":"EMAIL_BODY",
         sourceSender:d.sender||null,sourceSubject:d.subject,sourceMessageId:d.messageId||null,
         sourceReference:d.reference||d.messageId||d.subject,sourceBody:body.trim()?body:null,
@@ -131,7 +147,7 @@ export async function POST(request:Request){
         scopeDescription:d.service,validFrom,validTo,currency,reviewedTerms:manual?hotelTerms(d):d,
         recordedById:actorId,reviewedById:actorId,reviewedAt:new Date(),reviewStatus:"TERMS_VERIFIED",acceptanceStatus:"NOT_ESTABLISHED",
         events:{create:{actorId,eventType:"SUPPLIER_DOCUMENT_IMPORTED",newStatus:"TERMS_VERIFIED",
-          detail:JSON.stringify({draft:d,scope,comparedWith:key||null,stamp:prior?.stamp,supplier,filename:file?.name})}},
+          detail:JSON.stringify({draft:d,scope,comparedWith:key||null,stamp:prior?.stamp,supplier,filename:file?.name,manifest})}},
       },select:{id:true}});
       return {id:evidence.id,contractId:created?.id,payments:contract?rows.length:0};
     });

@@ -21,6 +21,8 @@ export type SavedSupplierContractFile = {
 
 export const MAX_CONTRACT_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 
+// Only bundles rebuilt by the importer have the larger download allowance.
+export const MAX_SUPPLIER_BUNDLE_BYTES=51*1024*1024;
 function validSupplierId(id: string) {
   return id.length >= 1 && id.length <= 100 && !/[^a-zA-Z0-9_-]/.test(id);
 }
@@ -53,7 +55,8 @@ export async function saveSupplierContractFile({
   if (!validSupplierId(supplierId) || !validFileName(safeFileName)) {
     throw new Error("Invalid supplier contract storage name.");
   }
-  if (!file.size || file.size > MAX_CONTRACT_DOWNLOAD_BYTES) {
+  const limit=safeFileName==="supplier-documents.zip"&&file.type==="application/zip"?MAX_SUPPLIER_BUNDLE_BYTES:MAX_CONTRACT_DOWNLOAD_BYTES;
+  if (!file.size || file.size > limit) {
     throw new Error("Invalid supplier contract file size.");
   }
   // Fail closed in every environment. Never save confidential files under public/.
@@ -85,6 +88,7 @@ export async function saveSupplierContractFile({
 // unknown commit outcome. Retain private objects for controlled reconciliation.
 export async function readSupplierContractFile(storagePath: string, supplierId: string): Promise<Buffer> {
   const expectedPath = privateContractPath(storagePath, supplierId);
+  const limit=expectedPath.endsWith("-supplier-documents.zip")?MAX_SUPPLIER_BUNDLE_BYTES:MAX_CONTRACT_DOWNLOAD_BYTES;
   const result = await get(storagePath, {
     access: "private",
     useCache: false,
@@ -98,12 +102,12 @@ export async function readSupplierContractFile(storagePath: string, supplierId: 
     result.blob?.pathname !== expectedPath ||
     typeof result.blob.size !== "number" ||
     !Number.isSafeInteger(result.blob.size) ||
-    result.blob.size < 1 || result.blob.size > MAX_CONTRACT_DOWNLOAD_BYTES
+    result.blob.size < 1 || result.blob.size > limit
   ) {
     await result.stream.cancel().catch(() => undefined);
     throw new Error("Private contract metadata could not be verified.");
   }
-  const bytes = Buffer.from(await readBoundedStream(result.stream, MAX_CONTRACT_DOWNLOAD_BYTES));
+  const bytes = Buffer.from(await readBoundedStream(result.stream, limit));
   if (bytes.length !== result.blob.size) throw new Error("Stored contract size changed.");
   return bytes;
 }

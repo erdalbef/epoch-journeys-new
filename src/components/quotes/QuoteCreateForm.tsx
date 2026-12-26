@@ -1,5 +1,7 @@
 "use client";
 
+import DmcPackagePanel from "./create/DmcPackagePanel";
+import { dmcRate, matchesGroup, packageTotal, singleExtra } from "@/lib/quotes/dmcPackage";
 import { actionButtonClass } from "@/components/shared/button/actionButtonStyles";
 import { calculateNetGroupPricing } from "@/lib/quotes/netGroupPricing";
 import type { QuoteRequestHandoff } from "@/lib/quotes/quoteRequestHandoff";
@@ -1181,7 +1183,7 @@ function calculateSellingPricesForPax(
       freePassengers,
 
       hotelSinglePerPayingPax:
-        hotelSinglePerPerson,
+        hotelSinglePerPerson + singleExtra(args.operationalCostRows),
 
       hotelDoubleTwinPerPayingPax:
         hotelDoubleTwinPerPerson,
@@ -1332,6 +1334,7 @@ function normalizeSavedOperationalRow(
       : "DAILY";
 
   return {
+    dmc: dmcRate.safeParse(row.dmc).data,
     supplierOperationalRate: readOperationalRateSource(row.supplierOperationalRate),
     label:
       typeof row.label ===
@@ -3190,7 +3193,7 @@ export default function QuoteCreateForm({
           : 0;
 
       const singleNetCost =
-        fixedSinglePerPerson +
+        fixedSinglePerPerson + singleExtra(pricedOperationalCostRows) +
         fixedCostPerPerson +
         operationalPerPerson +
         leaderAllowancePerPayingPassenger +
@@ -3412,7 +3415,30 @@ export default function QuoteCreateForm({
     Math.round(exactGroupPrices.doubleTwinSellingPrice),
     selectedPaxPricingRow?.manualDoubleTwinPrice ?? 0,
   );
-  const activeTriplePrice = getActivePrice(
+  const packageRows=pricedOperationalCostRows.filter(r=>r.dmc);
+  const packageRow=packageRows[0];
+  const dmc=packageRow?.dmc;
+  const dmcGroup={tour:tourId||"",start:group.startDate||"",end:group.endDate||"",currency,
+    paying:group.totalPassengers,complimentary:calculations.freePassengers};
+  const dmcError=dmc&&(!matchesGroup(dmc,dmcGroup)||packageRows.length!==1||
+    packageRow.scope!=="CORE"||packageRow.costMode!=="TOTAL"||packageRow.pricingBasis!=="GROUP_TOTAL"||
+    packageRow.category!=="ADDITIONAL_SERVICE"||packageRow.totalContractCost!==packageTotal(dmc)||
+    operationalCoreActualTotal(packageRow,calculations.payingPassengers,calculations.freePassengers)!==packageTotal(dmc))
+    ?"The DMC package no longer matches this tour, dates, currency, group or costs. Remove it and review the rate again.":"";
+  const extraRows=pricedOperationalCostRows.filter(r=>!r.dmc);
+  const extraCosts=[
+    ...hotels.filter(h=>h.stayType==="CORE"&&(h.supplierRateId||h.doubleTwinPerPerson||h.singlePerPerson)).map(h=>h.hotelName||h.destination||"Hotel"),
+    ...fixedCostRows.filter(r=>r.unitCost>0).map(r=>r.label||r.category),
+    ...extraRows.filter(r=>operationalCoreActualTotal(r,calculations.payingPassengers,calculations.freePassengers)>0).map(r=>r.label||r.category),
+  ];
+  const [packageReview,setPackageReview]=useState("");
+  const reviewKey=dmc?JSON.stringify([dmc,dmcGroup,hotels,fixedCostRows,extraRows,complimentarySetup,pricing,activeSinglePrice,activeDoubleTwinPrice]):"";
+  const needsPackageReview=!!dmc&&packageReview!==reviewKey;
+  const packageWarning=dmcError||(needsPackageReview?"Review DMC inclusions, extra costs and the agency prices before saving.":"");
+  const groupTier={...(selectedPaxPricingRow??createEmptyPaxPricingRow(calculations.payingPassengers)),
+    calculatedDoubleTwinPrice:Math.round(exactGroupPrices.doubleTwinSellingPrice),
+    calculatedSinglePrice:Math.round(exactGroupPrices.singleSellingPrice),calculatedTriplePrice:0,manualTriplePrice:0};
+  const activeTriplePrice = dmc?0:getActivePrice(
     pricingMode,
     Math.round(exactGroupPrices.tripleSellingPrice),
     selectedPaxPricingRow?.manualTriplePrice ?? 0,
@@ -3552,6 +3578,8 @@ export default function QuoteCreateForm({
     reconciles:groupFinancialSummary.reconciles, belowCost:groupFinancialSummary.projectedProfit<0,
     hasPrice:activeDoubleTwinPrice>0 && activeSinglePrice>0,
   });
+
+  if(packageWarning)reviewItems.unshift({stage:dmcError?"services":"review",message:packageWarning});
 
   function applyEpochQuotePreparation(
     rows: PreparedQuoteHotel[],
@@ -3872,6 +3900,7 @@ export default function QuoteCreateForm({
   }
 
   async function onSubmit() {
+    if(packageWarning){toast.error(packageWarning);return;}
     if (sourceRequest && group.totalPassengers < 1) {
       toast.error("Enter the number of paying pilgrims before saving.");
       return;
@@ -4390,7 +4419,7 @@ export default function QuoteCreateForm({
         pricingMode,
 
         paxPricingRows:
-          paxPricingRows
+          (dmc?[groupTier]:paxPricingRows)
             .filter(
               (row) =>
                 row.paxCount >
@@ -4575,6 +4604,7 @@ export default function QuoteCreateForm({
         operationalCostRows:
           pricedOperationalCostRows.map(
             (row) => ({
+              ...(row.dmc ? {dmc:row.dmc} : {}),
               supplierOperationalRate: row.supplierOperationalRate ?? null,
               label:
                 row.label,
@@ -5148,6 +5178,17 @@ export default function QuoteCreateForm({
 
       </>,
       services:<>
+      <DmcPackagePanel key={JSON.stringify([dmcGroup,dmc])} current={dmc} group={dmcGroup}
+        error={dmcError} extraCosts={extraCosts} remove={()=>{
+          setPackageReview("");
+          setOperationalCostRows(rows=>rows.filter(r=>!r.dmc));
+        }} apply={rate=>{
+          setPackageReview("");
+          setOperationalCostRows(rows=>rows.some(r=>r.dmc)?rows:[...rows,{
+            ...createEmptyOperationalCostRow(),category:"ADDITIONAL_SERVICE",label:"DMC package · "+rate.reference,
+            dmc:rate,totalContractCost:packageTotal(rate)
+          }]);
+        }}/>
       <FixedCostsSection
         rows={fixedCostRows}
         mealQuantityCheck={mealQuantityCheck}
@@ -5166,7 +5207,7 @@ export default function QuoteCreateForm({
       />
 
       <OperationalCostsSection
-        rows={pricedOperationalCostRows}
+        rows={extraRows}
         quoteDates={{startDate: group.startDate, endDate: group.endDate}}
         totalTravelers={calculations.totalTravelers}
         onAddAdditionalService={addAdditionalOperationalService}
@@ -5185,12 +5226,8 @@ export default function QuoteCreateForm({
         onAddRow={
           addOperationalCostRow
         }
-        onRemoveRow={
-          removeOperationalCostRow
-        }
-        onUpdateRow={
-          updateOperationalCostRow
-        }
+        onRemoveRow={index=>removeOperationalCostRow(pricedOperationalCostRows.indexOf(extraRows[index]))}
+        onUpdateRow={(index,patch)=>updateOperationalCostRow(pricedOperationalCostRows.indexOf(extraRows[index]),patch)}
         rowTotal={(row) =>
           operationalDisplayTotal(
             row,
@@ -5210,8 +5247,7 @@ export default function QuoteCreateForm({
             : 0
         }
         sectionTotal={
-          calculations
-            .baseOperationalTotal
+          calculations.baseOperationalTotal - (dmc?packageTotal(dmc):0)
         }
         formatMoney={formatMoney}
         toNumber={toNumber}
@@ -5424,7 +5460,7 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
           />
         </div>
 
-        <PassengerPricingSection
+        {dmc?<p className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm">The DMC package applies to {dmc.paying} paying pilgrims only. Use Review &amp; save to check or adjust this group’s selling prices. Triple pricing is unavailable for this package.</p>:<PassengerPricingSection
           tripleAvailable={
             hotels.some((hotel) => hotel.stayType === "CORE") &&
             hotels
@@ -5490,7 +5526,7 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
                 }
               : null
           }
-        />
+        />}
 
         <div>
           <h3 className="mb-2 font-medium">
@@ -5673,11 +5709,19 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
           ]}
         />
 
+        {dmc&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <strong>DMC package · {dmc.reference} · {formatMoney(packageTotal(dmc),dmc.currency)}</strong>
+          <p className="whitespace-pre-wrap break-words">{dmc.coverage}</p>
+          <p>Extra costs to check · {extraCosts.join(" · ")||"None priced separately"}</p>
+          {dmcError?<p role="alert">{dmcError}</p>:<label className="mt-2 block">
+            <input type="checkbox" checked={!needsPackageReview} onChange={e=>setPackageReview(e.target.checked?reviewKey:"")}/> I verified no costs overlap, checked manual prices and confirm that only the {dmc.paying}-payer tier will be saved.
+          </label>}
+        </div>}
         <div className="flex justify-end">
           <button
             type="button"
             onClick={onSubmit}
-            disabled={loading}
+            disabled={loading||!!packageWarning}
             className={actionButtonClass("confirm")}
           >
             {loading

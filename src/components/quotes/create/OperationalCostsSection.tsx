@@ -22,6 +22,7 @@ export type OperationalPricingBasis =
   | "PER_VEHICLE";
 
 export type OperationalCostRow = {
+  dmc?: import("@/lib/quotes/dmcPackage").DmcRate;
   label: string;
 
   category: OperationalCostCategory;
