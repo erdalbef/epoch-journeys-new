@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Orbits } from "@/components/admin/operations/OperationsArt";
 import { notFound, redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 
@@ -9,7 +10,7 @@ import QuoteCreateForm from "@/components/quotes/QuoteCreateForm";
 import { buildQuoteRequestHandoff, requestDraftSelection } from "@/lib/quotes/quoteRequestHandoff";
 
 export default async function NewQuotePage({searchParams}: {
-  searchParams: Promise<{ tourId?: string; requestId?: string }>;
+  searchParams: Promise<{ tourId?: string; requestId?: string; prepare?:string }>;
 }) {
   const session = await getServerSession(authOptions);
 
@@ -17,7 +18,8 @@ export default async function NewQuotePage({searchParams}: {
     redirect("/admin-login");
   }
 
-  const { tourId, requestId } = await searchParams;
+  const { tourId, requestId, prepare } = await searchParams;
+  const guided = prepare === "epoch-ai";
   const [tours, request] = await Promise.all([
     getToursForQuoteForm(),
     requestId ? db.customTourRequest.findUnique({
@@ -96,8 +98,15 @@ export default async function NewQuotePage({searchParams}: {
   });
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
-      <div className="mb-6">
+    <div className="mx-auto max-w-7xl p-3 sm:p-6">
+      {guided?<header className="relative isolate mb-5 overflow-hidden rounded-[20px] bg-gradient-to-br from-[#122f62] via-[#362994] to-[#7341c5] p-6 text-white shadow-sm sm:p-8">
+        <Orbits/>
+        <div className="relative space-y-3 md:max-w-[62%]">
+          <p className="text-xs font-bold uppercase tracking-[.17em] text-amber-200">Epoch AI · Tour planning</p>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Intelligent Quotation Builder</h1>
+          <p className="text-sm leading-6">Prepare an agency NET quotation. Review supplier costs, complimentary places and pricing before sharing.</p>
+        </div>
+      </header>:<div className="mb-6">
         <h1 className="text-2xl font-semibold">
           Create Quote
         </h1>
@@ -106,7 +115,9 @@ export default async function NewQuotePage({searchParams}: {
           Prepare a B2B quotation using the selected agent&apos;s master data,
           requested itinerary, supplier costs, and NET pricing.
         </p>
-      </div>
+      </div>}
+      {tourId&&!request&&!selectedTour&&<p role="status" className="mb-4 rounded-lg bg-amber-50 p-4 text-amber-950">
+        This tour is unavailable for quotation. Check its quotation settings before selecting a different tour.</p>}
 
       {sourceRequest && (
         <section className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-label="Source quote request">
@@ -141,6 +152,7 @@ export default async function NewQuotePage({searchParams}: {
         tours={tours}
         agents={agents}
         initialTourId={selectedTour?.id}
+        guided={guided}
         sourceRequest={sourceRequest}
       />
     </div>

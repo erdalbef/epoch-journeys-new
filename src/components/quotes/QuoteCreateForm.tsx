@@ -24,9 +24,11 @@ import RecipientSection from "@/components/quotes/create/RecipientSection";
 import GroupSetupSection from "@/components/quotes/create/GroupSetupSection";
 import HotelsSection from "@/components/quotes/create/HotelsSection";
 import EpochQuotePreparation, { type PreparedQuoteHotel } from "@/components/quotes/create/EpochQuotePreparation";
-import { suggestedItineraryQuoteDates } from "@/lib/quotes/epochQuotePreparation";
+import QuotationWorkspace from "@/components/quotes/create/QuotationWorkspace";
+import { quotationReview } from "@/lib/quotes/quotationReview";
+import { suggestedItineraryQuoteDates, prepareItineraryHotelStays, quotePreparationDateRange } from "@/lib/quotes/epochQuotePreparation";
 import { fetchQuoteBriefItinerary, labeledQuoteBriefItinerary } from "@/lib/quotes/briefItineraryDraft";
-import { mergeItineraryDraftRows, type prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
+import { mergeItineraryDraftRows, prepareItineraryQuoteServices } from "@/lib/quotes/itineraryQuoteServices";
 import type { HotelProcurementSchedule } from "@/lib/epoch-ai/hotelProcurementSchedule";
 import { quoteHotelDinnerChoices, quoteHotelSnapshot, type HotelQuoteExchange, type QuoteHotelDinnerChoice } from "@/lib/quotes/hotelQuoteSelection";
 import { isOperationalCostCategory, operationalDisplayBasis, readOperationalRateSource } from "@/lib/quotes/operationalSupplierRates";
@@ -374,6 +376,7 @@ type Props = {
 
   mode?: "create" | "edit";
   initialTourId?: string;
+  guided?:boolean;
   sourceRequest?: QuoteRequestHandoff;
 };
 
@@ -1405,6 +1408,7 @@ export default function QuoteCreateForm({
   initialData,
   mode = "create",
   initialTourId,
+  guided=false,
   sourceRequest,
 }: Props) {
   const router =
@@ -1747,6 +1751,9 @@ export default function QuoteCreateForm({
       return;
     }
 
+    const controller = new AbortController();
+    setSeasonalRate(null);
+    setSeasonalRateMessage("Checking the requested season…");
     const run =
       async () => {
         try {
@@ -1767,7 +1774,7 @@ export default function QuoteCreateForm({
 
           const res =
             await fetch(
-              `/api/admin/tours/${tourId}/seasonal-rate?${params.toString()}`
+              `/api/admin/tours/${encodeURIComponent(tourId)}/seasonal-rate?${params.toString()}`, {signal:controller.signal}
             );
 
           const data =
@@ -1790,6 +1797,7 @@ export default function QuoteCreateForm({
             );
           }
 
+          if (controller.signal.aborted) return;
           if (!data.rate) {
             setSeasonalRate(
               null
@@ -1812,6 +1820,7 @@ export default function QuoteCreateForm({
         } catch (
           error
         ) {
+          if (controller.signal.aborted) return;
           console.error(
             "Failed to load seasonal reference rate",
             error
@@ -1828,6 +1837,7 @@ export default function QuoteCreateForm({
       };
 
     void run();
+    return () => controller.abort();
   }, [
     tourId,
     group.startDate,
@@ -3519,7 +3529,29 @@ export default function QuoteCreateForm({
     );
   }
 
-  const quotePreparationBasis = JSON.stringify([tourId, group.startDate, group.endDate, calculations.totalTravelers]);
+  const quotePreparationBasis = JSON.stringify([tourId, group.startDate, group.endDate,
+    group.totalPassengers, calculations.freePassengers, currency]);
+  const activeTour = tours.find(tour => tour.id === tourId);
+  const plannedStays = useMemo(() => {
+    if (mode !== "create" || !activeTour || !quotePreparationDateRange(group.startDate,group.endDate)) return null;
+    const stays=prepareItineraryHotelStays(activeTour,group.startDate,group.endDate);
+    const expected=prepareItineraryQuoteServices(activeTour.itinerary?.trim()||activeTour.overviewItinerary,
+      group.startDate,group.endDate,stays.ferries);
+    return {...stays,
+      operations:expected.operational.map(row=>row.category),
+      visits:expected.fixed.filter(row=>row.category==="ENTRANCE").length,
+    };
+  }, [mode,activeTour,group.startDate,group.endDate]);
+  const reviewItems=quotationReview({
+    paying:group.totalPassengers, start:group.startDate, end:group.endDate,
+    hasAgent:agentId ? agents.some(a=>a.id===agentId) : Boolean(recipientEmail.trim() && recipientName.trim()),
+    selectedTour:Boolean(activeTour), hotels, services:fixedCostRows, operations:pricedOperationalCostRows,
+    compMismatch:calculations.compCountMismatch, missingRooms:calculations.unpricedCompAccommodations,
+    mealErrors:mealQuantityCheck.errors, plan:plannedStays,
+    outdated:Boolean(preparedHotelBasis && preparedHotelBasis!==quotePreparationBasis),
+    reconciles:groupFinancialSummary.reconciles, belowCost:groupFinancialSummary.projectedProfit<0,
+    hasPrice:activeDoubleTwinPrice>0 && activeSinglePrice>0,
+  });
 
   function applyEpochQuotePreparation(
     rows: PreparedQuoteHotel[],
@@ -3562,8 +3594,8 @@ export default function QuoteCreateForm({
         stayCheckOut: stay.checkOut,
         ...(rate ? quoteHotelSnapshot(rate, stay.city) : {}),
       })));
-      setPreparedHotelBasis(quotePreparationBasis);
     }
+    setPreparedHotelBasis(quotePreparationBasis);
     const previousDraft = priorServiceDraft.current;
     const fixed = mergeItineraryDraftRows(
       serviceDraft.fixed.length ? fixedCostRows.filter(row => row.label.trim() || row.unitCost > 0) : fixedCostRows,
@@ -3607,7 +3639,7 @@ export default function QuoteCreateForm({
       if (controller.signal.aborted) return;
       if (draft.briefItinerary) setBriefItinerary(draft.briefItinerary);
       if (draft.warning) toast.warning(draft.warning);
-    } catch (error) {
+    } catch {
       if (!controller.signal.aborted) toast.error("Could not reload the brief itinerary.");
     } finally {
       if (briefItineraryRequest.current === controller) {
@@ -4761,11 +4793,15 @@ export default function QuoteCreateForm({
   }
 
   return (
-    <div className="space-y-8">
+    <QuotationWorkspace guided={guided} editing={mode==="edit"} tour={activeTour?.title||title}
+      paying={group.totalPassengers} free={calculations.freePassengers} issues={reviewItems}
+      cost={formatMoney(groupFinancialSummary.costPerPayingPax,currency)} net={formatMoney(activeDoubleTwinPrice,currency)}
+      panels={{
+      group:<>
       <section className="overflow-hidden rounded-xl border bg-white">
         <div className="bg-[#001F3F] px-5 py-3 text-white">
           <div className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-            Step 2
+            Tour planning
           </div>
 
           <h2 className="text-lg font-semibold">
@@ -4981,11 +5017,13 @@ export default function QuoteCreateForm({
         formatMoney={formatMoney}
       />
 
+      </>,
+      prepare:<>
       <section className="rounded-xl border border-blue-200 bg-blue-50 p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-blue-700">
-              Step 4
+              Seasonal reference
             </div>
 
             <h2 className="text-lg font-semibold text-[#001F3F]">
@@ -5069,15 +5107,18 @@ export default function QuoteCreateForm({
           tour={tours.find(item => item.id === tourId)}
           startDate={group.startDate} endDate={group.endDate}
           groupSize={calculations.totalTravelers} currency={currency}
+          invalidPayers={group.totalPassengers<1 || !Number.isInteger(group.totalPassengers)}
           onApply={applyEpochQuotePreparation}
         />
       ) : null}
       {preparedHotelBasis && preparedHotelBasis !== quotePreparationBasis ? (
         <p role="status" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          The tour, dates or group size have changed. Recheck the prepared hotel rates before using this draft.
+          The tour, dates or group changed. Recheck the itinerary and supplier costs before using this draft.
         </p>
       ) : null}
 
+      </>,
+      hotels:<>
       <HotelsSection
         key={`hotels-${quotePreparationBasis}`}
         tourId={tourId}
@@ -5105,6 +5146,8 @@ export default function QuoteCreateForm({
         toNumber={toNumber}
       />
 
+      </>,
+      services:<>
       <FixedCostsSection
         rows={fixedCostRows}
         mealQuantityCheck={mealQuantityCheck}
@@ -5279,6 +5322,8 @@ export default function QuoteCreateForm({
         </div>
       </section>
 
+      </>,
+      offer:<>
       <PricingControlsSection
         pricing={pricing}
         onUpdatePricing={(
@@ -5297,7 +5342,7 @@ export default function QuoteCreateForm({
       <section className="space-y-6 rounded-xl border p-6">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Step 6
+            Agency pricing
           </div>
 
           <h2 className="text-lg font-semibold">
@@ -5565,11 +5610,11 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
       <section className="rounded-xl border p-5">
         <div className="mb-4">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Step 8
+            Agency terms
           </div>
 
           <h2 className="text-lg font-semibold">
-            Terms, Validity & Send
+            Terms and conditions
           </h2>
         </div>
 
@@ -5593,7 +5638,12 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
         />
       </section>
 
+      </>,
+      review:<>
       <div className="space-y-4 border-t pt-6">
+        {mode==="create"&&reviewItems.length>0&&<p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          <strong>Provisional figures.</strong> Missing amounts may be absent from these totals. Check all costs before using the prices below.
+        </p>}
         <GroupFinancialSummarySection
           summary={groupFinancialSummary}
           currency={currency}
@@ -5609,7 +5659,7 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
           onSetManualDoubleTwin={(value) => updateCurrentGroupSellingPrice({ manualDoubleTwinPrice: value })}
           onSetSingleSupplement={(value) => updateCurrentGroupSellingPrice({ manualSinglePrice: value === null ? 0 : Math.round((activeDoubleTwinPrice + value) * 100) / 100 })}
           onUseCalculated={() => setPricingMode("CALCULATED")}
-          missingCostWarnings={[
+          missingCostWarnings={mode==="create"?reviewItems.filter(i=>i.stage==="hotels"||i.stage==="services").map(i=>i.message):[
             ...mealQuantityCheck.errors.map((warning) => `Meal quantity requires correction: ${warning}`),
             ...calculations.unpricedCompAccommodations.map(
               (entry) => `COMP accommodation: ${entry}`
@@ -5640,6 +5690,7 @@ Day 3: Sanctuary of Apollo, Archaeological Museum`}
           </button>
         </div>
       </div>
-    </div>
+      </>,
+    }}/>
   );
 }

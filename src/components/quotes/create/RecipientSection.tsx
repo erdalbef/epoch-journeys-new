@@ -83,7 +83,7 @@ export default function RecipientSection({
       <div className="flex flex-wrap items-center justify-between gap-3 bg-[#001F3F] px-5 py-3 text-white">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wider text-blue-200">
-            Step 3
+            Agency details
           </div>
           <h2 className="text-lg font-semibold">Travel Agency / Recipient</h2>
         </div>

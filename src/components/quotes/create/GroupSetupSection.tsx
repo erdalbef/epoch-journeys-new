@@ -30,7 +30,7 @@ export default function GroupSetupSection({
   return (
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
       <div className="bg-[#001F3F] px-5 py-4 text-white">
-        <h2 className="text-lg font-semibold">3. Group Setup</h2>
+        <h2 className="text-lg font-semibold">Group Setup</h2>
         <p className="mt-1 text-sm text-blue-100">
           Define paying pilgrims and travel dates. Complimentary travelers
           are configured in the following section.

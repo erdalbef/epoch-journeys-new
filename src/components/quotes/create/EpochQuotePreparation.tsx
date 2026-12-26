@@ -36,11 +36,12 @@ type Props = {
   startDate: string;
   endDate: string;
   groupSize: number;
+  invalidPayers?: boolean;
   currency: string;
   onApply: (rows: PreparedQuoteHotel[], services: ReturnType<typeof prepareItineraryQuoteServices>, warnings: string[], briefItinerary: string) => void;
 };
 
-export default function EpochQuotePreparation({tour, startDate, endDate, groupSize, currency, onApply}: Props) {
+export default function EpochQuotePreparation({tour, startDate, endDate, groupSize, currency, onApply, invalidPayers}: Props) {
   const [proposal, setProposal] = useState<{
     hotels: HotelProposal[]; ferries: QuotePreparationFerry[]; warnings: string[];
     source: "procurement" | "itinerary"; clientBrief: QuoteBriefItinerary;
@@ -51,7 +52,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
   useEffect(() => () => request.current?.abort(), []);
 
   async function prepare() {
-    if (!tour || request.current) return;
+    if (!tour || invalidPayers || request.current) return;
     const tourId = tour.id;
     const controller = new AbortController();
     request.current = controller;
@@ -136,10 +137,17 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
     <section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-label="Epoch AI quotation preparation">
       <h2 className="font-semibold text-[#001F3F]">Prepare a new quote with Epoch AI</h2>
       <p className="text-sm text-slate-700">Draft the client document title, daily visits, accommodation and itinerary services. Review the draft and available Supplier CRM rates before applying it.</p>
-      <button type="button" disabled={!tour || hasIncompleteDates || groupSize < 1 || loading}
+      <button type="button" disabled={!tour || invalidPayers || hasIncompleteDates || groupSize < 1 || loading}
         onClick={() => void prepare()} className={actionButtonClass("review")}>
         {loading ? "Checking itinerary and CRM rates…" : proposal ? "Check rates again" : "Prepare quote draft"}
       </button>
+      {!tour&&<p className="text-sm text-blue-950">Select a tour in Tour &amp; group to prepare an itinerary.</p>}
+      {invalidPayers&&<p role="status" className="text-sm text-amber-950">Enter the number of paying pilgrims before checking rates.</p>}
+      {tour&&proposal&&<div className="rounded-lg border border-blue-200 bg-white p-4 text-sm text-blue-950">
+        <p className="font-semibold">{selectedHotels.filter(h=>h.rate).length} of {selectedHotels.length} hotel stays have a selected rate</p>
+        <p className="mt-1">{proposal.ferries.length} ferry crossings · {servicePreview?.fixed.length??0} per-person rows · {servicePreview?.operational.length??0} group service rows</p>
+        <p className="mt-1">Verify dates, room types and meals. Applying this proposal updates the open draft only.</p>
+      </div>}
       {tour && hasIncompleteDates ? (
         <p className="text-sm text-amber-900">Enter both travel dates and make sure the end date is after the start date.</p>
       ) : null}
@@ -188,7 +196,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
                 )}
                 {pendingOffers?.map(offer => (
                   <p key={offer.offerId} className="text-amber-900">
-                    <Link href={`/admin/suppliers/${encodeURIComponent(offer.supplierId)}#hotel-received-offers`}
+                    <Link href={`/admin/suppliers/${encodeURIComponent(offer.supplierId)}#hotel-received-offers`} target="_blank" rel="noopener noreferrer"
                       className="font-semibold underline">{offer.supplierName}</Link>
                     <span> · {offer.nextStep}</span>
                   </p>
@@ -230,7 +238,7 @@ export default function EpochQuotePreparation({tour, startDate, endDate, groupSi
         <button type="button" onClick={() => {
           if (servicePreview) onApply(selectedHotels, servicePreview, proposal.warnings, proposal.clientBrief.briefItinerary);
         }} className={actionButtonClass("review")}>
-          Use in quote builder
+          Apply to this draft
         </button>
       </> : null}
     </section>
