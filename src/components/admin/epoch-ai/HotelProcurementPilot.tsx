@@ -1,4 +1,5 @@
 "use client";
+import { ChurchResults } from "../operations/ChurchSearch";
 import {massDay,type MassSuggestions} from "@/lib/epoch-ai/hotelChurchPlan";
 import {rankShortlist} from "@/lib/epoch-ai/hotelShortlist";
 import {discoveryIdentity,isDetailPage, reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
@@ -651,7 +652,11 @@ export default function HotelProcurementPilot({
       </div>}
       <button type="button" onClick={removeStay} className={actionButtonClass("danger")}>Remove stay</button>
     </details>:null}
-    {stay ? <section aria-label="Select a church for Mass">
+    {stay ? <details key={active} className="rounded-xl border bg-white p-3" aria-label="Select a church for Mass">
+      <summary className="cursor-pointer text-sm font-semibold text-blue-800">
+        {stay.massRoom ? "Hotel Mass room requested in draft · Review" : pendingMassPlan ? "Check Mass venue · Hotel room request off" : "Mass arrangements · No hotel room request"}
+      </summary>
+      <Link className="my-2 inline-block text-sm text-blue-800 underline" href={`/admin/operations/${encodeURIComponent(tourId)}?view=mass`}>Open Churches &amp; Mass for this tour</Link>
       <fieldset className="space-y-2 rounded-lg border border-slate-200 p-3 text-sm">
         <legend className="px-1 font-semibold">Private Mass with our own priest</legend>
         <p>Request a private Mass at a Catholic church first. If unavailable, check English Mass for concelebration or ask the hotel for a private room.</p>
@@ -674,36 +679,7 @@ export default function HotelProcurementPilot({
         {!locationReady && <p>Enter the city and country in the stay details.</p>}
         {calendarDay?.special && <p role="status" className="font-semibold text-amber-900">{calendarDay.calendar.join(" · ")} {calendarDay.blocked?"Plan the liturgy separately.":"Check the special timetable with the parish."}</p>}
         {churchState?.error && <p role="alert" className="text-amber-900">{churchState.error}</p>}
-        {churchResult && <div className="space-y-2" aria-live="polite">
-          {churchResult.existing.length>0 ? <div className="rounded-lg border bg-amber-50 p-3">
-            <strong>This tour already has Mass arrangements on this date. Review them before making another request.</strong>
-            {churchResult.existing.map((r,i)=><p key={i}>{r.churchName} · {r.status} {r.massTime||""}</p>)}
-          </div> : <>
-            <h3 className="font-semibold">Churches to contact for private Mass · {massDate}</h3>
-            {churchResult.choices.map((choice,index)=><article key={choice.name} className="rounded-lg border bg-sky-50 p-3">
-              <h4 className="font-semibold text-slate-900">{index===0?"First choice":"Alternative"} · {choice.name}</h4>
-              <p>{choice.timing} · {choice.basis}</p>
-              {choice.reviewed && <p>Active Catholic venue in Church CRM</p>}
-              {choice.source && <a href={choice.source} target="_blank" rel="noopener noreferrer" className="font-medium text-blue-800 underline">Review source</a>}
-            </article>)}
-            {!churchResult.choices.length && <p>No suitable church found in this search. Check the diocese before deciding that a church is unavailable.</p>}
-            {churchResult.incomplete && <p className="text-amber-900">Public search incomplete. Check the current parish calendar.</p>}
-            {churchResult.choices.length>0 && <details className="rounded-lg border p-3">
-              <summary className="cursor-pointer font-semibold text-blue-800">Preview private Mass request</summary>
-              <p className="mt-2">Would it be possible for our accompanying priest to celebrate a private Mass for our pilgrimage group on {massDate} at {churchResult.choices[0].name}? Please advise available times, chapel capacity, access, required priest documents and any customary donation.</p>
-            </details>}
-            <details className="rounded-lg border p-3">
-              <summary className="cursor-pointer font-semibold text-blue-800">If private Mass is unavailable · English Mass and concelebration ({churchResult.english.length})</summary>
-              {churchResult.english.map(choice=><div className="mt-2" key={choice.name}>
-                <strong>{choice.name}</strong> · {choice.timing} · {choice.basis}{" "}
-                {choice.source && <a href={choice.source} target="_blank" rel="noopener noreferrer" className="text-blue-800 underline">Review timetable</a>}
-              </div>)}
-              {!churchResult.english.length && <p>No English Mass timetable verified for this day. Check directly with the diocese.</p>}
-              <p className="mt-2">Please confirm the English Mass time on {massDate}. May our group attend and may our accompanying priest concelebrate? Please advise any documents required.</p>
-            </details>
-            <p className="text-xs text-slate-700">For review only. The parish must confirm the group, time and permission for our priest. No request has been sent.</p>
-          </>}
-        </div>}
+        {churchResult && <ChurchResults churchResult={churchResult} massDate={massDate}/>}
         <label className="block font-medium">Mass venue
           <select className="mt-1 block w-full rounded-lg border bg-white p-2"
             value={stay.massRoom?"hotel":pendingMassPlan?"review":"church"}
@@ -721,7 +697,7 @@ export default function HotelProcurementPilot({
           Confirm the room with the hotel and check priest and church authority approvals. Recheck the venue after changing dates or reopening the page.
         </p>}
       </fieldset>
-    </section> : null}
+    </details> : null}
     {stay?<section className="rounded-xl border border-blue-200 bg-white p-4 space-y-3" aria-label="Quick hotel quotation preparation">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-[#001F3F]">Supplier CRM · {stay.city}</h2>

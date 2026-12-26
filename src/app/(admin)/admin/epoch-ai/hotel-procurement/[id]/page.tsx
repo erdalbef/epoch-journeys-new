@@ -64,6 +64,7 @@ export default async function EpochTourHotelProcurementPage({
   return (
     <main className="mx-auto max-w-7xl space-y-5 p-6">
       <div className="flex flex-wrap gap-4 text-sm font-medium text-blue-800">
+        <Link href={`/admin/operations/${encodeURIComponent(tour.id)}`} className="underline">Tour Operations</Link>
         <Link href="/admin/epoch-ai" className="underline">
           Back to Epoch AI
         </Link>

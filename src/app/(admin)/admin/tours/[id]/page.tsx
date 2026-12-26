@@ -60,6 +60,7 @@ export default async function TourDetailPage({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Link href={`/admin/operations/${encodeURIComponent(tour.id)}`} className={actionButtonClass("review")}>Tour Operations</Link>
           <Link href={`/admin/tours/${tour.id}/hotel-procurement`} className={actionButtonClass("review")}>Prepare Hotel Inquiries</Link>
           <Link
             href={`/admin/tours/${tour.id}/hotel-inquiry-history`}

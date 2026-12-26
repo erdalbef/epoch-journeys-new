@@ -1199,6 +1199,7 @@ export default function BookingOperationControlForm({
   ) {
     return (
       <div
+        id={section.key}
         key={
           section.key
         }
@@ -1896,7 +1897,7 @@ export default function BookingOperationControlForm({
             </div>
           </div>
 
-          <div className="grid gap-5 xl:grid-cols-3">
+          <div id="tourManagerInfo" className="grid gap-5 xl:grid-cols-3">
             {renderContactCard(
               "Tour Manager",
               "tourManagerInfo",
@@ -1922,7 +1923,7 @@ export default function BookingOperationControlForm({
               ),
           )}
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div id="headsetInfo" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-lg font-semibold text-slate-900">
               Headsets /
               Whisper Sets
@@ -2032,7 +2033,7 @@ export default function BookingOperationControlForm({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div id="dailyItinerary" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between gap-4">
               <h3 className="text-lg font-semibold text-slate-900">
                 Daily

@@ -67,6 +67,11 @@ const navSections: NavSection[] = [
         icon: LayoutDashboard,
       },
       {
+        label: "Tour Operations",
+        href: "/admin/operations",
+        icon: ClipboardCheck,
+      },
+      {
         label: "Epoch AI",
         href: "/admin/epoch-ai",
         icon: Sparkles,
