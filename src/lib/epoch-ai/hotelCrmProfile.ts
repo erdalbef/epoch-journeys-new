@@ -1,3 +1,4 @@
+import {chooseHotelHomepage} from "./hotelResearchSources";
 import { categoryForEmail } from "./hotelOfficialPageExtraction";
 import { hotelSourceMatch } from "./hotelEvidenceResearch";
 import type { HotelOfficialSiteCandidate } from "./hotelOfficialSiteSelection";
@@ -69,13 +70,14 @@ export function buildHotelCrmEntries(
 ): HotelCrmEntry[] {
   const entries: HotelCrmEntry[] = [];
   const cityKey = normalize(city);
-  const officialPage = official.find(site => {
+  const matchedSites = official.filter(site => {
     const page = pages.find(item => item.url === site.sourceUrl);
     return page && hotelSourceMatch(site.hotelName, {...page, description: ""}) &&
       ` ${normalize(`${page.title} ${page.url} ${page.description}`)} `.includes(` ${cityKey} `) &&
       !/\.(?:pdf|docx?)(?:$|[?#])/i.test(page.url);
   });
-  const website = officialPage?.sourceUrl;
+  const matchedUrls = new Set(matchedSites.map(site => site.sourceUrl));
+  const website = chooseHotelHomepage(pages.filter(page=>matchedUrls.has(page.url)));
   if (website) entries.push({kind: "website", value: website, sourceUrl: website});
 
   const [firstContact] = research.contacts;
@@ -89,7 +91,7 @@ export function buildHotelCrmEntries(
   }
 
   // Use address labels on the selected property's page or on its sourced contact listing.
-  for (const url of new Set([website, ...research.contacts.map(contact => contact.sourceUrl)])) {
+  for (const url of new Set([...matchedUrls, ...research.contacts.map(contact => contact.sourceUrl)])) {
     if (!url) continue;
     const page = pages.find(item => item.url === url);
     const found = page?.description.match(/\b(?:street address|address)\s*:\s*(.{5,170}?)(?=\s*(?:[|•…]|\b(?:phone|telephone|tel|fax|email|postal code|post code|zip code|website)\s*[:.]|$))/i);
@@ -99,13 +101,13 @@ export function buildHotelCrmEntries(
     if (postal && /\d/.test(postal)) entries.push({kind: "postalCode", value: postal.trim(), sourceUrl: url});
     break;
   }
-  const capacity = capacities.find(item => item.sourceUrl === website ||
+  const capacity = capacities.find(item => matchedUrls.has(item.sourceUrl) ||
     research.contacts.some(contact => contact.sourceUrl === item.sourceUrl));
-  if (capacity) entries.push({kind: "fact", value: `${capacity.totalRooms} published guest rooms`, sourceUrl: capacity.sourceUrl});
-  if (website) {
-    const page = pages.find(item => item.url === website);
+  if (capacity && capacities.every(item => item.totalRooms===capacity.totalRooms)) entries.push({kind: "fact", value: `${capacity.totalRooms} published guest rooms`, sourceUrl: capacity.sourceUrl});
+  for (const url of matchedUrls) {
+    const page = pages.find(item => item.url === url);
     const stars = new Set([...(page?.description ?? "").matchAll(/\b([1-5])[-\s]stars?\s+hotel\b/gi)].map(match => match[1]));
-    if (stars.size === 1) entries.push({kind: "fact", value: `Advertises a ${[...stars][0]}-star hotel classification`, sourceUrl: website});
+    if (stars.size === 1) { entries.push({kind: "fact", value: `Advertises a ${[...stars][0]}-star hotel classification`, sourceUrl: url}); break; }
   }
   for (const item of research.facilities) {
     if (item.evidence) entries.push({kind: "fact", value: `${item.label} — ${item.evidence.excerpt}`, sourceUrl: item.evidence.sourceUrl});

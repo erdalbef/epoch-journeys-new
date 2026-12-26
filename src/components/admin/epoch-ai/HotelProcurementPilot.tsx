@@ -1,4 +1,5 @@
 "use client";
+import {isDetailPage, reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
 import {combineResearch, draftHotel, propertyMatches, registrationIssues, restoreStay, stayMarker,
   toggleQuote, type QuoteSelection} from "@/lib/epoch-ai/hotelProcurementReview";
 import {safePublicUrl} from "@/lib/epoch-ai/hotelWebResearch";
@@ -87,7 +88,7 @@ export default function HotelProcurementPilot({
   const [researchCountry,setResearchCountry]=useState<Record<number,string>>({});
   const [contactEdits,setContactEdits]=useState<Record<string,Partial<HotelResearchContactFields>>>({});
   const [crmEntriesByHotel, setCrmEntriesByHotel] = useState<Record<string, HotelCrmEntry[]>>({});
-  const [excludedCrmEntries, setExcludedCrmEntries] = useState<Record<string, string[]>>({});
+  const [includedCrmEntries, setIncludedCrmEntries] = useState<Record<string, string[]>>({});
   const [facilitiesSource,setFacilitiesSource]=useState<Record<string,string>>({});
   const [reviewedContact,setReviewedContact]=useState<Record<string,string>>({});
   const [reviewedFacilitiesSource,setReviewedFacilitiesSource]=useState<Record<string,string>>({});
@@ -100,6 +101,7 @@ export default function HotelProcurementPilot({
   const [crmSaveStatusByHotel,setCrmSaveStatusByHotel]=useState<Record<string,string>>({});
   const [crmSaving,setCrmSaving]=useState(false);
   const [savedSupplierByHotel,setSavedSupplierByHotel]=useState<Record<string,string>>({});
+  const [inventoryConflicts,setInventoryConflicts]=useState<Record<number,string[]>>({});
   const [capacityByStay,setCapacityByStay]=useState<Record<number,Record<string,HotelCapacityCandidate>>>({});
   const [foundByStay,setFoundByStay]=useState<Record<number,DiscoveredHotelLead[]>>({});
   const [destinationResearchByStay,setDestinationResearchByStay]=useState<Record<number,boolean>>({});
@@ -161,13 +163,14 @@ export default function HotelProcurementPilot({
         body: JSON.stringify({city: stay.city.trim(), country, knownNames}),
         signal: request.signal
       });
-      const body = await readResearchJson<{error?:string;discovered?:DiscoveredHotelLead[];profiles?:Record<string,HotelSupplierResearch>;reports?:Record<string,HotelEvidenceReport>;briefs?:Record<string,HotelBrief>;capacities?:Record<string,HotelCapacityCandidate>;errors?:string[]}>(res);
+      const body = await readResearchJson<{error?:string;discovered?:DiscoveredHotelLead[];profiles?:Record<string,HotelSupplierResearch>;reports?:Record<string,HotelEvidenceReport>;briefs?:Record<string,HotelBrief>;capacities?:Record<string,HotelCapacityCandidate>;conflictingCounts?:string[];errors?:string[]}>(res);
       if (request.signal.aborted) return;
       if (!res.ok) throw Error(body.error || "Research unavailable");
 
       setProfilesByStay(previous => ({...previous, [active]: body.profiles ?? {}}));
       setFoundByStay(previous => ({...previous, [active]: body.discovered || []}));
       setBriefsByStay(previous => ({...previous, [active]: body.briefs || {}}));
+      setInventoryConflicts(previous => ({...previous,[active]:body.conflictingCounts ?? []}));
       setCapacityByStay(previous => ({...previous, [active]: body.capacities || {}}));
       setEvidenceReports(previous => {
         const next = {...previous};
@@ -243,7 +246,7 @@ export default function HotelProcurementPilot({
     if (!gate?.stayReady || (!pending && gate.issues.length) || evidenceLoading[saveKey]) return;
 
     const facilities = facilitiesChecked ? facilitiesLink : undefined;
-    const crmEntries = crmDraftEntries.filter(entry => !excludedEntries.includes(hotelCrmEntryKey(entry)));
+    const crmEntries = crmDraftEntries.filter(entry => includedEntries.includes(hotelCrmEntryKey(entry)));
     const location = `${selectedName} in ${contactCity}, ${contactCountry}`;
     const confirmation = pending
       ? `Save ${location} as an inactive CRM lead with contact pending?`
@@ -350,7 +353,8 @@ export default function HotelProcurementPilot({
   const crmDraftEntries = (crmEntriesByHotel[evidenceKey] ?? []).filter(entry =>
     entry.kind !== "email" && entry.kind !== "phone" &&
     (entry.kind !== "contact" || entry.value.toLowerCase() !== leadEmail.toLowerCase()));
-  const excludedEntries = excludedCrmEntries[evidenceKey] ?? [];
+  const includedEntries = includedCrmEntries[evidenceKey] ?? [];
+  const excludedEntries = crmDraftEntries.map(hotelCrmEntryKey).filter(key=>!includedEntries.includes(key));
   const coverage=stay?assessHotelCoverage(stay,hotels):null;
   const candidateReviews=stay?reviewHotelCandidates(stay,hotels).filter(item => eligibleByGuestRating(item.name)):[];
   const addedHotelKey = locationKey("");
@@ -471,6 +475,7 @@ export default function HotelProcurementPilot({
     setDestinationResearchAt(previous => ({...previous, [active]: ""}));
     setDestinationResearchError(previous => ({...previous, [active]: ""}));
     setBriefsByStay(previous => ({...previous, [active]: {}}));
+    setInventoryConflicts(previous => ({...previous,[active]:[]}));
     setCapacityByStay(previous => ({...previous, [active]: {}}));
     setProfilesByStay(previous => ({...previous, [active]: {}}));
     setFoundByStay(previous => ({...previous, [active]: []}));
@@ -693,7 +698,7 @@ export default function HotelProcurementPilot({
         <section className="rounded-lg border border-slate-200 bg-white p-3 space-y-3" aria-label="Epoch AI hotel recommendations">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div><h4 className="font-semibold text-[#001F3F]">Epoch AI — Hotel Recommendations</h4>
-              <p className="text-xs text-slate-600">Browse available hotel options. Open website, rates and reviews to verify details yourself before choosing.</p></div>
+              <p className="text-xs text-slate-600">Review published evidence, then confirm group availability and terms directly with the hotel.</p></div>
             {destinationResearchLoading?<span className="text-xs text-slate-500" role="status">Researching hotels...</span>:null}
           </div>
           <form className="flex flex-wrap items-end gap-2" onSubmit={event=>{event.preventDefault();addHotelToList();}}>
@@ -722,33 +727,49 @@ export default function HotelProcurementPilot({
               const report=evidenceReports[locationKey(option.name)];
               const officialDomains=["marriott.com","hilton.com","all.accor.com","accor.com","ihg.com","hyatt.com","radissonhotels.com","scandichotels.com","hotel-sirius.com","swissdiamondhotel.com"];
               const sources=[...(brief?.sourceUrls||[]),...(foundByStay[active]||[]).filter(result=>stableHotelIdentity(result.name)===stableHotelIdentity(option.name)).map(result=>result.sourceUrl)];
-              const officialUrl=publishedHotelVerification(option.name,stay.city,country)?.source ??
-                sources.find(url=>{try{const host=new URL(url).hostname.toLowerCase();return officialDomains.some(domain=>host===domain||host.endsWith("."+domain));}catch{return false;}});
+              const verifiedSite = reviewedHotel(option.name,stay.city,country)?.url;
+              const knownSite = publishedHotelVerification(option.name,stay.city,country)?.source;
+              const officialUrl=verifiedSite ?? (knownSite && !isDetailPage(knownSite) ? knownSite : undefined) ??
+                sources.find(url=>{try{if(isDetailPage(url))return false;const host=new URL(url).hostname.toLowerCase();return officialDomains.some(domain=>host===domain||host.endsWith("."+domain));}catch{return false;}});
               const hotelQuery=`${option.name} ${stay.city} ${country}`;
               const websiteSearch=`https://www.google.com/search?q=${encodeURIComponent(hotelQuery+" official hotel website")}`;
               const reviewSearch=`https://www.google.com/search?q=${encodeURIComponent(hotelQuery+" hotel guest reviews ratings")}`;
               const rateSearch=`https://www.google.com/travel/hotels?q=${encodeURIComponent(hotelQuery+" "+stay.checkIn+" "+stay.checkOut)}`;
               const published = Object.entries(capacityByStay[active] || {}).find(([name])=>stableHotelIdentity(name)===stableHotelIdentity(option.name))?.[1];
               const curated = leadEvidence(option.name);
-              const capacity = published || (curated && {totalRooms:curated.totalRooms,sourceUrl:curated.source});
+              const conflict = (inventoryConflicts[active] ?? []).some(name=>stableHotelIdentity(name)===stableHotelIdentity(option.name));
+              const capacity = conflict ? undefined : published || (curated && {totalRooms:curated.totalRooms,sourceUrl:curated.source});
               const records = option.inCrm ? propertyMatches(option.name,stay.city,country,hotels) : [];
               const choice = records.length===1 ? {name:records[0].name, supplierId:records[0].id} : {name:option.name};
-              return {...option,choice,capacity,brief,officialUrl,websiteSearch,reviewSearch,rateSearch,bullets:brief?.reasons?.length?brief.reasons:summarizeHotelEvidence(option.name,report)};
+              return {...option,choice,conflict,capacity,brief,officialUrl,websiteSearch,reviewSearch,rateSearch,bullets:brief?.reasons?.length?brief.reasons:summarizeHotelEvidence(option.name,report)};
             });
+            const screened = (option:typeof choices[number]) =>
+              (option.brief?.ratingOutOfFive ?? 0)>=4 && (option.capacity?.totalRooms ?? 0)>=Math.max(80,stay.rooms);
+            const screenedCount = choices.filter(screened).length;
             const roomSizePriority = (rooms?: number) => {
               if (!rooms) return 1;
               const band = capacityBand(rooms);
               return band === "preferred" ? 3 : band === "possible" ? 2 : 0;
             };
-            choices.sort((a,b)=>Number(b.manual)-Number(a.manual)||roomSizePriority(b.capacity?.totalRooms)-roomSizePriority(a.capacity?.totalRooms)||
+            choices.sort((a,b)=>Number(b.manual)-Number(a.manual)||Number(screened(b))-Number(screened(a))||roomSizePriority(b.capacity?.totalRooms)-roomSizePriority(a.capacity?.totalRooms)||
               (b.capacity?.totalRooms||0)-(a.capacity?.totalRooms||0)||Number((b.bullets?.length||0)>0)-Number((a.bullets?.length||0)>0)||a.name.localeCompare(b.name));
             const selected=selectedForQuotes[active]||[];
             return <div className="space-y-3">
-              <p className="text-xs text-slate-600">{choices.length} distinct hotels listed. Manually added hotels appear first. Automatic recommendations apply the published guest rating and room capacity filters.</p>
+              <p className="text-sm text-slate-700">{choices.length} distinct hotels · {screenedCount} meet the published rating and room count criteria. Target: 4 hotels with a guest score of at least 4/5 and {Math.max(80,stay.rooms)}+ rooms.</p>
+              {destinationResearchAt[active] && screenedCount < 4 && <p role="status" className="text-sm text-amber-900">
+                Fewer than four hotels meet both published criteria. Check the other leads before requesting rates.
+              </p>}
+              <p className="text-xs text-slate-600">Ask each hotel to confirm availability for {stay.rooms} rooms on these dates.</p>
               {choices.slice(0,Math.max(20,manualHotels.length)).map((option,index)=><div key={stableHotelIdentity(option.name)} className="rounded-lg border border-slate-200 bg-white p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1"><p className="font-semibold text-[#001F3F]">{index+1}. {option.name} <span className="ml-1 text-[10px] font-medium text-slate-500">{option.inCrm?"In CRM":option.manual?"Manually added":option.discovery?"New discovery":"Known lead"}</span></p>
-                    <p className="mt-1 text-xs text-slate-700">{option.capacity ? <><strong>{option.capacity.totalRooms} published guest rooms and suites</strong> · <a href={option.capacity.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Capacity source</a></> : "Published room count unavailable"}</p>
+                    <p className="mt-1 text-xs text-slate-700">{option.capacity ? <><strong>{option.capacity.totalRooms} published guest rooms and suites</strong> · <a href={option.capacity.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Capacity source</a></> : option.conflict ? "Conflicting published room counts · check hotel inventory" : "Published room count unavailable"}</p>
+                    <p className={screened(option) ? "text-xs font-medium text-green-800" : "text-xs font-medium text-amber-900"}>
+                      {screened(option) ? "Published score and inventory meet criteria" :
+                        option.capacity && option.capacity.totalRooms < Math.max(80,stay.rooms) ? "Below preferred room count" :
+                        !meetsHotelGuestRatingMinimum(option.brief) ? "Below minimum rating" : "Research lead · evidence incomplete"}
+                    </p>
+                    {!option.brief?.rating && <p className="text-xs text-slate-700">Guest rating unverified</p>}
                     {option.brief?.rating?<p className="text-xs text-slate-700">Guest rating: {option.brief.rating} {option.brief.ratingSourceUrl?<a href={option.brief.ratingSourceUrl} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">Source</a>:null}</p>:null}
                     {option.brief?.bbRate?<p className="text-xs text-slate-700">Indicative BB rate: {option.brief.bbRate}</p>:null}
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -882,9 +903,9 @@ export default function HotelProcurementPilot({
             </section>
             {crmDraftEntries.length ? <div className="space-y-2">
               <p className="font-medium">Additional CRM details found by Epoch AI</p>
-              <p className="text-xs">Review the sources and select the details to include.</p>
+              <p className="text-xs">Select only the details you have checked. Extra contacts are optional.</p>
               <HotelCrmDraftEntries entries={crmDraftEntries} excluded={excludedEntries} onToggle={key =>
-                setExcludedCrmEntries(previous => {
+                setIncludedCrmEntries(previous => {
                   const saved = previous[evidenceKey] ?? [];
                   return {...previous, [evidenceKey]: saved.includes(key) ? saved.filter(item => item !== key) : [...saved, key]};
                 })} />
@@ -937,7 +958,7 @@ export default function HotelProcurementPilot({
               massRoom={stay.massRoom}
               onUseContact={contact => updateContact({
                 email:contact.email, source:contact.sourceUrl,
-                ...(contact.phone ? {phone:contact.phone.number} : {})
+                phone:contact.phone?.number ?? ""
               })}
               onUseFacilities={(!chosen || pendingCrmContact) ? updateFacilitiesSource : undefined}
             /> : null}

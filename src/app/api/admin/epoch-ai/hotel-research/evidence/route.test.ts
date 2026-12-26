@@ -228,8 +228,9 @@ describe("Selected hotel contact and facilities", () => {
     }])));
     const response = await POST(request("Hotel Sirius", "Pristina", "Kosovo"));
     expect(response.status).toBe(200);
-    expect((await response.json()).crmEntries).toEqual(expect.arrayContaining([
-      {kind: "website", value: source, sourceUrl: source},
+    const {crmEntries} = await response.json();
+    expect(crmEntries).not.toContainEqual(expect.objectContaining({kind:"website"}));
+    expect(crmEntries).toEqual(expect.arrayContaining([
       {kind: "address", value: "Agim Ramadani 22", sourceUrl: source},
       {kind: "postalCode", value: "10000", sourceUrl: source},
       {kind: "phone", value: "+383 38 222 280", sourceUrl: source},

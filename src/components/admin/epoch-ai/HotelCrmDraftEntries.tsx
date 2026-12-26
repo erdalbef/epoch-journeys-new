@@ -1,4 +1,4 @@
-import { hotelCrmEntryKey, hotelCrmFieldLabels, type HotelCrmEntry } from "@/lib/epoch-ai/hotelCrmProfile";
+import { hotelCrmContactName, hotelCrmEntryKey, hotelCrmFieldLabels, type HotelCrmEntry } from "@/lib/epoch-ai/hotelCrmProfile";
 
 export default function HotelCrmDraftEntries({entries, excluded, onToggle}: {
   entries: HotelCrmEntry[];
@@ -13,7 +13,7 @@ export default function HotelCrmDraftEntries({entries, excluded, onToggle}: {
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-1" checked={!excluded.includes(key)} onChange={() => onToggle(key)} />
             <span className="min-w-0 break-words">
-              <strong>{hotelCrmFieldLabels[entry.kind]}</strong> · {entry.value}
+              <strong>{entry.kind==="contact" ? "Additional contact · "+hotelCrmContactName(entry.value) : hotelCrmFieldLabels[entry.kind]}</strong> · {entry.value}
             </span>
           </label>
           <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" className="ml-5 text-xs text-blue-800 underline">

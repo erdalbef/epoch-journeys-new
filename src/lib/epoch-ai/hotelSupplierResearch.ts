@@ -1,3 +1,4 @@
+import {accommodationContact, hasOtherDepartment} from "./hotelDepartment";
 import { publishedHotelVerification } from "./hotelPublicVerification";
 import { hotelSourceMatch, type EvidenceFinding } from "./hotelEvidenceResearch";
 import { categoryForEmail } from "./hotelOfficialPageExtraction";
@@ -36,7 +37,7 @@ const labeledPhone = new RegExp(
   `\\b(?:contact us|kontakta oss|telefon|telephone|phone|call|sími|tel\\.?|t:)\\s*:?\\s*(${internationalPhone})`, "i",
 );
 const phoneBeforeEmail = new RegExp(`(${internationalPhone})[\\s,;|–—.-]*(?:e-?mail\\s*:?\\s*)?$`, "i");
-const phoneAfterEmail = new RegExp(`^[\\s,;|–—.-]*(?:tel\\.?\\s*:?\\s*)?(${internationalPhone})`, "i");
+const phoneAfterEmail = new RegExp(`^[\\s,;|–—.-]*(?:(?:tel(?:ephone)?|phone|telefon|sími)\\.?\\s*:?\\s*)?(${internationalPhone})`, "i");
 
 function normalizePhone(value?: string) {
   const number = value?.replace(/^(\+\d{1,3})\s*\(0\)\s*/, "$1 ");
@@ -52,7 +53,7 @@ function publishedContactPhone(description: string, email: string) {
         /^(?:[a-z0-9_%+-]|\.[a-z0-9])/i.test(excerpt.slice(end))) continue;
     const before = excerpt.slice(Math.max(0, start - 72), start).match(phoneBeforeEmail)?.[1];
     const after = excerpt.slice(end, end + 72).match(phoneAfterEmail)?.[1];
-    const phone = normalizePhone(before ?? after);
+    const phone = normalizePhone(after ?? before);
     if (phone) return phone;
   }
 }
@@ -87,6 +88,7 @@ function corroboratedDirectoryContacts(hotelName: string, cityKey: string, pages
       const emails = [...new Set((excerpt.match(emailPattern) ?? []).map(email => email.toLowerCase()))];
       if (emails.length !== 1) continue;
       const [email] = emails;
+      if (!accommodationContact(email, excerpt, page.title)) continue;
       const emailHost = email.split("@")[1];
       if (emailHost === host || host.endsWith("." + emailHost) || emailHost.endsWith("." + host)) continue;
       const number = dedicated ? publishedContactPhone(excerpt, email) ?? normalizePhone(excerpt.match(labeledPhone)?.[1]) : undefined;
@@ -132,6 +134,7 @@ function hotelDirectoryContacts(hotelName: string, cityKey: string, pages: WebHo
     const number = normalizePhone(match?.[1]);
     if (!match || !number) return [];
     const email = match[2].toLowerCase();
+    if (!accommodationContact(email, source.description, source.title)) return [];
     return [{
       email, category: categoryForEmail(email), sourceUrl, sourceTitle: source.title,
       phone: {number, sourceUrl}, status: "requires-admin-verification" as const,
@@ -158,7 +161,7 @@ export function buildHotelSupplierResearch(
 
   for (const page of sources) {
     const phone = normalizePhone(page.description.match(labeledPhone)?.[1]);
-    if (phone) {
+    if (phone && !hasOtherDepartment(page.title+" "+page.description) && (page.description.match(/@/g)?.length ?? 0)<=1) {
       phones.set(page.url, {number: phone, sourceUrl: page.url});
     }
   }
@@ -166,7 +169,7 @@ export function buildHotelSupplierResearch(
   const ranked = contacts
     .flatMap(contact => {
       const source = sourceByUrl.get(contact.sourceUrl);
-      if (!source) return [];
+      if (!source || !accommodationContact(contact.email,source.description,source.title)) return [];
       const number = publishedContactPhone(source.description, contact.email);
       const phone = number ? {number, sourceUrl: contact.sourceUrl} : phones.get(contact.sourceUrl);
       return [{...contact, category: categoryForEmail(contact.email), phone}];
@@ -197,7 +200,8 @@ export function buildHotelSupplierResearch(
 
   const orderedContacts = [...uniqueContacts.values()];
   const reviewed = country && publishedHotelVerification(hotelName, city, country);
-  const published = reviewed && orderedContacts.every(contact => contact.corroboratingSourceUrl)
+  const published = reviewed && (orderedContacts.every(contact => contact.corroboratingSourceUrl) ||
+    (reviewed.contactType==="groups" && (orderedContacts[0]?.category!=="groups" || orderedContacts[0]?.email===reviewed.email)))
     ? {
       email: reviewed.email, sourceUrl: reviewed.source, sourceTitle: `${hotelName} published contact`,
       status: "requires-admin-verification" as const, category: reviewed.contactType,
@@ -206,7 +210,8 @@ export function buildHotelSupplierResearch(
 
   return {
     contacts: (published ? [published, ...orderedContacts.filter(contact => contact.email !== published.email)] : orderedContacts).slice(0, 3),
-    phone: published?.phone ?? phones.values().next().value,
+    phone: published?.phone ?? orderedContacts[0]?.phone ??
+      (orderedContacts.length <= 1 ? phones.values().next().value : undefined),
     suggestedFacilitiesSource: publishedFacilities.find(item => item.evidence)?.evidence?.sourceUrl ??
       findings.find(item => (item.topic === "facilities" || item.topic === "accessibility") &&
         sourceByUrl.has(item.sourceUrl))?.sourceUrl,

@@ -74,25 +74,27 @@ function comparableHotelName(value:string):string {
     .replace(/[^a-z0-9]/g,"");
 }
 export function candidateNameFromSearchTitle(title:string):string {
-  const parts=clean(title,220).split(/\s+[|–—•·]\s+|\s+-\s+/).map(part=>part.trim());
+  const parts=clean(title,220).replace(/[®™]/g,"").split(/\s+[|–—•·]\s+|\s+-\s+/).map(part=>part.trim());
   const [first] = parts;
   // Chains can put a location or rating headline before the property name.
   const raw = genericTitle.test(first)
-    ? parts.slice(1).find(part => /\b(?:h[oô]tel|inn|suites?|resort)\b/i.test(part) &&
+    ? parts.slice(1).find(part => /\b(?:h[oô]tel|inn|suites?|resort|scandic|clarion|radisson|hilton|marriott|hyatt)\b/i.test(part) &&
         part.split(/\s+/).length > 1 && !genericTitle.test(part)) ?? ""
     : first;
   // Web titles can be "Official site Swiss Diamond Hotel Prishtina in Kosovo".
   // Canonicalize before assessing hotel identity and comparing known leads.
   const name=raw
+    .replace(/^stay at\s+/i,"")
     .replace(/^(?:(?:the )?official (?:web)?site(?: of)?|(?:the )?official website(?: of)?|welcome to(?: the)?)\s+/i,"")
     .replace(/\s+(?:official website|official site|book direct|booking|reservations)\s*$/i,"")
     .replace(/\s+in\s+(?:kosovo|north macedonia|serbia|albania|montenegro|bosnia(?: and herzegovina)?)\s*$/i,"")
     .replace(/,\s*(?:albania|kosovo|north macedonia|serbia|montenegro|bosnia(?: and herzegovina)?)\s*$/i,"")
     .trim();
+  if (/\bcollection by\b/i.test(name) || /^(?:hotels? (?:in|near|by|at)|meeting rooms?|conference hotels?|contact us|book a room|accommodation in|things to do|conference venues?)\b/i.test(name)) return "";
   if(name.length<5 || name.length>95 || genericTitle.test(name) || !/[a-zA-Z]/.test(name))return "";
   if(/\b(?:reviews?|prices?|deals|photos|compare|best|top \d+|travel guide|restaurants|tripadvisor|booking\.com)\b/i.test(name))return "";
   if(/\b(?:event spaces?|hotel conference rooms?|meeting room rentals?)\b/i.test(name))return "";
-  if(!/\b(h[oô]tel|inn|suites?|resort|marriott|hilton|mercure|hyatt|holiday inn|radisson|ibis|movenpick|swissotel|ramada|courtyard|doubletree|novotel|sheraton|four points|intercontinental|grand|plaza|boutique|spa)\b/i.test(name))return "";
+  if(!/\b(h[oô]tel|inn|suites?|resort|scandic|clarion|thon|nh collection|crowne plaza|marriott|hilton|mercure|hyatt|holiday inn|radisson|ibis|movenpick|swissotel|ramada|courtyard|doubletree|novotel|sheraton|four points|intercontinental|grand|plaza|boutique|spa)\b/i.test(name))return "";
   return name;
 }
 /** Dedupes candidates against CRM and curated leads. No ratings/contact facts are inferred. */

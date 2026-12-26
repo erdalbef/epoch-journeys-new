@@ -1,3 +1,4 @@
+import {reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
 import { NextResponse } from "next/server";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
 import {compileHotelEvidence,mapBraveHotelResults,validHotelEvidenceRequest} from "@/lib/epoch-ai/hotelEvidenceResearch";
@@ -63,6 +64,12 @@ export async function POST(request:Request){
         includeReviewedContact ? country : undefined,
       );
       const crmEntries = buildHotelCrmEntries(city, pages, officialPages, supplierResearch, structuredResearch.capacities);
+      const reviewed = reviewedHotel(hotelName,city,country);
+      if (reviewed) {
+        const existing = crmEntries.findIndex(entry=>entry.kind==="website");
+        if (existing>=0) crmEntries.splice(existing,1);
+        crmEntries.unshift({kind:"website",value:reviewed.url,sourceUrl:reviewed.url});
+      }
       return {report, structuredResearch, officialSiteCandidates: officialPages.slice(0, 5), supplierResearch, crmEntries};
     }
     mergePages(lists.flat());
@@ -86,7 +93,7 @@ export async function POST(request:Request){
     }
     const best = research.supplierResearch.contacts[0];
     const fallbackSearches: Promise<void>[] = [];
-    if (domain && (!best || best.corroboratingSourceUrl)) {
+    if (domain && (!best || best.corroboratingSourceUrl || (crmProfile && !["groups","sales"].includes(best.category)))) {
       fallbackSearches.push(tryFollowup(`site:${domain} "${hotelName.replace(/"/g, "")}" meetings events sales email`));
     }
     if (!best || (!best.phone && !research.supplierResearch.phone)) {

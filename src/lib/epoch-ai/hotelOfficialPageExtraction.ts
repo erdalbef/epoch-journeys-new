@@ -1,3 +1,4 @@
+import { accommodationContact } from "./hotelDepartment";
 import { safePublicUrl } from "./hotelWebResearch";
 
 export type OfficialPageContact = {
@@ -35,8 +36,8 @@ export function categoryForEmail(email: string): OfficialPageContact["category"]
   const local = email.split("@")[0].toLowerCase();
 
   if (/group|mice|event/.test(local)) return "groups";
-  if (/reserv|booking/.test(local)) return "reservations";
   if (/sales|commercial/.test(local)) return "sales";
+  if (/reserv|booking/.test(local)) return "reservations";
   return "general";
 }
 
@@ -58,7 +59,9 @@ export function extractHotelOfficialPage(
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, " ")
     .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, " ");
 
-  const text = decodeEntities(cleaned.replace(/<[^>]+>/g, " "));
+  const text = decodeEntities(cleaned
+    .replace(/<a\b[^>]*?mailto:([^"'<>\s?]+)[^>]*>/gi, " $1 ")
+    .replace(/<[^>]+>/g, " "));
 
   const emails = new Set<string>();
 
@@ -83,7 +86,7 @@ export function extractHotelOfficialPage(
   }
 
   const contacts = [...emails]
-    .filter(email =>
+    .filter(email => accommodationContact(email, text, new URL(safeUrl).pathname.replace(/[-/]/g," ")) &&
       /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email) &&
       email.length <= 254
     )
@@ -95,7 +98,7 @@ export function extractHotelOfficialPage(
     }))
     .sort((a, b) => {
       const rank = {
-        groups: 0, reservations: 1, sales: 2, general: 3
+        groups: 0, reservations: 2, sales: 1, general: 3
       };
       return rank[a.category] - rank[b.category];
     })

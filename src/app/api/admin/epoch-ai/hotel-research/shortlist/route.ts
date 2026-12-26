@@ -1,3 +1,4 @@
+import {discoveryIdentity,reviewedHotels,reviewedHotel} from "@/lib/epoch-ai/hotelResearchSources";
 import {buildHotelSupplierResearch, type HotelSupplierResearch} from "@/lib/epoch-ai/hotelSupplierResearch";
 import { NextResponse } from "next/server";
 import { requireAdminApiAccess } from "@/lib/security/requireAdminApiAccess";
@@ -7,9 +8,9 @@ import {
   validHotelResearchLocation
 } from "@/lib/epoch-ai/hotelWebResearch";
 import type { WebHotelResult } from "@/lib/epoch-ai/hotelWebResearch";
-import { buildHotelBrief, meetsHotelGuestRatingMinimum } from "@/lib/epoch-ai/hotelExecutiveBrief";
+import { buildHotelBrief, meetsHotelGuestRatingMinimum, matchesResearchCity } from "@/lib/epoch-ai/hotelExecutiveBrief";
 import { compileHotelEvidence } from "@/lib/epoch-ai/hotelEvidenceResearch";
-import { extractStructuredHotelResearch, type HotelCapacityCandidate } from "@/lib/epoch-ai/hotelStructuredResearch";
+import { capacityBand, extractStructuredHotelResearch, type HotelCapacityCandidate } from "@/lib/epoch-ai/hotelStructuredResearch";
 import { selectHotelOfficialSiteCandidates } from "@/lib/epoch-ai/hotelOfficialSiteSelection";
 import type { HotelEvidenceReport } from "@/lib/epoch-ai/hotelEvidenceResearch";
 
@@ -224,20 +225,44 @@ export async function POST(request: Request) {
       }, 424);
     }
 
-    const discovery = extractDistinctHotelCandidates(
-      discoveryPages,
-      knownNames
-    ).filter(item => item.identityStatus !== "identity-review");
-
-    const names = [...new Set([
-      ...discovery.map(c => c.name),
-      ...knownNames
-    ])].slice(0, 8);
+    const keyFor = (name:string) => discoveryIdentity(name,city);
+    const knownKeys = new Set(knownNames.map(keyFor));
+    const localLeads = reviewedHotels(city,country).map(item=>({
+      name:item.name,sourceUrl:item.url,sourceHost:new URL(item.url).hostname,
+      sourceType:"possible-official-site" as const,identityStatus:"brand-consistent" as const,
+      snippet:"Published property page reviewed 26 December 2026. Recheck the current details.",
+      identityNote:"Research lead only. Group space and terms require direct confirmation.",
+    }));
+    function distinctLeads() {
+      const seen = new Set(knownKeys);
+      const live = extractDistinctHotelCandidates(discoveryPages,knownNames);
+      return [...localLeads,...live].filter(item=>{
+        const id=keyFor(item.name);
+        if (!id || seen.has(id) || item.identityStatus==="identity-review") return false;
+        seen.add(id);
+        return true;
+      }).slice(0,20);
+    }
+    let discovery=distinctLeads();
+    // Aim for a pool larger than four so weak scores and small hotels can be excluded.
+    // Retain the existing 12-call ceiling and reserve two slots for review searches.
+    for(const [index,query] of [
+      `"${city}" ${country} central four star hotel group sales accommodation "guest rooms" official site`,
+      `"${city}" ${country} large hotels rooms suites official hotel group bookings Scandic Clarion Radisson Novotel`,
+    ].entries()) {
+      if (discovery.length>=6 || stopProviderRequests || ctrl.signal.aborted) break;
+      discoveryPages.push(...await search(query,"discovery-expanded-"+(index+1)));
+      discovery=distinctLeads();
+    }
+    const known = [...new Map(knownNames.map(name=>[keyFor(name),name])).values()];
+    const names = [...discovery.slice(0,4).map(c=>c.name),...known.slice(0,2),
+      ...discovery.slice(4).map(c=>c.name),...known.slice(2)].slice(0, Math.min(8,10-calls));
 
     const profiles: Record<string, HotelSupplierResearch> = Object.create(null);
-    const reports: Record<string, HotelEvidenceReport> = {};
-    const briefs: Record<string, ReturnType<typeof buildHotelBrief>> = {};
+    const reports: Record<string, HotelEvidenceReport> = Object.create(null);
+    const briefs: Record<string, ReturnType<typeof buildHotelBrief>> = Object.create(null);
 
+    const conflictingCounts = new Set<string>();
     const capacities: Record<string, HotelCapacityCandidate> = Object.create(null);
 
     // Sequential searches avoid bursts of simultaneous provider requests.
@@ -251,13 +276,13 @@ export async function POST(request: Request) {
       const before = successfulSearches;
 
       const pages = await search(
-        `"${name}" ${city} ${country} official hotel accommodation guest room count rooms suites meetings events accessibility parking`,
+        `"${name}" ${city} ${country} hotel guest rooms and suites total room count hotel fact sheet meetings accessibility parking`,
         `hotel-evidence-${i + 1}`
       );
 
       if (successfulSearches === before) continue;
 
-      briefs[name] = buildHotelBrief(name, pages);
+      briefs[name] = buildHotelBrief(name, pages, city);
 
       try {
         reports[name] = compileHotelEvidence(
@@ -274,19 +299,35 @@ export async function POST(request: Request) {
         const structured = extractStructuredHotelResearch(name, pages);
         profiles[name] = buildHotelSupplierResearch(name, city, pages, official,
           structured.contacts, reports[name].findings);
-        const capacityPages = [...pages, ...discoveryPages];
+        const capacityPages = [...pages, ...discoveryPages].filter(page=>matchesResearchCity(city,page));
         const officialUrls = new Set(
           selectHotelOfficialSiteCandidates(name, capacityPages).map(page => page.sourceUrl)
         );
         const candidates = extractStructuredHotelResearch(name, capacityPages).capacities;
         const officialCounts = candidates.filter(item => officialUrls.has(item.sourceUrl));
         const evidence = officialCounts.length ? officialCounts : candidates;
-        if (evidence.length && evidence.every(item => item.totalRooms === evidence[0].totalRooms)) {
+        if (evidence.some(item=>item.totalRooms!==evidence[0].totalRooms)) {
+          conflictingCounts.add(name);
+        } else if (evidence.length) {
           capacities[name] = evidence[0];
         }
       } catch {
         errors.push(`Hotel evidence step ${i + 1} could not be compiled`);
       }
+    }
+
+    for(const name of names){
+      const source=reviewedHotel(name,city,country);
+      if (!source?.rooms || conflictingCounts.has(name)) continue;
+      if (capacities[name] && capacities[name].totalRooms !== source.rooms) {
+        delete capacities[name];
+        conflictingCounts.add(name);
+        continue;
+      }
+      if (capacities[name]) continue;
+      capacities[name]={totalRooms:source.rooms,sourceUrl:source.inventoryUrl ?? source.url,
+        sourceTitle:name+" · published inventory checked 26 Dec 2026",
+        suitability:capacityBand(source.rooms),status:"published-indication"};
     }
 
     const unratedNames = names.filter(name => !briefs[name]?.rating);
@@ -301,7 +342,7 @@ export async function POST(request: Request) {
     }
 
     for (const name of unratedNames) {
-      const review = buildHotelBrief(name, reviewPages);
+      const review = buildHotelBrief(name, reviewPages, city);
       if (review.rating) {
         briefs[name] = {
           ...(briefs[name] ?? review),
@@ -312,9 +353,27 @@ export async function POST(request: Request) {
       }
     }
 
+    // Use remaining search slots for property-specific evidence only.
+    for (const name of names) {
+      if (calls>=12 || stopProviderRequests || ctrl.signal.aborted) break;
+      if (!meetsHotelGuestRatingMinimum(briefs[name])) continue;
+      const property = '"'+name.replace(/"/g,"")+'" '+city+' '+country;
+      if (!capacities[name] && !conflictingCounts.has(name)) {
+        const pages = await search(property+' "number of rooms" OR "total rooms" hotel accommodation inventory', "inventory-followup");
+        const candidates=extractStructuredHotelResearch(name,pages.filter(page=>matchesResearchCity(city,page))).capacities;
+        if (candidates.some(c=>c.totalRooms!==candidates[0].totalRooms)) conflictingCounts.add(name);
+        else if (candidates.length) capacities[name]=candidates[0];
+      }
+      if(!briefs[name]?.rating && calls<12 && !stopProviderRequests && !ctrl.signal.aborted) {
+        const pages=await search(property+' guest rating reviews "out of" (site:booking.com OR site:tripadvisor.com OR site:expedia.com)',"ratings-followup");
+        const review=buildHotelBrief(name,pages,city);
+        if(review.rating) briefs[name]={...(briefs[name]??review),rating:review.rating,ratingOutOfFive:review.ratingOutOfFive,ratingSourceUrl:review.ratingSourceUrl};
+      }
+    }
     return respond({
       city,
       country,
+      conflictingCounts: [...conflictingCounts],
       discovered: discovery.filter(item => meetsHotelGuestRatingMinimum(briefs[item.name])),
       reports,
       profiles,

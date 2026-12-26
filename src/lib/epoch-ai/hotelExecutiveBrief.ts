@@ -1,6 +1,15 @@
 import {hotelSourceMatch, type HotelEvidenceReport} from "./hotelEvidenceResearch";
 import {safePublicUrl, type WebHotelResult} from "./hotelWebResearch";
 export type HotelBrief={reasons:string[];rating?:string;ratingOutOfFive?:number;ratingSourceUrl?:string;bbRate?:string;sourceUrls:string[]};
+export function matchesResearchCity(city:string,page:WebHotelResult) {
+  const fold = (text:string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"")
+    .replace(/[^\p{L}\p{N}]+/gu," ").replace(/\bprishtina\b/g,"pristina").trim();
+  const town = fold(city);
+  const words = " "+fold(page.title+" "+page.url+" "+page.description)+" ";
+  return Boolean(town && (words.includes(" "+town+" ") ||
+    (town==="kotor bay" && / (?:kotor|dobrota|perast|tivat|prcanj) /.test(words))));
+}
+
 export function meetsHotelGuestRatingMinimum(brief?: HotelBrief): boolean {
   return brief?.ratingOutOfFive === undefined || brief.ratingOutOfFive >= 4;
 }
@@ -38,7 +47,7 @@ export function publishedLobbyCapacity(text:string):string|undefined{
  const number=Number(match[1]);return number>=5&&number<=500?`Published lobby seating: ${number} people`:undefined;
 }
 /** No rating, review count or price is invented from generic search snippets. */
-export function buildHotelBrief(name:string,pages:WebHotelResult[]):HotelBrief{
+export function buildHotelBrief(name:string,pages:WebHotelResult[],city?:string):HotelBrief{
  const found:string[]=[];const sourceUrls:string[]=[];let rating:string|undefined;let ratingOutOfFive:number|undefined;let ratingSourceUrl:string|undefined;
  const tokens=stableHotelIdentity(name);
  for(const page of pages){
@@ -47,21 +56,23 @@ export function buildHotelBrief(name:string,pages:WebHotelResult[]):HotelBrief{
    const hay=stableHotelIdentity(page.title+" "+page.description);
    const matchesBrief = hay.includes(tokens) || tokens.includes(stableHotelIdentity(page.title).slice(0,14));
    const description=page.description;
+   if (city && !matchesResearchCity(city,page)) continue;
    // Scores are accepted only from recognizable review platforms, with an explicit scale.
    // Never guess a score from general text or assume /5 when the scale is absent.
    if (!rating) {
      const url = new URL(sourceUrl);
      const host = url.hostname.toLowerCase();
      const onPlatform = (domain: string) => host === domain || host.endsWith("." + domain);
-     const platform = onPlatform("booking.com") && /^\/hotel\//i.test(url.pathname) ? "Booking.com"
+     const platform = onPlatform("booking.com") && /^\/(?:hotel\/|reviews\/[^/]+\/hotel\/)/i.test(url.pathname) ? "Booking.com"
        : onPlatform("tripadvisor.com") && /^\/Hotel_Review-/i.test(url.pathname) ? "Tripadvisor"
        : onPlatform("expedia.com") && /Hotel-Information/i.test(url.pathname) ? "Expedia"
        : undefined;
      if (platform && hotelSourceMatch(name, { ...page, description: "" })) {
-       const reviewText = description.split(" … ").filter(excerpt =>
-         /\b(?:reviews?|ratings?|rated|scored|guest score)\b/i.test(excerpt)
+       const reviewText = [page.title,...description.split(" … ")].filter(excerpt =>
+         /\b(?:reviews?|ratings?|rated|scored|guest score|omdömen|gästbetyg|bewertung(?:en)?|avis|comentarios|puntuación)\b/i.test(excerpt) &&
+         !/\b(?:star classification|stars? hotel|category score|location score|cleanliness score|staff score)\b/i.test(excerpt)
        ).join(" … ");
-       const explicit = reviewText.match(/(?:^|[^\d.,/])((?:10|\d)(?:[.,]\d{1,2})?)\s*(?:\/|out of)\s*(5|10)\b(?![.,/]\d)/i);
+       const explicit = reviewText.match(/(?:^|[^\d.,/])((?:10|\d)(?:[.,]\d{1,2})?)\s*(?:\/|out of|av|sur|von|de)\s*(5|10)\b(?![.,/]\d)/i);
        if (explicit) {
          const score = Number(explicit[1].replace(",", "."));
          const scale = Number(explicit[2]);

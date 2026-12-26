@@ -175,6 +175,15 @@ export function hotelPublicResearchName(name: string, city?: string, country?: s
 
 export function publishedHotelVerification(name: string, city?: string, country?: string): PublicHotelVerification | undefined {
   const key = fold(name);
+  if (/^grand hotel(?:,? stockholm)?$/.test(key) && fold(city)==="stockholm" && /^(sweden|sverige)$/.test(fold(country))) {
+    return {
+      email:"event@grandhotel.se", contactType:"groups", phone:"+46 8 679 35 50",
+      source:"https://grandhotel.se/en/about-the-grand-hotel/contact-us",
+      facilitiesSource:"https://grandhotel.se/en", reviewedOn:"26 Dec 2026",
+      publishedFacts:["Groups and Events has a dedicated contact"],
+      openQuestions:["Group room block and rates for the requested dates", "Coach access and porterage", "Accessible room inventory"],
+    };
+  }
   if (/^(?:hotel colosseo(?:,? tirana)?|colosseo hotel tirana)$/.test(key) &&
       /^tiran[ae]$/.test(fold(city)) && fold(country) === "albania") {
     return COLOSSEO_TIRANA_PUBLIC_VERIFICATION;

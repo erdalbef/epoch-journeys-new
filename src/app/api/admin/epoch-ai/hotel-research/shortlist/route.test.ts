@@ -71,7 +71,9 @@ describe("Hotel shortlist research reliability", () => {
       contacts:[{email:"info.tirana@rogner.com",sourceUrl:url,status:"requires-admin-verification"}],
       phone:{number:"+355 4 2235035",sourceUrl:url}, suggestedFacilitiesSource:url,
     });
-    expect(search.mock.calls.length).toBeLessThanOrEqual(4);
+    // Expansion can add discovery and score queries, but never a separate contact lookup.
+    expect(search.mock.calls.every(([url])=>!url.searchParams.get("q")?.includes("contact email"))).toBe(true);
+    expect(search.mock.calls.length).toBeLessThanOrEqual(12);
   });
 
   it("does not borrow contact details from general discovery results", async () => {
